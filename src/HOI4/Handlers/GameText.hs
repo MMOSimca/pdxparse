@@ -43,7 +43,7 @@ import HOI4.Localization (fillLocScopes)
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP)
+import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback)
 
 -- | Which way a statement compares a number, as its script is written: @>@,
 -- @<@, and @=@, which the game takes to mean "at least". The fourth, "at most",
@@ -81,7 +81,16 @@ holdsInContext holds = (holds /=) <$> getNegated
 -- the facts, and the handler's own message where it cannot.
 ownOr :: (HOI4Info g, Monad m) =>
     GenericStatement -> Facts -> ScriptMessage -> PPT g m IndentedMessages
-ownOr stmt fc msg = maybe (msgToPP msg) return =<< gameSentence stmt fc
+ownOr stmt fc msg = maybe (ownMessage fc msg) return =<< gameSentence stmt fc
+
+-- | The handler's own message, which says its condition holds: written as it
+-- stands where that is what is wanted, and denied where the condition is to be
+-- written as not holding.
+ownMessage :: (HOI4Info g, Monad m) => Facts -> ScriptMessage -> PPT g m IndentedMessages
+ownMessage fc msg = do
+    holding <- holdsInContext (fcHolds fc)
+    written <- withNegated False (msgToPP msg)
+    if holding then return written else negationFallback written
 
 -- | The statement in the game's words, if it has an entry and the facts are
 -- enough to fill that in.
@@ -140,8 +149,8 @@ prefixed stmt fc msg = case statementEntry stmt of
                 own <- T.strip <$> messageText msg
                 msgToPP (MsgGameText key (prefix <> " " <> own) (not holding)
                             (fromMaybe Standalone (gtShape e)))
-            _ -> msgToPP msg
-    _ -> msgToPP msg
+            _ -> ownMessage fc msg
+    _ -> ownMessage fc msg
 
 -- | A statement's entry in the table, by the name it is written with.
 statementEntry :: GenericStatement -> Maybe GameTextEntry

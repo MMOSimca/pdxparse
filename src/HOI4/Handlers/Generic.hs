@@ -61,14 +61,16 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, IsGameState (..), GameState (..))
+import SettingsTypes (PPT, IsGameState (..), GameState (..), LocArg (..))
 import StatementUtils -- everything
 
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, plainMsg, preMessage, preStatement, preStatementText')
+import HOI4.Handlers.GameText (Facts, facts, ownOr)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key
@@ -165,16 +167,22 @@ withState :: (HOI4Info g, Monad m) =>
 withState msg stmt@[pdx| %lhs = $vartag:$var |] = do
     mtagloc <- eGetState (Right (vartag, var))
     case mtagloc of
-        Just tagloc -> msgToPP $ msg tagloc
+        Just tagloc -> ownOr stmt (inState tagloc) (msg tagloc)
         Nothing -> preStatement stmt
 withState msg stmt@[pdx| %lhs = $var |] = do
     mtagloc <- eGetState (Left var)
     case mtagloc of
-        Just tagloc -> msgToPP $ msg tagloc
+        Just tagloc -> ownOr stmt (inState tagloc) (msg tagloc)
         Nothing -> preStatement stmt
-withState msg [pdx| %lhs = !stateid |]
-    = msgToPP . msg =<< getStateLoc stateid
+withState msg stmt@[pdx| %lhs = !stateid |] = do
+    tagloc <- getStateLoc stateid
+    ownOr stmt (inState tagloc) (msg tagloc)
 withState _ stmt = preStatement stmt
+
+-- | The facts of a statement naming a state, which fills in the state in the
+-- game's wording for it: the state as the wiki writes it.
+inState :: Text -> Facts
+inState loc = facts [(SlotState, LocWiki loc)]
 
 -- As withLocAtom but no l10n.
 withNonlocAtom :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> StatementHandler g m
@@ -280,17 +288,19 @@ numericCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
 -- | Handler for a statement referring to a country. Use a flag.
 withFlag :: (HOI4Info g, Monad m) =>
     (Text -> Text -> ScriptMessage)  -> StatementHandler g m
+-- The flag fills in the country in the game's wording for the statement, where
+-- it has one, with the tag behind it for whoever edits the page.
 withFlag msg stmt@[pdx| %_ = $vartag:$var |] = do
     mwhoflag <- eflag (Just HOI4Country) (Right (vartag, var))
     case mwhoflag of
-        Just whoflag -> msgToPP $ msg whoflag ""
+        Just whoflag -> ownOr stmt (facts [(SlotCountry, LocWiki whoflag)]) (msg whoflag "")
         Nothing -> preStatement stmt
-withFlag msg [pdx| %_ = $who |] = do
+withFlag msg stmt@[pdx| %_ = $who |] = do
     whoflag <- flagText (Just HOI4Country) who
-    msgToPP $ msg whoflag who
-withFlag msg [pdx| %_ = ?who |] = do
+    ownOr stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) (msg whoflag who)
+withFlag msg stmt@[pdx| %_ = ?who |] = do
     whoflag <- flagText (Just HOI4Country) who
-    msgToPP $ msg whoflag who
+    ownOr stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) (msg whoflag who)
 withFlag _ stmt = preStatement stmt
 
 -- | Handler for yes-or-no statements.

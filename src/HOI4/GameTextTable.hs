@@ -122,7 +122,41 @@ data GameTextEntry = GameTextEntry
 -- | Every statement written in the game's words, keyed on its name in lower
 -- case.
 gameTextTable :: HashMap Text GameTextEntry
-gameTextTable = HM.fromList []
+gameTextTable = HM.fromList
+    [ -- Countries
+      ("country_exists", entry $ polar
+            (sentence "TRIGGER_COUNTRY_EXISTS" country)
+            (sentence "TRIGGER_COUNTRY_DOES_NOT_EXIST" country))
+    , ("original_tag", entry $ polar
+            (sentence "ORIGINAL_TAG_IS" country)
+            (sentence "ORIGINAL_TAG_IS_NOT" country))
+    , ("has_government", entry $ polar
+            (sentence "TRIGGER_HAS_IDEOLOGY2" [("IDEOLOGY", SlotParty)])
+            (sentence "TRIGGER_HAS_NOT_IDEOLOGY2" [("IDEOLOGY", SlotParty)]))
+    , ("has_dlc", entry $ polar
+            (sentence "DLC_IS_ENABLED" [("DLC", SlotDlc)])
+            (sentence "DLC_IS_NOT_ENABLED" [("DLC", SlotDlc)]))
+      -- States
+    , ("owns_state", entry $ polar
+            (sentence "TRIGGER_OWNS_STATE" state)
+            (sentence "TRIGGER_NOT_OWNS_STATE" state))
+    , ("controls_state", entry $ polar
+            (sentence "TRIGGER_CONTROLS_STATE" state)
+            (sentence "TRIGGER_NOT_CONTROLS_STATE" state))
+    , ("is_owned_by", entry $ polar
+            (sentence "TRIGGER_IS_OWNED_BY" country)
+            (sentence "TRIGGER_IS_NOT_OWNED_BY" country))
+      -- Flags. The game writes nothing in front of a flag that is set and
+      -- "Not:" in front of one that is not, and the flag's own line follows.
+    , ("has_country_flag", entry $ flag "TRIGGER_COUNTRY_FLAG_SET" "TRIGGER_COUNTRY_FLAG_NOT_SET")
+    , ("has_global_flag", entry $ flag "TRIGGER_GLOBAL_FLAG_SET" "TRIGGER_GLOBAL_FLAG_NOT_SET")
+    , ("has_state_flag", entry $ flag "TRIGGER_STATE_FLAG_SET" "TRIGGER_STATE_FLAG_NOT_SET")
+    ]
+    where
+        country = [("COUNTRY", SlotCountry)]
+        state = [("STATE", SlotState)]
+        polar holds fails = Polar (Just (Fixed holds)) (Just (Fixed fails))
+        flag holds fails = Prefix (Just (Fixed (sentence holds []))) (Just (Fixed (sentence fails [])))
 
 -- | Words the wiki shows as an icon wherever the game's text names them, with
 -- the icon's term. These are the terms pdxparse's own messages draw.

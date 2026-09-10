@@ -49,6 +49,7 @@ import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import StatementUtils -- everything
 import HOI4.Handlers -- everything
+import HOI4.GameTextTable (GameTextEntry (..), Wording (..), gameTextTable)
 import HOI4.Localization (flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
                          , tryLoc, tryLocAndIcon, tryLocAndIconTitle, tryLocMaybe, flagMaybeText
                          , advisorName, mioName)
@@ -1249,6 +1250,7 @@ negationSupport stmt = case stmt of
             | name `elem` blocks || HM.member name iteratorPairs = case rhs of
                 CompoundRhs body -> asBlock body
                 _ -> return Unsupported
+            | Just e <- HM.lookup name gameTextTable, deniable (gtWording e) = return Native
             | isYesNo rhs, inTable handlersYesNo name || inTable handlersFlagOrYesNo name = return Native
             | inTable handlersIgnored name = return Neutral
             | inTable ppHandlers name = return Unsupported
@@ -1286,6 +1288,10 @@ negationSupport stmt = case stmt of
             , "event_target", "var" ]
         isYesNo (GenericRhs t []) = T.toLower t `elem` ["yes", "no", "false"]
         isYesNo _ = False
+        -- An entry the game has words for when its condition does not hold.
+        deniable (Polar _ (Just _)) = True
+        deniable (Prefix _ (Just _)) = True
+        deniable _ = False
 
 -- | The @any_@ and @all_@ scopes that go over the same things, each way round.
 -- Denied, one comes to the other with its conditions denied. A scope going over
