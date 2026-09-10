@@ -49,7 +49,7 @@ import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import StatementUtils -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), Wording (..), gameTextTable)
+import HOI4.GameTextTable (GameTextEntry (..), deniable, gameTextTable)
 import HOI4.Localization (flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
                          , tryLoc, tryLocAndIcon, tryLocAndIconTitle, tryLocMaybe, flagMaybeText
                          , advisorName, mioName)
@@ -164,12 +164,22 @@ ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
         -- it instead.
         limit <- gets (inlineScriptLimit . getSettings)
         collapse <- gets (collapseLargeScripts . getSettings)
-        if scriptSize scr <= limit then
+        if scriptSize scr <= limit then do
             -- Small enough to read as part of the script around it. 'ppMany'
             -- indents what it writes, and there is nothing here for it to be
-            -- indented under, so take that step back off.
-            withNegated (negated /= callSaysNo stmt) $
+            -- indented under, so take that step back off. With no heading of
+            -- its own, the body stands among the items of the list the call is
+            -- written in, so where that list does not ask for all of its items
+            -- to hold -- an @OR@, a count -- a body that comes to several lines
+            -- is one item of it, and they stand together under a heading asking
+            -- for all of them.
+            junction <- getJunction
+            body <- withNegated (negated /= callSaysNo stmt) $
                 withExpandedBlock name (indentDown (conditionsBody scr))
+            withCurrentIndent $ \i -> return $
+                if junction /= AllOf && length (filter ((== i) . fst) body) > 1
+                    then (i, MsgAnd) : [ (l + 1, m) | (l, m) <- body ]
+                    else body
         else if not collapse then
             -- Too long, and unfolding blocks are not wanted on this wiki. The
             -- call is all there is left to say which block was passed over, so
@@ -1210,7 +1220,9 @@ handlersIgnored = Tr.fromList
 -- about -- one that is no condition is written as it stands, and anything else
 -- is written as holding and denied ('negationFallback').
 ppOne :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
-ppOne stmt = do
+-- The statement is the one being written out, and so the one whose own words
+-- the game has for it are wanted, until one inside it is dispatched in its turn.
+ppOne stmt = withDispatched (dispatchedName stmt) $ do
     negated <- getNegated
     if not negated then dispatch stmt else do
         support <- negationSupport stmt
@@ -1221,6 +1233,8 @@ ppOne stmt = do
         reportNegation stmt support msgs
         return msgs
     where
+        dispatchedName (Statement (GenericLhs label _) _ _) = Just (T.toLower label)
+        dispatchedName _ = Nothing
         dispatch s@[pdx| %lhs = %rhs |] = ppOne' s lhs rhs
         dispatch s@[pdx| %lhs > %rhs |] = ppOne' s lhs rhs
         dispatch s@[pdx| %lhs < %rhs |] = ppOne' s lhs rhs
@@ -1288,10 +1302,6 @@ negationSupport stmt = case stmt of
             , "event_target", "var" ]
         isYesNo (GenericRhs t []) = T.toLower t `elem` ["yes", "no", "false"]
         isYesNo _ = False
-        -- An entry the game has words for when its condition does not hold.
-        deniable (Polar _ (Just _)) = True
-        deniable (Prefix _ (Just _)) = True
-        deniable _ = False
 
 -- | The @any_@ and @all_@ scopes that go over the same things, each way round.
 -- Denied, one comes to the other with its conditions denied. A scope going over
@@ -1347,8 +1357,11 @@ reportNegation stmt support msgs = do
             (Native, _, _) -> "handler"
             _ -> "fallback"
         -- A block said the other way about is reported by its conditions, each
-        -- of which comes through here in its turn.
+        -- of which comes through here in its turn. A condition the game has
+        -- words for denying is one condition however its script is laid out.
         isBlock = case stmt of
+            Statement (GenericLhs label _) _ (CompoundRhs _) ->
+                not (maybe False (deniable . gtWording) (HM.lookup (T.toLower label) gameTextTable))
             Statement _ _ (CompoundRhs _) -> True
             _ -> False
 ppOne' :: (HOI4Info g, Monad m) =>

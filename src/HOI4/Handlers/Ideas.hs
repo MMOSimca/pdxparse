@@ -29,14 +29,16 @@ import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (PPT, indentUp, getCurrentIndent, withCurrentIndent
                      , withCurrentIndentCustom, concatMapM, getGameInterfaceNamed
-                     , getGameInterfaceIfPresent)
+                     , getGameInterfaceIfPresent, LocArg (..))
 
 import {-# SOURCE #-} HOI4.Common (ppOne)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainMsg', preStatement, thisContext)
+import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOr)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..))
 import HOI4.Handlers.Industry (mioTooltip)
 import HOI4.Handlers.Characters (getLeaderTraits)
@@ -178,8 +180,8 @@ handleIdeas :: forall g m. (HOI4Info g, Monad m) =>
         -> StatementHandler g m
 handleIdeas addIdea msg stmt@[pdx| $lhs = %idea |] = case idea of
     CompoundRhs ideas -> if length ideas == 1 then
-                ppIdeaMsg msg stmt =<< handleIdea addIdea (mconcat $ map getbareidea ideas)
-            else do
+                ideaLine (mconcat $ map getbareidea ideas)
+            else ownLines (facts []) $ do
                 ideashandle <- mapM (handleIdea addIdea . getbareidea) ideas
                 let ideashandled = catMaybes ideashandle
                     ideasmsgd :: [(Text, Text, Text, Text, Maybe IndentedMessages)] -> PPT g m [IndentedMessages]
@@ -191,8 +193,22 @@ handleIdeas addIdea msg stmt@[pdx| $lhs = %idea |] = case idea of
                                 ) ihs
                 ideasmsgdd <- ideasmsgd ideashandled
                 return $ mconcat ideasmsgdd
-    GenericRhs txt [] -> ppIdeaMsg msg stmt =<< handleIdea addIdea txt
+    GenericRhs txt [] -> ideaLine txt
     _ -> preStatement stmt
+    where
+        -- The game words an idea by the category it is filed under, and the
+        -- wiki names it by its picture and name.
+        ideaLine :: Text -> PPT g m IndentedMessages
+        ideaLine name = do
+            mslot <- ideaSlot name
+            mfound <- handleIdea addIdea name
+            case mfound of
+                Nothing -> preStatement stmt
+                Just (category, shown, key, loc, meffectbox) -> do
+                    line <- ownOr stmt
+                                ((facts [(SlotIdea, LocWiki (namedIdea shown key loc))]) { fcIdeaSlot = mslot })
+                                (msg category shown key loc)
+                    return (line ++ fromMaybe [] meffectbox)
 handleIdeas _ _ stmt = preStatement stmt
 
 getbareidea :: GenericStatement -> Text
@@ -216,17 +232,30 @@ handleIdeaWithEffects :: (HOI4Info g, Monad m) =>
            PPT g m (Maybe (Text, Text, Text, Text, Maybe IndentedMessages))
 handleIdeaWithEffects = handleIdea' True
 
+-- | The category an idea is filed under, or the slot an advisor's idea fills,
+-- as script names them, which is what the game picks its words for the idea
+-- by. The idea is found the way 'handleIdea' finds it.
+ideaSlot :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+ideaSlot ide = do
+    ides <- getIdeas
+    charto <- getCharToken
+    return $ (id_category <$> lookupAnyCase ide ides)
+         <|> (adv_advisor_slot <$> lookupAnyCase ide charto)
+
+-- | Look an idea up by its name. Script writes an idea's name in whatever case
+-- it likes and the game finds it either way, so a miss is looked for again
+-- without regard for case.
+lookupAnyCase :: Text -> HM.HashMap Text v -> Maybe v
+lookupAnyCase name table = HM.lookup name table <|>
+    listToMaybe [v | (k, v) <- HM.toList table, T.toLower k == T.toLower name]
+
 handleIdea' :: (HOI4Info g, Monad m) =>
         Bool -> Bool -> Text ->
            PPT g m (Maybe (Text, Text, Text, Text, Maybe IndentedMessages))
 handleIdea' always addIdea ide = do
     ides <- getIdeas
     charto <- getCharToken
-    -- Script writes an idea's name in whatever case it likes and the game finds
-    -- it either way, so a miss is looked for again without regard for case.
-    let ciLookup name table = HM.lookup name table <|>
-            listToMaybe [v | (k, v) <- HM.toList table, T.toLower k == T.toLower name]
-        midea = ciLookup ide ides
+    let midea = lookupAnyCase ide ides
     case midea of
         Just iidea -> do
             let ideaKey = id_id iidea
@@ -236,7 +265,9 @@ handleIdea' always addIdea ide = do
             -- gaining it, which is the current scope, whose own ROOT it is.
             idea_loc <- thisContext $ getGameL10n ideaname
             category <- if id_category iidea == "country" then getGameL10n "FE_COUNTRY_SPIRIT" else getGameL10n $ id_category iidea
-            effectbox <- thisContext $ modmessage iidea idea_loc ideaKey ideaIcon
+            -- What an idea grants is never a condition, whatever the statement
+            -- naming the idea stands under.
+            effectbox <- withNegated False $ thisContext $ modmessage iidea idea_loc ideaKey ideaIcon
             effectboxNS <- if addIdea && (always || id_category iidea == "country")
                               then return $ Just effectbox else return Nothing
             -- The wiki has an icon of its own for each of the country's laws,
@@ -247,7 +278,7 @@ handleIdea' always addIdea ide = do
                       | T.null ideaIcon = ""
                       | otherwise = "[[File:" <> ideaIcon <> ".png|28px]]"
             return $ Just (category, shown, ideaKey, idea_loc, effectboxNS)
-        Nothing -> case ciLookup ide charto of
+        Nothing -> case lookupAnyCase ide charto of
             -- Not an idea of the files we read: a name built at run time out of
             -- variables, or one a mod adds. What the script calls it is what
             -- there is to name it by, and saying that much beats saying nothing.

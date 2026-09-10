@@ -76,8 +76,10 @@ import HOI4.Handlers.GameText (Facts, facts, ownOr)
 -- with the ability to transform the localization key
 withLocAtom' :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage) -> (Text -> Text) -> StatementHandler g m
-withLocAtom' msg xform [pdx| %_ = ?key |]
-    = msgToPP . msg =<< getGameL10n (xform key)
+-- The name fills in the game's wording for the statement, where it has one.
+withLocAtom' msg xform stmt@[pdx| %_ = ?key |] = do
+    loc <- getGameL10n (xform key)
+    ownOr stmt (facts [(SlotName, LocText loc)]) (msg loc)
 withLocAtom' _ _ stmt = preStatement stmt
 
 -- | Generic handler for a statement whose RHS is a localizable atom.

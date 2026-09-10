@@ -24,6 +24,7 @@ module HOI4.Handlers.Core (
     ,   compoundMessageScope
     ,   compoundMessageCondition
     ,   limitClause
+    ,   relativeClause
     ,   isClause
     ,   isThirdPerson
     ,   compoundMessageNot
@@ -69,7 +70,7 @@ import Debug.Trace
 import Abstract -- everything
 import Doc (Doc)
 import qualified Doc -- everything
-import MessageTools (typewriterText)
+import MessageTools (ClauseShape (..), typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (PPT, IsGameState (..), GameState (..), scope, withCurrentIndent
@@ -91,11 +92,23 @@ import HOI4.Types -- everything
 -- it might be possible to "recover".
 preStatement :: (HOI4Info g, Monad m) =>
     GenericStatement -> PPT g m IndentedMessages
-preStatement [pdx| %lhs = @scr |] = do
+-- Script shown as it stands says what it says whatever surrounds it, so where a
+-- handler that takes a NOT on itself cannot make its statement out, the script
+-- goes under the heading that denies it.
+preStatement stmt = do
+    negated <- getNegated
+    if negated
+        then negationFallback =<< withNegated False (scriptAsWritten stmt)
+        else scriptAsWritten stmt
+
+-- | A statement shown as the script writes it.
+scriptAsWritten :: (HOI4Info g, Monad m) =>
+    GenericStatement -> PPT g m IndentedMessages
+scriptAsWritten [pdx| %lhs = @scr |] = do
     headerMsg <- plainMsg' $ "<pre>" <> Doc.doc2text (lhs2doc (const "") lhs) <> "</pre>"
     msgs <- ppMany scr
     return (headerMsg : msgs)
-preStatement stmt = (:[]) <$> alsoIndent' (preMessage stmt)
+scriptAsWritten stmt = (:[]) <$> alsoIndent' (preMessage stmt)
 
 -- | For pretty printing a simple statement without <pre>
 plainStatement :: (HOI4Info g, Monad m) =>
@@ -214,11 +227,15 @@ compoundMessageScope header stmt@[pdx| %_ = @scr |]
     = withCurrentIndent $ \i -> do
         let (mlimit, unlimited) = extractStmt (matchLhsText "limit") scr
             (mprio, rest) = extractStmt (matchLhsText "prioritize") unlimited
-        mclause <- maybe (return Nothing) limitClause mlimit
+        mclause <- maybe (return Nothing) relativeClause mlimit
         case mclause of
+            -- The limit only narrows down what the rest is done to, so where the
+            -- rest comes to nothing the scope is dropped, as it is with the limit
+            -- folded into its heading.
             Nothing -> do
-                script_pp'd <- conditionsBody scr
-                return (headed i header script_pp'd)
+                limit_pp'd <- maybe (return []) (\l -> ppMany [l]) mlimit
+                script_pp'd <- conditionsBody unlimited
+                return $ if null script_pp'd then [] else headed i header (limit_pp'd ++ script_pp'd)
             Just clause -> do
                 headtext <- messageText header
                 priomsgs <- maybe (return []) prioritize mprio
@@ -264,16 +281,33 @@ limitClauseMax = 3
 -- as one: a handful of conditions, none of them a block with conditions of its
 -- own, and every one of them written as something the scope does or is.
 limitClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
-limitClause [pdx| %_ = @scr |] = do
+limitClause = limitClauseWhere (const True)
+
+-- | As 'limitClause', for a clause read on from "that", as the conditions on
+-- what a scope picks out are. A line of the game's own that does not open with
+-- what its subject does or is -- "Controlled by X", "Country is X" -- reads on
+-- from an "If", but not from a "that".
+relativeClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
+relativeClause = limitClauseWhere readsOnFromThat
+    where
+        readsOnFromThat MsgGameText { scriptMessageShape = shape } = shape == Predicate
+        readsOnFromThat _ = True
+
+-- | The conditions of a @limit@ block as one clause, where every line they come
+-- to passes the given test as well.
+limitClauseWhere :: (HOI4Info g, Monad m) =>
+    (ScriptMessage -> Bool) -> GenericStatement -> PPT g m (Maybe Text)
+limitClauseWhere fits [pdx| %_ = @scr |] = do
     msgs <- setIsInEffect False (ppMany scr)
     texts <- map T.strip <$> traverse (messageText . snd) msgs
     let flat = case map fst msgs of
             [] -> False
             (i:is) -> all (i ==) is
     return $ if not flat || length texts > limitClauseMax || any (not . isClause) texts
+                || not (all (fits . snd) msgs)
         then Nothing
         else Just (joinClauses (dropRepeatedSubject (map lowerFirst texts)))
-limitClause _ = return Nothing
+limitClauseWhere _ _ = return Nothing
 
 -- | Whether a condition is written as a statement about the thing it applies to,
 -- and so can be read on from a header. A condition we failed to make sense of

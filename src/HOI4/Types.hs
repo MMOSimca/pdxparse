@@ -160,6 +160,12 @@ data HOI4State = HOI4State {
     -- | How the next list to be written joins its items, as set by the
     -- statement heading it.
     ,   hoi4PendingJunction :: Junction
+    -- | The name, in lower case, of the statement 'HOI4.Common.ppOne' is
+    -- writing out. Only that statement is written in the game's words: a
+    -- handler also hands fields of its own block on to other handlers, and a
+    -- field that shares a statement's name -- the @tag@ of
+    -- @white_peace = { tag = … }@ -- says nothing like what that statement says.
+    ,   hoi4Dispatched :: Maybe Text
     } deriving (Show)
 
 -- | How a list of conditions joins its items.
@@ -221,6 +227,11 @@ class (IsGame g,
     -- the given action. The statement heading a list sets this, and the list
     -- takes it up as it is written ('HOI4.Common.ppMany').
     withPendingJunction :: Monad m => Junction -> PPT g m a -> PPT g m a
+    -- | The name, in lower case, of the statement being written out.
+    getDispatched :: Monad m => PPT g m (Maybe Text)
+    -- | Say which statement is being written out, for the length of the given
+    -- action ('HOI4.Common.ppOne').
+    withDispatched :: Monad m => Maybe Text -> PPT g m a -> PPT g m a
     -- | Get the title of an event by its ID. Only works if event scripts have
     -- been parsed.
     getEventTitle :: Monad m => Text -> PPT g m (Maybe Text)

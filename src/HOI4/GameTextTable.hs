@@ -20,8 +20,10 @@ module HOI4.GameTextTable (
     ,   Override (..)
     ,   Pick (..)
     ,   Wording (..)
+    ,   deniable
     ,   GameTextEntry (..)
     ,   gameTextTable
+    ,   ideaSlots
     ,   statIcons
     ,   sentence
     ,   entry
@@ -45,6 +47,10 @@ import HOI4.Types (HOI4Scope (..))
 -- placeholders of the game's text for it.
 data Slot
     = SlotCountry   -- ^ A country, as its flag.
+    | SlotCountryAdjective
+        -- ^ A country's adjective, as the game names its people ("German").
+        -- No handler works this out yet, so a line that needs it is written
+        -- by the handler's own message.
     | SlotState     -- ^ A state, as the wiki's state template.
     | SlotIdea      -- ^ An idea, as its picture, key and name.
     | SlotFocus     -- ^ A national focus, as its icon, id and name.
@@ -130,13 +136,49 @@ gameTextTable = HM.fromList
     , ("original_tag", entry $ polar
             (sentence "ORIGINAL_TAG_IS" country)
             (sentence "ORIGINAL_TAG_IS_NOT" country))
+    , ("tag", entry $ Polar
+            (Just (countryOrPerson "TRIGGER_COUNTRY_IS" "TRIGGER_TAG_UNITLEADER"))
+            (Just (countryOrPerson "TRIGGER_COUNTRY_IS_NOT" "TRIGGER_TAG_NOT_UNITLEADER")))
     , ("has_government", entry $ polar
             (sentence "TRIGGER_HAS_IDEOLOGY2" [("IDEOLOGY", SlotParty)])
             (sentence "TRIGGER_HAS_NOT_IDEOLOGY2" [("IDEOLOGY", SlotParty)]))
     , ("has_dlc", entry $ polar
             (sentence "DLC_IS_ENABLED" [("DLC", SlotDlc)])
             (sentence "DLC_IS_NOT_ENABLED" [("DLC", SlotDlc)]))
+      -- Relations
+    , ("has_war_with", entry $ polar
+            (sentence "TRIGGER_HAS_WAR_WITH" country)
+            (sentence "TRIGGER_HAS_NOT_WAR_WITH" country))
+    , ("is_ally_with", entry $ polar
+            (sentence "TRIGGER_IS_FRIEND" [("OTHER", SlotCountry)])
+            (sentence "TRIGGER_IS_NOT_FRIEND" [("OTHER", SlotCountry)]))
+    , ("is_in_faction_with", entry $ polar
+            (sentence "TRIGGER_IS_IN_FACTION_WITH" country)
+            (sentence "TRIGGER_IS_NOT_IN_FACTION_WITH" country))
+    , ("is_subject_of", entry $ polar
+            (sentence "TRIGGER_IS_SUBJECT_OF" [("MASTER", SlotCountry)])
+            (sentence "TRIGGER_IS_NOT_SUBJECT_OF" [("MASTER", SlotCountry)]))
+      -- Ideas, focuses, research and modifiers
+    , ("has_idea", entry $ Polar
+            (Just (byIdeaSlot "TRIGGER_HAS_IDEA_"))
+            (Just (byIdeaSlot "TRIGGER_HAS_NOT_IDEA_")))
+    , ("has_completed_focus", entry $ polar
+            (sentence "TRIGGER_HAS_COMPLETED_FOCUS" [("FOCUS", SlotFocus)])
+            (sentence "TRIGGER_HAS_NOT_COMPLETED_FOCUS" [("FOCUS", SlotFocus)]))
+    , ("has_tech", entry $ polar
+            (sentence "TRIGGER_HAS_TECH" [("TECH", SlotName)])
+            (sentence "TRIGGER_HAS_NOT_TECH" [("TECH", SlotName)]))
+    , ("has_dynamic_modifier", entry $ polar
+            (sentence "TRIGGER_HAS_DYMAMIC_MODIFIER" named)
+            (sentence "TRIGGER_HAS_NOT_DYMAMIC_MODIFIER" named))
+      -- Characters
+    , ("has_trait", entry $ polar
+            (sentence "TRIGGER_HAS_TRAIT" named)
+            (sentence "TRIGGER_HAS_NOT_TRAIT" named))
       -- States
+    , ("state", entry $ polar
+            (sentence "TRIGGER_STATE_ID" [("NAME", SlotState)])
+            (sentence "TRIGGER_STATE_ID_NOT" [("NAME", SlotState)]))
     , ("owns_state", entry $ polar
             (sentence "TRIGGER_OWNS_STATE" state)
             (sentence "TRIGGER_NOT_OWNS_STATE" state))
@@ -146,6 +188,12 @@ gameTextTable = HM.fromList
     , ("is_owned_by", entry $ polar
             (sentence "TRIGGER_IS_OWNED_BY" country)
             (sentence "TRIGGER_IS_NOT_OWNED_BY" country))
+    , ("is_controlled_by", entry $ polar
+            (sentence "TRIGGER_IS_CONTROLLED_BY" country)
+            (sentence "TRIGGER_IS_NOT_CONTROLLED_BY" country))
+    , ("is_core_of", entry $ polar
+            (sentence "TRIGGER_STATE_CORE_OF_COUNTRY" country)
+            (sentence "TRIGGER_STATE_NOT_CORE_OF_COUNTRY" country))
       -- Flags. The game writes nothing in front of a flag that is set and
       -- "Not:" in front of one that is not, and the flag's own line follows.
     , ("has_country_flag", entry $ flag "TRIGGER_COUNTRY_FLAG_SET" "TRIGGER_COUNTRY_FLAG_NOT_SET")
@@ -155,8 +203,41 @@ gameTextTable = HM.fromList
     where
         country = [("COUNTRY", SlotCountry)]
         state = [("STATE", SlotState)]
+        named = [("NAME", SlotName)]
         polar holds fails = Polar (Just (Fixed holds)) (Just (Fixed fails))
         flag holds fails = Prefix (Just (Fixed (sentence holds []))) (Just (Fixed (sentence fails [])))
+        -- The game words an idea by the category it is filed under, or the
+        -- slot an advisor fills, with a key named after each category it has
+        -- words for and one for any other.
+        byIdeaSlot prefix = ByIdeaSlot
+            [ (T.toLower slot, sentence (prefix <> slot) idea) | slot <- ideaSlots ]
+            (sentence (prefix <> "FALLBACK") idea)
+        idea = [("IDEA", SlotIdea)]
+        -- A country is named as itself, but a leader or anyone else is said to
+        -- be of it by its adjective.
+        countryOrPerson countryKey personKey = ByScope
+            [ (sc, sentence personKey [("COUNTRYADJ", SlotCountryAdjective)])
+            | sc <- [HOI4UnitLeader, HOI4ScopeCharacter, HOI4Operative] ]
+            (Just (sentence countryKey [("NAME", SlotCountry)]))
+
+-- | The idea categories and advisor slots the game has its own words for having
+-- an idea of, as its @TRIGGER_HAS_IDEA_@ and @TRIGGER_HAS_NOT_IDEA_@ keys name
+-- them. "HOI4.Settings" warns of one in use that the game has words for and this
+-- leaves out.
+ideaSlots :: [Text]
+ideaSlots =
+    [ "COUNTRY", "ECONOMY", "MOBILIZATION_LAWS", "TRADE_LAWS"
+    , "POLITICAL_ADVISOR", "THEORIST", "ARMY_CHIEF", "NAVY_CHIEF", "AIR_CHIEF", "HIGH_COMMAND"
+    , "TANK_MANUFACTURER", "NAVAL_MANUFACTURER", "AIRCRAFT_MANUFACTURER"
+    , "MATERIEL_MANUFACTURER", "INDUSTRIAL_CONCERN"
+    ]
+
+-- | Whether a wording has words for its condition not holding, so that the
+-- statement can be said the other way about under a @NOT@.
+deniable :: Wording -> Bool
+deniable (Polar _ (Just _)) = True
+deniable (Prefix _ (Just _)) = True
+deniable _ = False
 
 -- | Words the wiki shows as an icon wherever the game's text names them, with
 -- the icon's term. These are the terms pdxparse's own messages draw.

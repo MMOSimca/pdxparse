@@ -39,7 +39,7 @@ import HOI4.Types -- everything
 import HOI4.Localization
 import HOI4.GameTextCitations (Citation (..), Relation (..), citations)
 import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..)
-                          , gameTextTable, placeholderNames, wordingSentences)
+                          , gameTextTable, ideaSlots, placeholderNames, wordingSentences)
 import HOI4.WikiTables (tagAliases, buildingIconTable)
 import Yaml (LocEntry (..))
 
@@ -181,6 +181,7 @@ instance IsGame HOI4 where
                 ,   hoi4Negated = False
                 ,   hoi4Junction = AllOf
                 ,   hoi4PendingJunction = AllOf
+                ,   hoi4Dispatched = Nothing
                 }))
     type Scope HOI4 = HOI4Scope
     -- What the new scope stands for is not known here, only its type; whoever
@@ -220,6 +221,8 @@ instance HOI4Info HOI4 where
     withJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4Junction = j }
     getPendingJunction = asks $ hoi4PendingJunction . hoi4s
     withPendingJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4PendingJunction = j }
+    getDispatched = asks $ hoi4Dispatched . hoi4s
+    withDispatched name = local $ \(HOI4S st) -> HOI4S $ st { hoi4Dispatched = name }
     getEventTitle eid = do
         HOI4D ed <- get
         let evts = hoi4events ed
@@ -605,11 +608,24 @@ checkBuildingIcons blds = do
 -- the game renames, a placeholder its text stops naming, a word shown as an
 -- icon it stops saying, and a text of the game's that we overrode or copied
 -- and that now reads differently each get a warning, and a version bump
--- surfaces them.
-checkGameText :: Monad m => PPT HOI4 m ()
-checkGameText = do
+-- surfaces them. So does a kind of idea in use that the game has words of its
+-- own for and the table leaves out.
+checkGameText :: Monad m => HashMap Text HOI4Idea -> HashMap Text HOI4Advisor -> PPT HOI4 m ()
+checkGameText ideas advisors = do
     forM_ (HM.toList gameTextTable) $ \(stmt, e) ->
         forM_ (wordingSentences (gtWording e)) (checkSentence stmt)
+    -- The game words having an idea by the category it is filed under, or the
+    -- slot an advisor fills. One the table does not list is written with the
+    -- words for any other, which is only right where the game has none.
+    let slotsInUse = HM.keys . HM.fromList $
+            [ (T.toUpper slot, ())
+            | slot <- map id_category (HM.elems ideas) ++ map adv_advisor_slot (HM.elems advisors)
+            , not (T.null slot) ]
+    forM_ slotsInUse $ \slot ->
+        unless (slot `elem` ideaSlots) $ do
+            worded <- isJust <$> getGameL10nRaw ("TRIGGER_HAS_IDEA_" <> slot)
+            when worded $
+                warnM (MissingEntry entryTable ("has_idea: TRIGGER_HAS_IDEA_" <> slot))
     forM_ citations $ \citation -> forM_ (ciKeys citation) $ \key -> do
         mtext <- getGameL10nRaw key
         let what = T.pack (nameBase (ciMessage citation)) <> ": " <> key
@@ -697,7 +713,7 @@ parseHOI4Scripts = do
     extraScripts <- getExtraScripts
     let extra cat = concat (HM.elems (HM.lookupDefault HM.empty cat extraScripts))
     checkTagAliases (extra "country_tag_aliases")
-    checkGameText
+    checkGameText ideas chartoken
     let te1 = findTriggeredEventsInEvents HM.empty (HM.elems events)
         te2 = findTriggeredEventsInDecisions te1 (HM.elems decisions)
         te3 = findTriggeredEventsInOnActions te2 (concat (HM.elems on_actions))

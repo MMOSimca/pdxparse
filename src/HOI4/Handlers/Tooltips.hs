@@ -122,10 +122,13 @@ customTriggerTooltip stmt@[pdx| %_ = @scr |] = do
         -- Under a NOT the game shows the sentence written for that with
         -- @not_tooltip@, or failing one, the tooltip's own key with @_NOT@ on the
         -- end, where the localization has that key. Where there is neither, the
-        -- block is written as holding and denied.
+        -- block is written as holding and denied. The sentences written for a NOT
+        -- already say the block does not hold, so they are written as they
+        -- stand, even where the script for one could not be made out.
         deniedTooltip = do
-            written <- concatMapM (tooltipWith MsgUnprocessed) [tt | tt@[pdx| not_tooltip = %_ |] <- scr]
-            implied <- if null written then concatMapM notKeyed tooltips else return []
+            written <- withNegated False $
+                concatMapM (tooltipWith MsgUnprocessed) [tt | tt@[pdx| not_tooltip = %_ |] <- scr]
+            implied <- if null written then withNegated False (concatMapM notKeyed tooltips) else return []
             case written ++ implied of
                 [] -> negationFallback =<< withNegated False (customTriggerTooltip stmt)
                 shown -> return shown

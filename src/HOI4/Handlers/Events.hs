@@ -30,18 +30,20 @@ import Control.Monad (foldM)
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (typewriterText, plainPc, reducedNum, formatHours)
+import MessageTools (iquotes, typewriterText, plainPc, reducedNum, formatHours)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, concatMapM, getGameInterface, getGameInterfaceIfPresent)
+import SettingsTypes (PPT, indentUp, concatMapM, getGameInterface, getGameInterfaceIfPresent, LocArg (..))
 import StatementUtils -- everything
 
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 import HOI4.WikiTables (focusAnchor, focusPage, focusPageTag)
 
 import HOI4.Handlers.Core (getbaretraits, msgToPP, noloc, preMessage, preStatement)
+import HOI4.Handlers.GameText (facts, ownOr)
 import HOI4.Handlers.Generic (textAtom, withNonlocAtom)
 
 -- Events
@@ -221,8 +223,11 @@ handleFocusAnchor msg stmt@[pdx| $lhs = $nf |] = do
     mfoc <- focusIconKeyLoc nf
     case mfoc of
         Nothing -> preStatement stmt -- unknown national focus
+        -- The focus fills in the game's wording for the statement, where it has
+        -- one.
         Just (nfIcon, nfKey, nf_loc) ->
-            msgToPP (msg nfIcon nfKey nf_loc (maybe nf_loc focusAnchor (HM.lookup nf nfs)))
+            ownOr stmt (facts [(SlotFocus, LocWiki (focusShown nfIcon nfKey nf_loc))])
+                  (msg nfIcon nfKey nf_loc (maybe nf_loc focusAnchor (HM.lookup nf nfs)))
 -- | Some effects take the focus inside a block, along with fields that say how
 -- the game is to tell the player about it. The focus is the only part of that
 -- worth reading on the wiki.
@@ -231,6 +236,12 @@ handleFocusAnchor msg stmt@[pdx| %_ = @scr |] =
         (focstmt : _) -> handleFocusAnchor msg focstmt
         [] -> preStatement stmt
 handleFocusAnchor _ stmt = preStatement stmt
+
+-- | A focus the way the wiki names one in a line: its picture, its id in a
+-- comment for whoever edits the page, and its name.
+focusShown :: Text -> Text -> Text -> Text
+focusShown icon key loc =
+    "[[File:" <> icon <> ".png|28px]] <!-- " <> key <> " -->" <> Doc.doc2text (iquotes loc)
 
 data UncFoc = UncFoc
         {   uf_focus :: Text

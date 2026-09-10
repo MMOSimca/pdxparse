@@ -21,6 +21,7 @@ module HOI4.Handlers.GameText (
     ,   holdsInContext
     ,   gameSentence
     ,   ownOr
+    ,   ownLines
     ,   prefixed
     ,   swapIconWords
     ) where
@@ -87,16 +88,22 @@ ownOr stmt fc msg = maybe (ownMessage fc msg) return =<< gameSentence stmt fc
 -- stands where that is what is wanted, and denied where the condition is to be
 -- written as not holding.
 ownMessage :: (HOI4Info g, Monad m) => Facts -> ScriptMessage -> PPT g m IndentedMessages
-ownMessage fc msg = do
+ownMessage fc = ownLines fc . msgToPP
+
+-- | As 'ownMessage', for lines a handler writes out its own way: for a form of
+-- the statement the game's wording says less than the handler does about.
+ownLines :: (HOI4Info g, Monad m) =>
+    Facts -> PPT g m IndentedMessages -> PPT g m IndentedMessages
+ownLines fc render = do
     holding <- holdsInContext (fcHolds fc)
-    written <- withNegated False (msgToPP msg)
+    written <- withNegated False render
     if holding then return written else negationFallback written
 
 -- | The statement in the game's words, if it has an entry and the facts are
 -- enough to fill that in.
 gameSentence :: (HOI4Info g, Monad m) =>
     GenericStatement -> Facts -> PPT g m (Maybe IndentedMessages)
-gameSentence stmt fc = case statementEntry stmt of
+gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     Nothing -> return Nothing
     Just e -> do
         negated <- getNegated
@@ -139,7 +146,7 @@ gameSentence stmt fc = case statementEntry stmt of
 -- front of such a line -- the "Not:" in front of a flag -- put in front of it.
 prefixed :: (HOI4Info g, Monad m) =>
     GenericStatement -> Facts -> ScriptMessage -> PPT g m IndentedMessages
-prefixed stmt fc msg = case statementEntry stmt of
+prefixed stmt fc msg = statementEntry stmt >>= \mentry -> case mentry of
     Just e | Prefix holds fails <- gtWording e -> do
         holding <- holdsInContext (fcHolds fc)
         mpick <- maybe (return Nothing) (resolvePick fc) (if holding then holds else fails)
@@ -152,10 +159,16 @@ prefixed stmt fc msg = case statementEntry stmt of
             _ -> ownMessage fc msg
     _ -> ownMessage fc msg
 
--- | A statement's entry in the table, by the name it is written with.
-statementEntry :: GenericStatement -> Maybe GameTextEntry
-statementEntry (Statement (GenericLhs name _) _ _) = HM.lookup (T.toLower name) gameTextTable
-statementEntry _ = Nothing
+-- | A statement's entry in the table, by the name it is written with. Only the
+-- statement being written out has one ('getDispatched'): a field of another
+-- statement's block that a handler hands on is not the statement whose name it
+-- happens to share.
+statementEntry :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe GameTextEntry)
+statementEntry (Statement (GenericLhs label _) _ _) = do
+    dispatched <- getDispatched
+    let name = T.toLower label
+    return $ if dispatched == Just name then HM.lookup name gameTextTable else Nothing
+statementEntry _ = return Nothing
 
 -- | The sentence a pick comes to for the statement in hand.
 resolvePick :: (HOI4Info g, Monad m) => Facts -> Pick -> PPT g m (Maybe Sentence)
@@ -189,7 +202,8 @@ renderSentence fc s = do
         Just raw | length bound == length (sBinds s) -> do
             scoped <- fillLocScopes (swapIconWords (sIcons s) (dropFlagMarkers raw))
             text <- S.handleLocFormatArgsWith SentenceColours (HM.fromList bound) scoped
-            return (Just (sKey s, tidy text))
+            -- What the game picks out in colour, the wiki picks out in bold.
+            return (Just (sKey s, tidy (wikifyLocColours text)))
         _ -> return Nothing
 
 -- | How a line of the game's reads, told from its words: as something its
