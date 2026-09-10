@@ -8,6 +8,7 @@ module HOI4.Common (
     ,   ppMtth
     ,   ppOne
     ,   ppMany
+    ,   negationSupport
     ,   AIWillDo (..), AIModifier (..)
     ,   ppAiWillDo, ppAiMod
     ,   ppEventLoc, iquotes't
@@ -17,7 +18,10 @@ module HOI4.Common (
 
 
 
+import Control.Monad (when)
 import Control.Monad.State (gets)
+
+import Debug.Trace (traceM)
 
 import Data.Char (isDigit)
 import Data.List (foldl')
@@ -82,7 +86,13 @@ flagNoIcon = fmap (mempty,) . flagText (Just HOI4Country)
 -- | Extract the appropriate message(s) from a script. Statements are handled
 -- one at a time, except for the runs of them that only make sense together.
 ppMany :: (HOI4Info g, Monad m) => GenericScript -> PPT g m IndentedMessages
-ppMany scr = indentUp (concat <$> (mapM ppChunk =<< chunkScript scr))
+ppMany scr = do
+    -- The list joins its items the way the statement heading it said it would,
+    -- and a list written inside one of its items joins its own as all holding
+    -- unless its own heading says otherwise.
+    junction <- getPendingJunction
+    withJunction junction $ withPendingJunction AllOf $
+        indentUp (concat <$> (mapM ppChunk =<< chunkScript scr))
 
 -- | Extract the appropriate message(s) from one chunk of a script.
 ppChunk :: (HOI4Info g, Monad m) => ScriptChunk -> PPT g m IndentedMessages
@@ -128,15 +138,22 @@ scriptSize = sum . map stmtSize
 -- is invoked by. Script names a block once and calls it wherever it is wanted,
 -- which keeps the script tidy, but it leaves a reader of the wiki holding a
 -- name and nowhere to find out what it stands for.
+--
+-- A scripted trigger called with @= no@ asks for its conditions not to hold, as
+-- one standing under a @NOT@ does, and its body is written out with them said
+-- the other way about wherever that is what the call comes to. A body that is
+-- not written out here leaves only the call to be read, and under a @NOT@ that
+-- is denied as it stands.
 ppScriptedBlock :: (HOI4Info g, Monad m) =>
     Text -> Text -> GenericStatement -> GenericStatement -> PPT g m IndentedMessages
 ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
+    negated <- getNegated
     expanding <- getExpandedBlocks
     if name `elem` expanding then
         -- The block has come round to invoking itself, whether directly or by
         -- way of another one. Its body is already written out further up the
         -- page, so name it and leave it there.
-        plainStatement (what <> "(written out above) ") stmt
+        deniedUnderNot negated (plainStatement (what <> "(written out above) ") stmt)
     else do
         -- How large a body may be for it to be written out where it is invoked,
         -- and whether a larger one is folded away behind its name rather than
@@ -150,20 +167,22 @@ ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
             -- Small enough to read as part of the script around it. 'ppMany'
             -- indents what it writes, and there is nothing here for it to be
             -- indented under, so take that step back off.
-            withExpandedBlock name (indentDown (ppMany scr))
+            withNegated (negated /= callSaysNo stmt) $
+                withExpandedBlock name (indentDown (conditionsBody scr))
         else if not collapse then
             -- Too long, and unfolding blocks are not wanted on this wiki. The
             -- call is all there is left to say which block was passed over, so
             -- it is set as code and said to be one we chose not to write out,
             -- rather than left looking like a statement we failed to read.
-            plainMsg $ "Abnormally Large " <> what <> "`"
+            deniedUnderNot negated $ plainMsg $ "Abnormally Large " <> what <> "`"
                         <> Doc.doc2text (genericStatement2doc stmt) <> "`"
-        else do
+        else deniedUnderNot negated $ do
             -- Too long to read in passing. The name stays as the line the reader
             -- sees, with the body folded away behind it. It has to be written as
             -- html on the one line: a wiki list broken across the lines of a
-            -- block element stops being a list.
-            body <- withExpandedBlock name (ppMany scr)
+            -- block element stops being a list. The body is the block as it is
+            -- defined, whatever the call asks of it.
+            body <- withNegated False $ withExpandedBlock name (ppMany scr)
             case body of
                 [] -> plainStatement what stmt
                 _ -> do
@@ -180,7 +199,21 @@ ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
                         , Doc.oneLine (Doc.doc2text bodyDoc)
                         , "</div>"
                         ]
-ppScriptedBlock what _ _ stmt = plainStatement what stmt
+ppScriptedBlock what _ _ stmt = do
+    negated <- getNegated
+    deniedUnderNot negated (plainStatement what stmt)
+
+-- | Whether a call to a scripted block is written @= no@.
+callSaysNo :: GenericStatement -> Bool
+callSaysNo (Statement _ _ (GenericRhs t [])) = T.toLower t == "no"
+callSaysNo _ = False
+
+-- | What a statement's handler wrote, denied where it stands under a @NOT@.
+deniedUnderNot :: (HOI4Info g, Monad m) =>
+    Bool -> PPT g m IndentedMessages -> PPT g m IndentedMessages
+deniedUnderNot negated action
+    | negated = negationFallback =<< withNegated False action
+    | otherwise = action
 
 -- | Table of handlers for statements. Dispatch on strings is /much/ quicker
 -- using a lookup table than a huge @case@ expression, which uses @('==')@ on
@@ -523,9 +556,9 @@ handlersCompound = Tr.fromList
         ,("for_each_scope_loop"         , scope HOI4Misc . compoundMessageExtract "array" MsgForEachScopeLoop)
         ,("random_scope_in_array"       , scope HOI4Misc . compoundMessageExtract "array" MsgRandomScopeInArray)
         -- flow control
-        ,("and"                         , compoundMessage MsgAnd) --AND
+        ,("and"                         , compoundMessageAnd) --AND
         ,("not"                         , compoundMessageNot) --NOT
-        ,("or"                          , compoundMessage MsgOr) --OR
+        ,("or"                          , compoundMessageOr) --OR
         ,("count_triggers"              , countTriggers)
         ,("hidden_trigger"              , compoundMessage MsgHiddenTriggers)
         ,("custom_trigger_tooltip"      , customTriggerTooltip)
@@ -1169,11 +1202,149 @@ handlersIgnored = Tr.fromList
 
 -- | Extract the appropriate message(s) from a single statement. Note that this
 -- may produce many lines (via 'ppMany'), since some statements are compound.
-ppOne :: (HOI4Info g, Monad m) => StatementHandler g m
-ppOne stmt@[pdx| %lhs = %rhs |] = ppOne' stmt lhs rhs
-ppOne stmt@[pdx| %lhs > %rhs |] = ppOne' stmt lhs rhs
-ppOne stmt@[pdx| %lhs < %rhs |] = ppOne' stmt lhs rhs
-ppOne stmt = preStatement stmt
+--
+-- A statement standing under a @NOT@ goes by what 'negationSupport' says of it.
+-- One whose handler can say it the other way about is left to that handler --
+-- an @any_@ scope by way of the @all_@ scope it comes to, and the other way
+-- about -- one that is no condition is written as it stands, and anything else
+-- is written as holding and denied ('negationFallback').
+ppOne :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+ppOne stmt = do
+    negated <- getNegated
+    if not negated then dispatch stmt else do
+        support <- negationSupport stmt
+        msgs <- case support of
+            Native -> maybe (dispatch stmt) ($ stmt) (pairedIterator stmt)
+            Neutral -> withNegated False (dispatch stmt)
+            Unsupported -> negationFallback =<< withNegated False (dispatch stmt)
+        reportNegation stmt support msgs
+        return msgs
+    where
+        dispatch s@[pdx| %lhs = %rhs |] = ppOne' s lhs rhs
+        dispatch s@[pdx| %lhs > %rhs |] = ppOne' s lhs rhs
+        dispatch s@[pdx| %lhs < %rhs |] = ppOne' s lhs rhs
+        dispatch s = preStatement s
+        pairedIterator :: GenericStatement -> Maybe (StatementHandler g m)
+        pairedIterator (Statement (GenericLhs label _) _ _) = do
+            other <- HM.lookup (T.toLower label) iteratorPairs
+            Tr.lookup (TE.encodeUtf8 other) (ppHandlers :: Trie (StatementHandler g m))
+        pairedIterator _ = Nothing
+
+-- | What becomes of a statement standing under a @NOT@; see 'NegationSupport'.
+--
+-- A handler says its statement the other way about where it asks whether a NOT
+-- is in force: the logical blocks and @count_triggers@, the scopes standing for
+-- one thing every condition in them is asked of, the paired @any_@ and @all_@
+-- scopes, a yes-or-no condition, and an inlined scripted trigger.
+negationSupport :: forall g m. (HOI4Info g, Monad m) =>
+    GenericStatement -> PPT g m NegationSupport
+negationSupport stmt = case stmt of
+    Statement (GenericLhs label _) _ rhs -> byName (T.toLower label) label rhs
+    Statement (IntLhs _) _ (CompoundRhs body) -> asBlock body
+    _ -> return Unsupported
+    where
+        byName name label rhs
+            | name `elem` ["limit", "prioritize", "tooltip"] = return Neutral
+            | name `elem` ["not", "count_triggers", "custom_trigger_tooltip"] = return Native
+            | name `elem` blocks || HM.member name iteratorPairs = case rhs of
+                CompoundRhs body -> asBlock body
+                _ -> return Unsupported
+            | isYesNo rhs, inTable handlersYesNo name || inTable handlersFlagOrYesNo name = return Native
+            | inTable handlersIgnored name = return Neutral
+            | inTable ppHandlers name = return Unsupported
+            | otherwise = case rhs of
+                CompoundRhs body
+                    | isTag label || ".owner" `T.isSuffixOf` name -> asBlock body
+                    | otherwise -> do
+                        characters <- getCharacters
+                        maybe (return Unsupported) (const (asBlock body))
+                              (lookupCharacter label characters)
+                GenericRhs t [] | T.toLower t `elem` ["yes", "no"] -> do
+                    effects <- getScriptedEffects
+                    triggers <- getScriptedTriggers
+                    return $ if HM.member label triggers && not (HM.member label effects)
+                        then Native else Unsupported
+                _ -> return Unsupported
+        -- A block is said the other way about by saying its conditions the other
+        -- way about under a heading asking for one of them. Where there are
+        -- several and none of them can be, that heading would stand over lines
+        -- each denied under a heading of its own, and the block reads better
+        -- denied as a whole, its own heading saying what its conditions are
+        -- together.
+        asBlock body = do
+            supports <- filter (/= Neutral) <$> traverse negationSupport body
+            return $ if length supports <= 1 || Native `elem` supports
+                then Native else Unsupported
+        inTable :: Trie (StatementHandler g m) -> Text -> Bool
+        inTable table name = Tr.member (TE.encodeUtf8 name) table
+        -- The logical blocks, and the scopes that stand for one thing, of which
+        -- every condition in them is asked.
+        blocks =
+            [ "and", "or", "hidden_trigger"
+            , "root", "prev", "prev.prev", "prev.prev.prev", "from", "from.from", "from.from.from"
+            , "owner", "overlord", "root.overlord", "faction_leader", "controller", "capital_scope"
+            , "event_target", "var" ]
+        isYesNo (GenericRhs t []) = T.toLower t `elem` ["yes", "no", "false"]
+        isYesNo _ = False
+
+-- | The @any_@ and @all_@ scopes that go over the same things, each way round.
+-- Denied, one comes to the other with its conditions denied. A scope going over
+-- something only one of the two does, or whose handler writes its body out by
+-- other means, is left out, and is written as holding and denied.
+iteratorPairs :: HM.HashMap Text Text
+iteratorPairs = HM.fromList (pairs ++ [ (b, a) | (a, b) <- pairs ])
+    where
+        pairs =
+            [ ("any_allied_country", "all_allied_country")
+            , ("any_army_leader", "all_army_leader")
+            , ("any_character", "all_character")
+            , ("any_controlled_state", "all_controlled_state")
+            , ("any_core_state", "all_core_state")
+            , ("any_country", "all_country")
+            , ("any_country_with_original_tag", "all_country_with_original_tag")
+            , ("any_country_with_original_tag_of", "all_country_with_original_tag_of")
+            , ("any_enemy_country", "all_enemy_country")
+            , ("any_guaranteed_country", "all_guaranteed_country")
+            , ("any_navy_leader", "all_navy_leader")
+            , ("any_neighbor_country", "all_neighbor_country")
+            , ("any_neighbor_state", "all_neighbor_state")
+            , ("any_occupied_country", "all_occupied_country")
+            , ("any_operative_leader", "all_operative_leader")
+            , ("any_other_country", "all_other_country")
+            , ("any_owned_state", "all_owned_state")
+            , ("any_state", "all_state")
+            , ("any_subject_country", "all_subject_countries")
+            , ("any_unit_leader", "all_unit_leader")
+            ]
+
+-- | With @report_game_text@ set, write a line to the log for each statement
+-- standing under a @NOT@, saying how it came to be worded: with a negated key of
+-- the game's, by its own handler, with the English of its line edited, or under
+-- a heading denying it.
+reportNegation :: (HOI4Info g, Monad m) =>
+    GenericStatement -> NegationSupport -> IndentedMessages -> PPT g m ()
+reportNegation stmt support msgs = do
+    report <- gets (reportGameText . getSettings)
+    when report $ withCurrentFile $ \file ->
+        traceM . T.unpack . T.intercalate "\t" $ ["NEG", T.pack file, name, how]
+    where
+        name = case stmt of
+            Statement (GenericLhs label _) _ _ -> label
+            Statement (IntLhs n) _ _ -> T.pack (show n)
+            _ -> "?"
+        how = case (support, isBlock, map snd msgs) of
+            (Neutral, _, _) -> "neutral"
+            (Native, True, _) -> "block"
+            (_, _, MsgGameText { scriptMessageKey = key, scriptMessageNegated = True } : _) -> "key\t" <> key
+            (_, _, MsgNegatedClause {} : _) -> "clause"
+            (_, _, MsgNot : _) -> "noneof"
+            (Native, _, _) -> "handler"
+            _ -> "fallback"
+        -- A block said the other way about is reported by its conditions, each
+        -- of which comes through here in its turn.
+        isBlock = case stmt of
+            Statement _ _ (CompoundRhs _) -> True
+            _ -> False
 ppOne' :: (HOI4Info g, Monad m) =>
     GenericStatement
     -> Lhs lhs
@@ -1189,7 +1360,7 @@ ppOne' stmt lhs rhs = case lhs of
                     withCurrentIndent $ \_ -> do -- force indent level at least 1
                         lflag <- plainMsg' . (<>"<!-- " <> label <> " -->" <>":") =<< flagText (Just HOI4Country) label
                         scriptMsgs <- scope HOI4Country $
-                            withThisIdent (Just (ScopeValTag label)) $ ppMany scr
+                            withThisIdent (Just (ScopeValTag label)) $ conditionsBody scr
                         return (lflag : scriptMsgs)
                 _ -> preStatement stmt
              else case rhs of
@@ -1198,7 +1369,7 @@ ppOne' stmt lhs rhs = case lhs of
                     case lookupCharacter label characters of
                         Just charid -> withCurrentIndent $ \_ -> do  -- force indent level at least 1
                             scriptMsgs <- withCurrentCharacter label $
-                                            scope HOI4ScopeCharacter $ ppMany scr
+                                            scope HOI4ScopeCharacter $ conditionsBody scr
                             foldCharacter (cha_loc_name charid) scriptMsgs
                         _
                             | any (`T.isSuffixOf` label) [".owner",".OWNER",".Owner"] -> withCurrentIndent $ \_ -> do -- force indent level at least 1
@@ -1214,7 +1385,7 @@ ppOne' stmt lhs rhs = case lhs of
                                             mstate <- eGetState (Left labelstrip)
                                             return $ fromMaybe "<!--CHECK SCRIPT-->" mstate
                                     lowner <- msgToPP' $ MsgOwnerOfSCOPE stateloc
-                                    scriptMsgs <- scope HOI4Country $ ppMany scr
+                                    scriptMsgs <- scope HOI4Country $ conditionsBody scr
                                     return (lowner : scriptMsgs)
                             | otherwise -> preStatement stmt
                 GenericRhs t []
@@ -1241,7 +1412,7 @@ ppOne' stmt lhs rhs = case lhs of
                         state_loc <- getStateLoc n
                         header <- msgToPP (MsgState state_loc)
                         scriptMsgs <- scope HOI4ScopeState $
-                            withThisIdent (Just (ScopeValState n)) $ ppMany scr
+                            withThisIdent (Just (ScopeValState n)) $ conditionsBody scr
                         return (header ++ scriptMsgs)
             _ -> preStatement stmt
     CustomLhs _ -> preStatement stmt

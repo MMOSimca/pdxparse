@@ -318,12 +318,15 @@ withBool' :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> GenericStatement
         -> PPT g m (Maybe IndentedMessages)
+-- A condition written @= no@ is said as not holding, and under a @NOT@ either is
+-- said the other way about.
 withBool' msg [pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
-    = fmap Just . msgToPP $ case T.toCaseFold yn of
-        "yes" -> msg True
-        "no"  -> msg False
-        "false" -> msg False
-        _     -> error "impossible: withBool matched a string that wasn't yes, no or false"
+    = do negated <- getNegated
+         fmap Just . msgToPP . msg . (/= negated) $ case T.toCaseFold yn of
+            "yes" -> True
+            "no"  -> False
+            "false" -> False
+            _     -> error "impossible: withBool matched a string that wasn't yes, no or false"
 withBool' _ _ = return Nothing
 
 -- | Handler for statements whose RHS may be "yes"/"no" or a tag.
@@ -331,8 +334,8 @@ withFlagOrBool :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> (Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-withFlagOrBool bmsg _ [pdx| %_ = yes |] = msgToPP (bmsg True)
-withFlagOrBool bmsg _ [pdx| %_ = no  |]  = msgToPP (bmsg False)
+withFlagOrBool bmsg _ [pdx| %_ = yes |] = msgToPP . bmsg . not =<< getNegated
+withFlagOrBool bmsg _ [pdx| %_ = no  |]  = msgToPP . bmsg =<< getNegated
 withFlagOrBool _ tmsg stmt = withFlag tmsg stmt
 
 -- | Handler for statements that have a number and an icon.

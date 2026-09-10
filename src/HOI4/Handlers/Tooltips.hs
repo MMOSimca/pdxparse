@@ -36,7 +36,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (compoundMessage, msgToPP, plainMsg', preStatement, tooltipText)
+import HOI4.Handlers.Core (compoundMessage, msgToPP, negationFallback, plainMsg', preStatement, tooltipText)
 import HOI4.Handlers.Modifiers (handleModifier, modifierMSG)
 
 -- | Handler for @effect_tooltip@, which shows the effects inside it without
@@ -111,10 +111,39 @@ tooltipWith _ stmt = preStatement stmt
 -- than the game says, but the wiki has nothing else to say there.
 customTriggerTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
 customTriggerTooltip stmt@[pdx| %_ = @scr |] = do
-    shown <- concatMapM (tooltipWith MsgUnprocessed) [tt | tt@[pdx| tooltip = %_ |] <- scr]
-    if null shown
-        then compoundMessage MsgCustomTriggerTooltip stmt
-        else return shown
+    negated <- getNegated
+    if negated then deniedTooltip else do
+        shown <- concatMapM (tooltipWith MsgUnprocessed) tooltips
+        if null shown
+            then compoundMessage MsgCustomTriggerTooltip stmt
+            else return shown
+    where
+        tooltips = [tt | tt@[pdx| tooltip = %_ |] <- scr]
+        -- Under a NOT the game shows the sentence written for that with
+        -- @not_tooltip@, or failing one, the tooltip's own key with @_NOT@ on the
+        -- end, where the localization has that key. Where there is neither, the
+        -- block is written as holding and denied.
+        deniedTooltip = do
+            written <- concatMapM (tooltipWith MsgUnprocessed) [tt | tt@[pdx| not_tooltip = %_ |] <- scr]
+            implied <- if null written then concatMapM notKeyed tooltips else return []
+            case written ++ implied of
+                [] -> negationFallback =<< withNegated False (customTriggerTooltip stmt)
+                shown -> return shown
+        notKeyed tt = case notVersion tt of
+            Just (key, tt') -> do
+                exists <- isJust <$> getGameL10nIfPresent key
+                if exists then tooltipWith MsgUnprocessed tt' else return []
+            Nothing -> return []
+        notVersion [pdx| %lhs = ?key |] =
+            Just (key <> "_NOT", Statement lhs OpEq (GenericRhs (key <> "_NOT") []))
+        notVersion [pdx| %lhs = @inner |] =
+            case extractStmt (matchLhsText "localization_key") inner of
+                (Just [pdx| %klhs = ?key |], rest) -> Just
+                    ( key <> "_NOT"
+                    , Statement lhs OpEq (CompoundRhs
+                        (Statement klhs OpEq (GenericRhs (key <> "_NOT") []) : rest)))
+                _ -> Nothing
+        notVersion _ = Nothing
 customTriggerTooltip stmt = preStatement stmt
 
 -- | Handler for @custom_override_tooltip@, which runs the effects inside it but

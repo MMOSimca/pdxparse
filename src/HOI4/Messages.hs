@@ -7799,7 +7799,7 @@ capitalise t = case T.uncons t of
 
 imsg2doc :: (IsGameData (GameData g), Monad m) => IndentedMessages -> PPT g m Doc
 imsg2doc msgs = do
-    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False) <$> messageText rm) msgs
+    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False (saysNot rm)) <$> messageText rm) msgs
     return . PP.vsep $
         [ PP.hsep [Doc.strictText (listMarks (saidLevel line)), Doc.strictText (saidText line)]
         | line <- rollUpStates (rollUpHeaders (markAnyOfStates said)) ]
@@ -7830,6 +7830,10 @@ data SaidLine = SaidLine
     -- one that counts: folding runs from the inside out, and the heading the
     -- line is read as being under is the one it now begins with.
     , saidFolded :: Bool
+    -- | Whether the line says of a condition that it does not hold. A run of
+    -- such lines drawn together denies every state it names -- the condition
+    -- holds for none of them -- and so is read as a choice as well.
+    , saidNegated :: Bool
     }
 
 -- | Whether a line puts what stands under it to the reader as alternatives.
@@ -7839,6 +7843,12 @@ offersChoice :: ScriptMessage -> Bool
 offersChoice MsgOr = True
 offersChoice MsgNot = True
 offersChoice _ = False
+
+-- | Whether a message says of a condition that it does not hold.
+saysNot :: ScriptMessage -> Bool
+saysNot MsgNegatedClause {} = True
+saysNot MsgGameText { scriptMessageNegated = negated } = negated
+saysNot _ = False
 
 -- | For each line, whether the line it stands under offers a choice among what
 -- it heads, found by keeping the lines still open above it and reading off the
@@ -7928,11 +7938,11 @@ rollUpStates said = map rejoin (groupBy alike (zip3 said standalone choices))
                 [ before
                 , Doc.doc2text (template "states"
                     (mapMaybe stateOf run
-                        ++ ["conj=or" | choice || saidFolded line]))
+                        ++ ["conj=or" | choice || saidFolded line || saidNegated line]))
                 , after
                 ] }
         rejoin ((line, _, _) : _) = line
-        rejoin [] = SaidLine 0 "" False False
+        rejoin [] = SaidLine 0 "" False False False
         stateOf (line, _, _) = (\(_, sid, _) -> sid) <$> oneState (saidText line)
 
 -- | Tell the one Template:States a line names, if it names one at all, to write

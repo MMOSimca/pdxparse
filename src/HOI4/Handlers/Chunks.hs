@@ -33,7 +33,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, plainMsg)
+import HOI4.Handlers.Core (conditionsBody, msgToPP, plainMsg)
 import HOI4.Handlers.Ideas (showIdea, showIdeaUnderHeading)
 import HOI4.Handlers.Modifiers (modifierMSG, ppDynModBox)
 
@@ -124,7 +124,7 @@ chunkStates chunks = do
             states@(_:_:_) -> traverse together . groupBy sameSaid =<< traverse said states
             _ -> return (map fst run)
         said (n, block) = do
-            block_pp <- scope HOI4ScopeState (ppMany block)
+            block_pp <- scope HOI4ScopeState (conditionsBody block)
             saidas <- imsg2doc block_pp
             return (n, Doc.doc2text saidas, block_pp)
         sameSaid (_, one, _) (_, two, _) = one == two

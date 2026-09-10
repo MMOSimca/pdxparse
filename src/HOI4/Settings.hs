@@ -179,6 +179,8 @@ instance IsGame HOI4 where
                 ,   hoi4fromIdent = Nothing
                 ,   hoi4identStack = []
                 ,   hoi4Negated = False
+                ,   hoi4Junction = AllOf
+                ,   hoi4PendingJunction = AllOf
                 }))
     type Scope HOI4 = HOI4Scope
     -- What the new scope stands for is not known here, only its type; whoever
@@ -214,6 +216,10 @@ instance HOI4Info HOI4 where
     getPrevIdent = asks $ join . safeIndex 1 . hoi4identStack . hoi4s
     getNegated = asks $ hoi4Negated . hoi4s
     withNegated b = local $ \(HOI4S st) -> HOI4S $ st { hoi4Negated = b }
+    getJunction = asks $ hoi4Junction . hoi4s
+    withJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4Junction = j }
+    getPendingJunction = asks $ hoi4PendingJunction . hoi4s
+    withPendingJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4PendingJunction = j }
     getEventTitle eid = do
         HOI4D ed <- get
         let evts = hoi4events ed

@@ -237,17 +237,22 @@ listedState t
 -- | How many of the conditions under it must hold. Script writes the number
 -- with any of @=@, @>@ and @<@, and the three do not say the same thing, so
 -- the comparison is carried into the message rather than assumed.
+--
+-- Under a @NOT@ it is the count that is denied, so the comparison is turned
+-- about -- not at least three is fewer than three -- while the conditions
+-- counted are written as they stand, each being counted as it holds or not.
 countTriggers :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
 countTriggers stmt@[pdx| %_ = @scr |] =
     withCurrentIndent $ \i -> do
+        negated <- getNegated
         let (mamount, rest) = extractStmt (matchLhsText "amount") scr
-            withAmount num comp = do
-                script_pp'd <- ppMany rest
-                return (headed i (MsgCountTriggers num comp) script_pp'd)
+            withAmount num comp denied = do
+                script_pp'd <- withNegated False $ withPendingJunction CountOf (ppMany rest)
+                return (headed i (MsgCountTriggers num (if negated then denied else comp)) script_pp'd)
         case mamount of
-            Just [pdx| %_ = !num |] -> withAmount num "At least"
-            Just [pdx| %_ > !num |] -> withAmount num "More than"
-            Just [pdx| %_ < !num |] -> withAmount num "Fewer than"
+            Just [pdx| %_ = !num |] -> withAmount num "At least" "Fewer than"
+            Just [pdx| %_ > !num |] -> withAmount num "More than" "At most"
+            Just [pdx| %_ < !num |] -> withAmount num "Fewer than" "At least"
             _ -> preStatement stmt
 countTriggers stmt = preStatement stmt
 
