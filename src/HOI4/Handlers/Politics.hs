@@ -123,12 +123,16 @@ withPartyIcon msg stmt@[pdx| %_ = $vartag:$var |] = do
     maybe (preStatement stmt) (ownOr stmt (facts []) . msg "") mtagloc
 -- The party's icon fills in the game's wording for the statement. A pronoun
 -- stands for whichever party a country has, which no icon shows, so there the
--- handler's own message says it in words.
-withPartyIcon msg stmt@[pdx| %_ = ?key |] = do
-    what <- Doc.doc2text <$> allowPronoun Nothing (fmap Doc.strictText . getGameL10n) key
-    ico <- partyIconOf key
-    ownOr stmt (facts [ (SlotParty, LocWiki ico) | not (T.null ico), not (isPronoun key) ])
-               (msg ico what)
+-- handler's own message says it in words. So does a country's tag, which asks
+-- for the party that rules that country: the country is named by its flag
+-- rather than taken for a party.
+withPartyIcon msg stmt@[pdx| %_ = ?key |]
+    | isTag key = ownOr stmt (facts []) . msg "" =<< flagText (Just HOI4Country) key
+    | otherwise = do
+        what <- Doc.doc2text <$> allowPronoun Nothing (fmap Doc.strictText . getGameL10n) key
+        ico <- partyIconOf key
+        ownOr stmt (facts [ (SlotParty, LocWiki ico) | not (T.null ico), not (isPronoun key) ])
+                   (msg ico what)
 withPartyIcon _ stmt = preStatement stmt
 
 ------------------------------
