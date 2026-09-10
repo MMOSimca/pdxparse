@@ -380,7 +380,7 @@ compoundMessageNot stmt@[pdx| %_ = @scr |] = case scr of
             [(_, msg)] -> do
                 text <- T.strip <$> messageText msg
                 case negateClause text of
-                    Just negated | isClause text -> msgToPP (MsgUnprocessed negated)
+                    Just negated | isClause text -> msgToPP (MsgNegatedClause negated)
                     _ -> compoundMessage MsgNot stmt
             _ -> compoundMessage MsgNot stmt
     _ -> compoundMessage MsgNot stmt

@@ -26,6 +26,7 @@ module HOI4.Handlers (
     ,   module HOI4.Handlers.Modifiers
     ,   module HOI4.Handlers.Chunks
     ,   module HOI4.Handlers.Tooltips
+    ,   module HOI4.Handlers.GameText
     ) where
 
 import HOI4.Handlers.Core
@@ -47,3 +48,4 @@ import HOI4.Handlers.Ideas
 import HOI4.Handlers.Modifiers
 import HOI4.Handlers.Chunks
 import HOI4.Handlers.Tooltips
+import HOI4.Handlers.GameText

@@ -1,0 +1,173 @@
+{-|
+Module      : HOI4.GameTextTable
+Description : Statements mapped to the game's own wording for them
+
+The game words each trigger and effect in its tooltips through localization
+keys named by hand, one engine statement at a time: @has_government@ is written
+with @TRIGGER_HAS_IDEOLOGY2@, @owns_state@ with @TRIGGER_OWNS_STATE@, and a good
+many keys follow no rule a name could be worked out by. So which key says what
+a statement says is kept here, by hand, along with which of the values a handler
+works out goes into each of the key's placeholders.
+
+"HOI4.Handlers.GameText" writes a statement from its entry, and "HOI4.Settings"
+checks every entry against the localization the game ships, so that a key the
+game renames, or whose text loses a placeholder, is reported rather than shown
+wrong. A statement with no entry is written by its handler's own message.
+-}
+module HOI4.GameTextTable (
+        Slot (..)
+    ,   Sentence (..)
+    ,   Override (..)
+    ,   Pick (..)
+    ,   Wording (..)
+    ,   GameTextEntry (..)
+    ,   gameTextTable
+    ,   statIcons
+    ,   sentence
+    ,   entry
+    ,   pickSentences
+    ,   wordingSentences
+    ,   placeholderNames
+    ) where
+
+import Data.List (nub)
+import Data.Maybe (catMaybes)
+
+import Data.HashMap.Strict (HashMap)
+import qualified Data.HashMap.Strict as HM
+import Data.Text (Text)
+import qualified Data.Text as T
+
+import MessageTools (ClauseShape (..))
+import HOI4.Types (HOI4Scope (..))
+
+-- | A value a handler works out for a statement, which goes into one of the
+-- placeholders of the game's text for it.
+data Slot
+    = SlotCountry   -- ^ A country, as its flag.
+    | SlotState     -- ^ A state, as the wiki's state template.
+    | SlotIdea      -- ^ An idea, as its picture, key and name.
+    | SlotFocus     -- ^ A national focus, as its icon, id and name.
+    | SlotEvent     -- ^ An event, as its title and id.
+    | SlotName      -- ^ The localized name of whatever the statement names.
+    | SlotNumber    -- ^ The number the statement gives.
+    | SlotCharacter -- ^ A character, by name.
+    | SlotParty     -- ^ An ideology, as the icon the wiki draws it with.
+    | SlotDlc       -- ^ An expansion, as its icon.
+    | SlotTrait     -- ^ A trait, by name.
+    deriving (Eq, Show)
+
+-- | One localization key, and how to fill it in.
+data Sentence = Sentence
+    {   sKey :: Text
+        -- ^ The localization key.
+    ,   sBinds :: [(Text, Slot)]
+        -- ^ Each placeholder the key's text names, and the value that goes in
+        -- it.
+    ,   sIcons :: [(Text, Text)]
+        -- ^ Words in the key's text the wiki shows as an icon instead, with
+        -- the icon's term: where the game writes "Political Power" the wiki
+        -- draws @{{icon|Political Power|1}}@.
+    ,   sFix :: Maybe Override
+        -- ^ Wording of our own, where the game's is wrong.
+    } deriving (Show)
+
+-- | Wording of our own for a key whose text in the game is wrong. The game's
+-- text is kept as it stood when it was overridden, so that a game version that
+-- changes it -- perhaps to fix it -- is noticed.
+data Override = Override
+    {   oGameText :: Text -- ^ The game's text, as it was overridden.
+    ,   oText :: Text     -- ^ Ours, written the same way, placeholders and all.
+    ,   oWhy :: Text      -- ^ What is wrong with the game's.
+    } deriving (Show)
+
+-- | Which of several keys a statement is written with, where the game words it
+-- differently depending on what it applies to.
+data Pick
+    = Fixed Sentence
+    | ByScope [(HOI4Scope, Sentence)] (Maybe Sentence)
+        -- ^ By the scope the statement stands in, e.g. a country's manpower or
+        -- a state's population; the last for any other scope.
+    | ByIdeaSlot [(Text, Sentence)] Sentence
+        -- ^ By the idea's category or advisor slot, as @common/idea_tags@ names
+        -- them; the last for any other.
+    | ByTarget [(Text, Sentence)] Sentence
+        -- ^ By which optional field the statement was written with; the last
+        -- where it was written with none of them.
+    deriving (Show)
+
+-- | How the game words a statement.
+data Wording
+    = Polar { wHolds :: Maybe Pick, wFails :: Maybe Pick }
+        -- ^ A condition, said one way when it holds and another when it does
+        -- not: "Has national spirit X", "Does not have national spirit X".
+    | Compare { wMore :: Pick, wLess :: Pick, wAtLeast :: Maybe Pick, wAtMost :: Maybe Pick }
+        -- ^ A number compared, with one key for each way of comparing it.
+    | Prefix { wHoldsPrefix :: Maybe Pick, wFailsPrefix :: Maybe Pick }
+        -- ^ Text the game puts in front of a line the handler's own message
+        -- writes, such as the "Not:" in front of a flag.
+    | Plain Pick
+        -- ^ An effect, which has no polarity.
+    | Header Pick
+        -- ^ The heading over a block, e.g. "Any owned state".
+    deriving (Show)
+
+-- | A statement's entry: how the game words it, and how the line reads where
+-- that cannot be told from its words.
+data GameTextEntry = GameTextEntry
+    {   gtWording :: Wording
+    ,   gtShape :: Maybe ClauseShape
+    } deriving (Show)
+
+-- | Every statement written in the game's words, keyed on its name in lower
+-- case.
+gameTextTable :: HashMap Text GameTextEntry
+gameTextTable = HM.fromList []
+
+-- | Words the wiki shows as an icon wherever the game's text names them, with
+-- the icon's term. These are the terms pdxparse's own messages draw.
+statIcons :: [(Text, Text)]
+statIcons = []
+
+-- | A sentence with nothing overridden and no words shown as icons.
+sentence :: Text -> [(Text, Slot)] -> Sentence
+sentence key binds = Sentence key binds [] Nothing
+
+-- | An entry whose shape is read off the words of its text.
+entry :: Wording -> GameTextEntry
+entry wording = GameTextEntry wording Nothing
+
+-- | Every sentence a pick can come to.
+pickSentences :: Pick -> [Sentence]
+pickSentences (Fixed s) = [s]
+pickSentences (ByScope alts other) = map snd alts ++ catMaybes [other]
+pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
+pickSentences (ByTarget alts other) = map snd alts ++ [other]
+
+-- | Every sentence a wording can come to.
+wordingSentences :: Wording -> [Sentence]
+wordingSentences wording = concatMap pickSentences $ case wording of
+    Polar holds fails -> catMaybes [holds, fails]
+    Compare more less atLeast atMost -> more : less : catMaybes [atLeast, atMost]
+    Prefix holds fails -> catMaybes [holds, fails]
+    Plain pick -> [pick]
+    Header pick -> [pick]
+
+-- | The names of the placeholders a localization's text leaves to be filled
+-- in, each once, in the order they first turn up: @$COUNTRY|H$@ names
+-- @COUNTRY@. A @$$@ is a dollar sign written out, and a @$@ with anything but a
+-- name after it is taken for one too.
+placeholderNames :: Text -> [Text]
+placeholderNames = nub . go
+    where
+        go t = case T.breakOn "$" t of
+            (_, rest)
+                | T.null rest -> []
+                | otherwise -> case T.breakOn "$" (T.drop 1 rest) of
+                    (inside, after)
+                        | T.null after -> []
+                        | T.null inside -> go (T.drop 1 after)
+                        | T.all isNameChar name -> name : go (T.drop 1 after)
+                        | otherwise -> go after
+                        where name = T.takeWhile (/= '|') inside
+        isNameChar c = c `elem` ("_.-" :: String) || c `elem` ['A'..'Z'] || c `elem` ['a'..'z'] || c `elem` ['0'..'9']

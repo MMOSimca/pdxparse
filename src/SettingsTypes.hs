@@ -17,7 +17,11 @@ module SettingsTypes (
     ,   withCurrentIndent, withCurrentIndentZero, withCurrentIndentCustom
     ,   alsoIndent, alsoIndent'
     ,   LocArg (..)
+    ,   LocColours (..)
+    ,   handleLocFormatArgs
+    ,   handleLocFormatArgsWith
     ,   getGameL10n
+    ,   getGameL10nRaw
     ,   getGameL10nArgs
     ,   getGameL10nDefault
     ,   getGameL10nIfPresent
@@ -258,6 +262,11 @@ data Settings = Settings {
                                  --   into a block the reader can unfold. When
                                  --   it is not, such a block is left as the
                                  --   name it is invoked by.
+    ,   reportGameText :: Bool   -- ^ Whether to report how statements come
+                                 --   to be written in the game's own words:
+                                 --   which of its negated keys nothing uses
+                                 --   yet, and how each condition written as
+                                 --   not holding was worded.
     }
 
 -- | Set the game localization table. Used by "Settings".
@@ -378,16 +387,43 @@ handleLocFormat = handleLocFormatArgs HM.empty
 -- (@custom_effect_tooltip = { localization_key = … STATE = … }@) says in the
 -- script what to put in each of its own placeholders instead.
 handleLocFormatArgs :: (IsGameData (GameData g), Monad m) => HashMap Text LocArg -> Text -> PPT g m Text
-handleLocFormatArgs args t = case parseFormat t of
-    Left err -> return $ trace ("parse failed on: " ++ err) t
-    Right tformat -> mconcat <$> traverse (unpackTextfragment args) tformat
+handleLocFormatArgs = handleLocFormatArgsWith GameColours
 
-unpackTextfragment :: (IsGameData (GameData g), Monad m) => HashMap Text LocArg -> FormattedTextFragment -> PPT g m Text
-unpackTextfragment args = \case
+-- | How a localization's colours are carried over into wiki text.
+data LocColours
+    = GameColours
+        -- ^ As the game writes them, for text shown the way the game shows
+        -- it. Its highlight comes out green, as good news does on the wiki.
+    | SentenceColours
+        -- ^ For a line written in the game's words in place of one of ours.
+        -- The game highlights the term a sentence is about, which the wiki
+        -- picks out with bold rather than with the green it keeps for good
+        -- news, so the highlight is written as the game's yellow, which comes
+        -- out bold. A value the wiki writes with a template of its own -- a
+        -- flag, a state -- is not coloured at all, not even where the game
+        -- colours everything that stands in its place.
+
+-- | As 'handleLocFormatArgs', carrying the text's colours over as asked.
+handleLocFormatArgsWith :: (IsGameData (GameData g), Monad m) =>
+    LocColours -> HashMap Text LocArg -> Text -> PPT g m Text
+handleLocFormatArgsWith colours args t = case parseFormat t of
+    Left err -> return $ trace ("parse failed on: " ++ err) t
+    Right tformat -> mconcat <$> traverse (unpackTextfragment colours args) tformat
+
+unpackTextfragment :: (IsGameData (GameData g), Monad m) =>
+    LocColours -> HashMap Text LocArg -> FormattedTextFragment -> PPT g m Text
+unpackTextfragment colours args = \case
     PlainText t -> return t
+    ColoredText _ [KeyText k _]
+        | SentenceColours <- colours
+        , Just (LocWiki val) <- HM.lookup k args
+        -> return val
     ColoredText k t -> do
-        thandled <- mconcat <$> traverse (unpackTextfragment args) t
-        return $ "{{color|" <> k <> "|" <> thandled <> "}}"
+        thandled <- mconcat <$> traverse (unpackTextfragment colours args) t
+        let k' = case colours of
+                SentenceColours | k == "H" -> "Y"
+                _ -> k
+        return $ "{{color|" <> k' <> "|" <> thandled <> "}}"
     IconText k -> do
         let kpref = if "GFX_" `T.isPrefixOf` k then k else "GFX_" <> k
         gfx <- getGameInterfaceIfPresent kpref
@@ -395,11 +431,11 @@ unpackTextfragment args = \case
             Just f -> return $ "[[File:" <> f <> ".png|22px]]"
             Nothing -> return $ "£" <> k
     KeyText k mfmt -> case HM.lookup k args of
-        Just val -> return $ formatLocValue mfmt val
+        Just val -> return $ formatLocValue colours mfmt val
         Nothing -> do
             mloc <- getGameL10nIfPresent k
             case mloc of
-                Just t -> return $ formatLocValue mfmt (LocText t)
+                Just t -> return $ formatLocValue colours mfmt (LocText t)
                 -- A placeholder that asks for a format is a slot for a value the
                 -- game works out as it draws the text, and the words around it
                 -- are written to be read with the value in place. Where we have
@@ -415,32 +451,46 @@ unpackTextfragment args = \case
 data LocArg
     = LocText Text
     | LocNum Double
+    | LocWiki Text
+        -- ^ Text already written the way the wiki writes the value, such as a
+        -- flag or a state template. It goes in as it is and is never coloured.
 
 -- | Apply the format a placeholder asks for, given as the characters after its
 -- @|@: a colour for the value, and for a number how to write it. See
 -- 'formatLocNumber' for the latter.
-formatLocValue :: Maybe Text -> LocArg -> Text
-formatLocValue mfmt arg = case colour of
-    Just col -> "{{color|" <> T.singleton col <> "|" <> body <> "}}"
+formatLocValue :: LocColours -> Maybe Text -> LocArg -> Text
+formatLocValue colours mfmt arg = case colour of
+    Just col -> "{{color|" <> T.singleton (sentenceColour col) <> "|" <> body <> "}}"
     Nothing -> body
     where
         fmt = fromMaybe "" mfmt
         body = case arg of
             LocText t -> t
             LocNum n -> formatLocNumber fmt n
+            LocWiki t -> t
         -- A colour named outright wins; failing that, @=@ asks for the colour
         -- that says whether the value is good news, which only a number has.
-        colour = case T.find (`elem` locColourCodes) fmt of
-            Just col -> Just col
-            Nothing -> case arg of
-                LocNum n | T.any ('=' ==) fmt -> Just $ case compare (goodSign * n) 0 of
-                    LT -> 'R'
-                    EQ -> 'Y'
-                    GT -> 'G'
-                _ -> Nothing
+        colour = case arg of
+            LocWiki _ -> Nothing
+            _ -> case T.find (`elem` locColourCodes) fmt of
+                Just col -> Just col
+                Nothing -> case arg of
+                    LocNum n | T.any ('=' ==) fmt -> Just $ case compare (goodSign * n) 0 of
+                        LT -> 'R'
+                        EQ -> 'Y'
+                        GT -> 'G'
+                    _ -> Nothing
         -- Most values are good news when they go up, but some are named for the
         -- trouble they measure and marked with a @-@, e.g. a resource penalty.
         goodSign = if T.any ('-' ==) fmt then -1 else 1
+        -- See 'SentenceColours'.
+        sentenceColour 'H' | SentenceColours <- colours = 'Y'
+        sentenceColour c = c
+
+-- | The text a localization key comes to as the game writes it -- placeholders,
+-- colour codes and all -- if the language has the key.
+getGameL10nRaw :: (IsGameData (GameData g), Monad m) => Text -> PPT g m (Maybe Text)
+getGameL10nRaw key = fmap content . HM.lookup key <$> getCurrentLang
 
 -- | Write a number the way a placeholder's format asks for it. A digit says how
 -- many decimal places to write it to. A @%@ marks a factor to be read as a

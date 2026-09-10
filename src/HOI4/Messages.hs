@@ -34,6 +34,7 @@ module HOI4.Messages (
     ,   wikifyLocColours
     ,   message, messageText
     ,   isLandmark
+    ,   namedIdea
     ,   imsg2doc, imsg2doc_html
     ,   IndentedMessage, IndentedMessages
     ) where
@@ -72,6 +73,13 @@ data Script = Script
 -- 'RenderMessage' instance for 'ScriptMessage'.
 data ScriptMessage
     = MsgUnprocessed {scriptMessageMsg :: Text}
+    -- A line written in the game's own words (see "HOI4.Handlers.GameText"):
+    -- the localization key it was read from, the line as it is shown, whether
+    -- it is the form said of a condition that does not hold, and how it reads.
+    | MsgGameText {scriptMessageKey :: Text, scriptMessageMsg :: Text, scriptMessageNegated :: Bool, scriptMessageShape :: ClauseShape}
+    -- A condition said the other way about by editing the words of the line it
+    -- was first written as (see 'HOI4.Handlers.Core.negateClause').
+    | MsgNegatedClause {scriptMessageMsg :: Text}
     -- scope messages
     -- trigger scopes
     | MsgAllAlliedCountry
@@ -1149,6 +1157,10 @@ useEnglish _ = False
 instance RenderMessage Script ScriptMessage where
     renderMessage _ (useEnglish -> True) msg = case msg of
         MsgUnprocessed {scriptMessageMsg = _msg}
+            -> _msg
+        MsgGameText {scriptMessageMsg = _msg}
+            -> _msg
+        MsgNegatedClause {scriptMessageMsg = _msg}
             -> _msg
         -- scope messages
         -- trigger scope messages

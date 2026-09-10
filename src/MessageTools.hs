@@ -46,6 +46,8 @@ module MessageTools (
     ,   softBreakToken
     -- * Wiki colour markup
     ,   wikifyLocColours, splitTemplate
+    -- * How a line reads
+    ,   ClauseShape (..)
     -- * The 'ppNumSep' number formatting method
     ,   PPSep (..)
     ,   module Text.Shakespeare.I18N
@@ -449,6 +451,19 @@ ifThenElse yn yes no = if yn then yes else no
 -- what specific string type you mean when you use a string literal.
 ifThenElseT :: Bool -> Text -> Text -> Text
 ifThenElseT = ifThenElse
+
+-- | How a line reads, for the places that join a line onto a heading or onto
+-- the name of what it is about, and so want to know whether it will read on.
+data ClauseShape
+    = Predicate
+        -- ^ Something its subject does or is, which reads on from a heading
+        -- that names the subject: "Is at war with X".
+    | Standalone
+        -- ^ Complete in itself, or a label with a value, which does not:
+        -- "At war", "Original country is X".
+    | Heading
+        -- ^ The heading over a block.
+    deriving (Eq, Show)
 
 -- | Rewrite the colour templates that a localization's @§@ codes turn into the
 -- way the wiki writes the same emphasis. The game's green and red for good and

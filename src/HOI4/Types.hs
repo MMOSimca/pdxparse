@@ -149,6 +149,9 @@ data HOI4State = HOI4State {
     -- pushing a scope pushes 'Nothing' here, and the handlers that scope to
     -- something they can name fill the top in.
     ,   hoi4identStack :: [Maybe HOI4ScopeVal]
+    -- | Whether the condition in hand stands under a @NOT@, and so is to be
+    -- written as not holding. See "HOI4.Handlers.GameText".
+    ,   hoi4Negated :: Bool
     } deriving (Show)
 
 -- | Interface for HOI4 feature handlers. Most of the methods just get data
@@ -175,6 +178,12 @@ class (IsGame g,
     withThisIdent :: Monad m => Maybe HOI4ScopeVal -> PPT g m a -> PPT g m a
     -- | What the previous scope (@PREV@) stands for, where known.
     getPrevIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
+    -- | Whether the condition in hand stands under a @NOT@, and so is to be
+    -- written as not holding.
+    getNegated :: Monad m => PPT g m Bool
+    -- | Say whether conditions are to be written as not holding, for the length
+    -- of the given action.
+    withNegated :: Monad m => Bool -> PPT g m a -> PPT g m a
     -- | Get the title of an event by its ID. Only works if event scripts have
     -- been parsed.
     getEventTitle :: Monad m => Text -> PPT g m (Maybe Text)
