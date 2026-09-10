@@ -465,9 +465,14 @@ formatLocValue colours mfmt arg = case colour of
     where
         fmt = fromMaybe "" mfmt
         body = case arg of
-            LocText t -> t
+            LocText t -> capitalised t
             LocNum n -> formatLocNumber fmt n
             LocWiki t -> t
+        -- A @U@ asks for the value to start with a capital, as where it opens
+        -- the sentence.
+        capitalised t
+            | T.any ('U' ==) fmt = T.toUpper (T.take 1 t) <> T.drop 1 t
+            | otherwise = t
         -- A colour named outright wins; failing that, @=@ asks for the colour
         -- that says whether the value is good news, which only a number has.
         colour = case arg of
@@ -497,6 +502,10 @@ getGameL10nRaw key = fmap content . HM.lookup key <$> getCurrentLang
 -- percentage, so it is scaled; @%%@ marks a value that is a percentage already
 -- and only needs the sign on it. Any of @=@, @+@ or @-@ asks for the number to
 -- be written as a change, so the sign goes on it even when it is positive.
+--
+-- A @*@ asks for a large number to be shortened, the way the game shows
+-- manpower in thousands. The wiki writes such a number out in full, so the
+-- decimal places a digit asks for alongside it are not wanted either.
 formatLocNumber :: Text -> Double -> Text
 formatLocNumber fmt n = sign <> written <> pcSign
     where
@@ -504,8 +513,8 @@ formatLocNumber fmt n = sign <> written <> pcSign
         pcSign = if percents > 0 then "%" else ""
         scaled = if percents == 1 then n * 100 else n
         written = case T.find isDigit fmt of
-            Just d -> fixedNumText (digitToInt d) scaled
-            Nothing -> doc2text (ppNumSep scaled)
+            Just d | not (T.any ('*' ==) fmt) -> fixedNumText (digitToInt d) scaled
+            _ -> doc2text (ppNumSep scaled)
         sign = if scaled > 0 && T.any (`elem` ("=+-" :: String)) fmt then "+" else ""
 
 -- | The colour codes the localization writes, whether after a @§@ or inside a
@@ -538,10 +547,12 @@ colText = many (PlainText <$> Ap.takeWhile1 (not . \c -> '§' == c || '£' == c 
 -- @$NAME|Y$@ wants its text in yellow. The format is kept rather than dropped
 -- because a placeholder that is not recognised as one takes the rest of the
 -- text down with it -- nothing else in 'parseFormat'' can begin with a @$@, so
--- the parse stops there and everything after is lost.
+-- the parse stops there and everything after is lost. So every character the
+-- game's formats are written with is taken, including the @~@ of
+-- @$VALUE|~2H$@, whose meaning is not known and which is otherwise ignored.
 keyText :: Parser (Text, Maybe Text)
 keyText = (,) <$> ("$" *> Ap.takeWhile1 (Ap.inClass "a-zA-Z._0-9-"))
-              <*> optional (Ap.char '|' *> Ap.takeWhile (Ap.inClass "a-zA-Z0-9%+*=.|-"))
+              <*> optional (Ap.char '|' *> Ap.takeWhile (Ap.inClass "a-zA-Z0-9%+*=.|~-"))
               <* Ap.char '$'
 
 iconText :: Parser Text
