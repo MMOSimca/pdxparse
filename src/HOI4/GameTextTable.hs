@@ -294,9 +294,65 @@ gameTextTable = HM.fromList
     , ("add_manpower", entry $ Plain (ByScope
             [(HOI4ScopeState, sentence "EFFECT_MANPOWER_ADD_STATE" amount)]
             (Just (statAmount "EFFECT_MANPOWER_ADD_COUNTRY" "Manpower" "Manpower"))))
+      -- Conditions on a country or state named in them. Left to our own
+      -- messages: has_border_war_with and has_annex_war_goal, whose game text
+      -- names the scope; is_on_same_continent_as, whose game text never says
+      -- what the scope is on the same continent as; and is_lend_leasing, which
+      -- the game has no text for.
+    , ("has_full_control_of_state", entry $ polar
+            (sentence "TRIGGER_FULL_CONTROLS_STATE" state)
+            (sentence "TRIGGER_NOT_FULL_CONTROLS_STATE" state))
+    , ("is_fully_controlled_by", entry $ countryBy "COUNTRY" "TRIGGER_FULLY_CONTROLLED_BY" "TRIGGER_NOT_FULLY_CONTROLLED_BY")
+    , ("is_owned_and_controlled_by", entry $ polar
+            (sentence "TRIGGER_IS_OWNED_AND_CONTROLLED_BY" country)
+            (corrected "TRIGGER_IS_NOT_OWNED_AND_CONTROLLED_BY" country
+                "Not owned and controlled by $COUNTRY|H$"
+                "Not both owned and controlled by $COUNTRY|H$"
+                "The game's sentence reads as neither, but being only one of the two fails the condition too."))
+    , ("is_claimed_by", entry $ countryBy "COUNTRY" "TRIGGER_STATE_CLAIMED_BY_COUNTRY" "TRIGGER_STATE_NOT_CLAIMED_BY_COUNTRY")
+    , ("occupied_country_tag", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_OCCUPIED_TAG_IS" "TRIGGER_HAS_NOT_OCCUPIED_TAG_IS_NOT")
+    , ("has_defensive_war_with", entry $ polar
+            (sentence "TRIGGER_HAS_DEFENSIVE_WAR_WITH" country)
+            (corrected "TRIGGER_HAS_NOT_DEFENSIVE_WAR_WITH" country
+                "At peace with @$TAG$§Y$COUNTRY$§!"
+                "Is not at defensive war with @$TAG$§Y$COUNTRY$§!"
+                "An offensive war with the country fails the condition too, so it is not the same as peace."))
+      -- The game's key for this not holding has no text in any language.
+    , ("has_offensive_war_with", entry $ Polar (Just (Fixed (sentence "TRIGGER_HAS_OFFENSIVE_WAR_WITH" country))) Nothing)
+    , ("has_war_together_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_TOGETHER_WITH" "TRIGGER_HAS_NOT_WAR_TOGETHER_WITH")
+    , ("has_truce_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_TRUCE_WITH" "TRIGGER_HAS_NOT_TRUCE_WITH")
+    , ("can_declare_war_on", entry $ countryBy "COUNTRY" "TRIGGER_CAN_DECLARE_WAR_ON" "TRIGGER_NOT_CAN_DECLARE_WAR_ON")
+    , ("is_justifying_wargoal_against", entry $ polar
+            ((sentence "TRIGGER_IS_JUSTIFYING_WARGOAL_AGAINST" country) { sIcons = [("war goal", "war goal")] })
+            ((sentence "TRIGGER_IS_NOT_JUSTIFYING_WARGOAL_AGAINST" country) { sIcons = [("war goal", "war goal")] }))
+    , ("civilwar_target", entry $ countryBy "COUNTRY" "CIVILWAR_TARGET_IS" "CIVILWAR_TARGET_IS_NOT")
+    , ("has_guaranteed", entry $ countryBy "COUNTRY" "TRIGGER_HAS_GUARANTEED" "TRIGGER_HAS_NOT_GUARANTEED")
+    , ("is_guaranteed_by", entry $ countryBy "COUNTRY" "TRIGGER_IS_GUARANTEED_BY" "TRIGGER_IS_NOT_GUARANTEED_BY")
+    , ("has_military_access_to", entry $ polar
+            (sentence "TRIGGER_HAS_MILITARY_ACCESS_TO" country)
+            (corrected "TRIGGER_HAS_NOT_MILITARY_ACCESS_TO" country
+                "Has not military access to $COUNTRY|H$"
+                "Does not have military access to $COUNTRY|H$"
+                "The game's sentence is not English."))
+    , ("gives_military_access_to", entry $ countryBy "COUNTRY" "TRIGGER_GIVES_MILITARY_ACCESS_TO" "TRIGGER_GIVES_NOT_MILITARY_ACCESS_TO")
+    , ("has_non_aggression_pact_with", entry $ polar
+            ((sentence "TRIGGER_HAS_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] })
+            ((sentence "TRIGGER_HAS_NOT_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] }))
+    , ("has_subject", entry $ countryBy "SUBJECT" "TRIGGER_HAS_SUBJECT" "TRIGGER_HAS_NOT_SUBJECT")
+    , ("is_puppet_of", entry $ countryBy "MASTER" "TRIGGER_IS_PUPPET_OF" "TRIGGER_IS_NOT_PUPPET_OF")
+    , ("is_neighbor_of", entry $ countryBy "COUNTRY" "TRIGGER_IS_NEIGHBOR_OF" "TRIGGER_IS_NOT_NEIGHBOR_OF")
+    , ("is_exiled_in", entry $ countryBy "HOST" "TRIGGER_IS_EXILED_IN" "TRIGGER_IS_NOT_EXILED_IN")
+    , ("is_hosting_exile", entry $ countryBy "EXILE" "TRIGGER_IS_HOSTING_EXILE" "TRIGGER_NOT_IS_HOSTING_EXILE")
+    , ("has_attache_from", entry $ countryBy "COUNTRY" "TRIGGER_HAS_ATTACHE_FROM" "TRIGGER_HAS_NOT_ATTACHE_FROM")
+    , ("is_embargoed_by", entry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOED_BY" "TRIGGER_IS_NOT_EMBARGOED_BY")
+    , ("is_embargoing", entry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOING" "TRIGGER_IS_NOT_EMBARGOING")
+    , ("has_market_access_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_MARKET_ACCESS_WITH" "TRIGGER_HAS_NOT_MARKET_ACCESS_WITH")
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        countryBy placeholder holds fails =
+            polar (sentence holds [(placeholder, SlotCountry)]) (sentence fails [(placeholder, SlotCountry)])
+        corrected key binds gameText ours why = (sentence key binds) { sFix = Just (Override gameText ours why) }
         namedBy placeholder holds fails =
             polar (sentence holds [(placeholder, SlotName)]) (sentence fails [(placeholder, SlotName)])
         amount = [("VAL", SlotNumber)]
