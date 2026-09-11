@@ -371,9 +371,10 @@ numericIconLoc :: (HOI4Info g, Monad m) =>
         -> (Text -> Text -> Double -> ScriptMessage)
         -> (Text -> Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-numericIconLoc the_icon what msg _ [pdx| %_ = !amt |]
+-- The amount fills in the game's wording for the effect, where it has one.
+numericIconLoc the_icon what msg _ stmt@[pdx| %_ = !amt |]
     = do whatloc <- getGameL10n what
-         msgToPP $ msg (iconText the_icon) whatloc amt
+         ownOr stmt (facts [(SlotNumber, LocNum amt)]) (msg (iconText the_icon) whatloc amt)
 numericIconLoc the_icon what _ msgvar [pdx| %_ = $amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msgvar (iconText the_icon) whatloc amt

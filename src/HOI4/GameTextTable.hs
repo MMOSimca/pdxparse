@@ -259,9 +259,48 @@ gameTextTable = HM.fromList
                            (Just (sentence "TRIGGER_IS_FEMALE_LEADER_ARMY" []))))
             (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_NOT_FEMALE_LEADER_COUNTRY" [])]
                            (Just (sentence "TRIGGER_IS_NOT_FEMALE_LEADER_ARMY" [])))))
+      -- Things a statement names by their localised name. Left to our own
+      -- messages: has_country_leader_with_trait, has_country_leader_ideology,
+      -- has_ideology, has_ideology_group, is_character_slot, has_advisor_role and
+      -- has_completed_faction_goal, whose game text names the scope;
+      -- occupation_law, whose game text asks for a placeholder the game never
+      -- fills; has_template_majority_unit, which the game says "containing" of;
+      -- is_character, whose text opens in lower case; is_in_tech_sharing_group
+      -- and has_design_based_on, whose game text says less than ours; and the
+      -- doctrine and faction goal statements, whose names come from their
+      -- definitions rather than their own keys.
+    , ("has_template", entry $ namedBy "TEMPLATE" "TRIGGER_HAS_TEMPLATE" "TRIGGER_HAS_NOT_TEMPLATE")
+    , ("has_template_containing_unit", entry $ namedBy "UNIT" "TRIGGER_HAS_TEMPLATE_CONTAINING_UNIT" "TRIGGER_HAS_NOT_TEMPLATE_CONTAINING_UNIT")
+    , ("division_has_battalion_in_template", entry $ namedBy "TYPE" "TRIGGER_UNIT_HAS_BATTALION_TEMPLATE" "TRIGGER_UNIT_HAS_NOT_BATTALION_TEMPLATE")
+    , ("is_on_continent", entry $ namedBy "CONTINENT" "TRIGGER_IS_ON_CONTINENT" "TRIGGER_IS_NOT_ON_CONTINENT")
+    , ("has_idea_with_trait", entry $ namedBy "TRAIT" "TRIGGER_HAS_IDEA_WITH_TRAIT" "TRIGGER_HAS_NOT_IDEA_WITH_TRAIT")
+    , ("has_state_category", entry $ namedBy "CATEGORY" "TRIGGER_HAS_STATE_CATEGORY" "TRIGGER_HAS_NOT_STATE_CATEGORY")
+    , ("is_researching_technology", entry $ namedBy "TECHNOLOGY" "TRIGGER_IS_RESEARCHING_TECHNOLOGY" "TRIGGER_IS_NOT_RESEARCHING_TECHNOLOGY")
+    , ("is_special_project_completed", entry $ namedBy "PROJECT" "TRIGGER_IS_SPECIAL_PROJECT_COMPLETED" "TRIGGER_IS_NOT_SPECIAL_PROJECT_COMPLETED")
+    , ("is_special_project_being_researched", entry $ namedBy "PROJECT" "TRIGGER_IS_SPECIAL_PROJECT_BEING_RESEARCHED" "TRIGGER_IS_NOT_SPECIAL_PROJECT_BEING_RESEARCHED")
+    , ("has_rule", entry $ namedBy "RULE" "TRIGGER_HAS_RULE" "TRIGGER_HAS_NOT_RULE")
+    , ("has_facility_specialization", entry $ namedBy "SPECIALIZATION" "HAS_FACILITY_WITH_SPECIALIZATION" "NOT_HAS_FACILITY_WITH_SPECIALIZATION")
+    , ("has_mio_trait", entry $ namedBy "TRAIT" "TRIGGER_MIO_HAS_TRAIT" "TRIGGER_MIO_NOT_HAS_TRAIT")
+      -- Amounts of a stat added. The game names the stat in words where the
+      -- wiki draws its icon.
+    , ("add_political_power", entry $ Plain (Fixed (statAmount "POLITICS_ADD_POLITICAL_POWER" "Political Power" "Political Power")))
+    , ("add_command_power", entry $ Plain (Fixed (statAmount "EFFECT_ADD_COMMAND_POWER" "Command Power" "Command Power")))
+    , ("add_stability", entry $ Plain (Fixed (statAmount "EFFECT_ADD_STABILITY" "Stability" "Stability")))
+    , ("add_war_support", entry $ Plain (Fixed (statAmount "EFFECT_ADD_WAR_SUPPORT" "War Support" "War Support")))
+    , ("air_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_AIR_EXPERIENCE" "Air Experience" "Air Exp")))
+    , ("army_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_ARMY_EXPERIENCE" "Army Experience" "Army Exp")))
+    , ("navy_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_NAVY_EXPERIENCE" "Navy Experience" "Navy Exp")))
+      -- A state's manpower is its population, which the wiki has no icon for.
+    , ("add_manpower", entry $ Plain (ByScope
+            [(HOI4ScopeState, sentence "EFFECT_MANPOWER_ADD_STATE" amount)]
+            (Just (statAmount "EFFECT_MANPOWER_ADD_COUNTRY" "Manpower" "Manpower"))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        namedBy placeholder holds fails =
+            polar (sentence holds [(placeholder, SlotName)]) (sentence fails [(placeholder, SlotName)])
+        amount = [("VAL", SlotNumber)]
+        statAmount key word term = (sentence key amount) { sIcons = [(word, term)] }
         misspelt key gameText ours = (sentence key [])
             { sFix = Just (Override gameText ours "The game spells Marshal with two Ls.") }
         country = [("COUNTRY", SlotCountry)]
