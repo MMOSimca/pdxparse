@@ -199,8 +199,71 @@ gameTextTable = HM.fromList
     , ("has_country_flag", entry $ flag "TRIGGER_COUNTRY_FLAG_SET" "TRIGGER_COUNTRY_FLAG_NOT_SET")
     , ("has_global_flag", entry $ flag "TRIGGER_GLOBAL_FLAG_SET" "TRIGGER_GLOBAL_FLAG_NOT_SET")
     , ("has_state_flag", entry $ flag "TRIGGER_STATE_FLAG_SET" "TRIGGER_STATE_FLAG_NOT_SET")
+      -- Conditions written yes or no. Left to our own messages: is_ai,
+      -- is_country_leader, is_border_conflict, is_demilitarized_zone,
+      -- has_border_war and is_puppet, whose game text names the scope, which a
+      -- yes or no cannot fill; advisor_can_be_fired, whose text starts with the
+      -- advisor slot; is_political_advisor, is_army_chief and is_air_chief, whose
+      -- game text leaves out that they must be hired, and is_leading_army, which
+      -- leaves out that the army is a single one; is_in_home_area, which has no
+      -- words for not holding; and is_island_state, which the game writes as
+      -- "Always true".
+    , ("always", (entry $ yesNo "TRIGGER_ALWAYS_TRUE" "TRIGGER_ALWAYS_FALSE") { gtShape = Just Standalone })
+    , ("exists", entry $ yesNo "TRIGGER_EXISTS" "TRIGGER_DOES_NOT_EXIST")
+    , ("is_subject", entry $ yesNo "TRIGGER_IS_SUBJECT" "TRIGGER_IS_NOT_SUBJECT")
+    , ("is_major", entry $ yesNo "TRIGGER_IS_MAJOR" "TRIGGER_IS_NOT_MAJOR")
+    , ("is_faction_leader", entry $ yesNo "TRIGGER_IS_FACTION_LEADER" "TRIGGER_IS_NOT_FACTION_LEADER")
+    , ("is_in_faction", entry $ yesNo "TRIGGER_IS_IN_FACTION" "TRIGGER_IS_NOT_IN_FACTION")
+    , ("is_government_in_exile", entry $ yesNo "TRIGGER_IS_GOVERNMENT_IN_EXILE" "TRIGGER_NOT_IS_GOVERNMENT_IN_EXILE")
+    , ("has_elections", entry $ yesNo "TRIGGER_HAS_ELECTIONS" "TRIGGER_HAS_NOT_ELECTIONS")
+    , ("has_any_power_balance", entry $ yesNo "TRIGGER_HAS_ANY_POWER_BALANCE" "TRIGGER_HAS_NOT_ANY_POWER_BALANCE")
+    , ("has_intelligence_agency", entry $ yesNo "TRIGGER_HAS_CREATED_AGENCY" "TRIGGER_HAS_NOT_CREATED_AGENCY")
+    , ("has_attache", entry $ yesNo "TRIGGER_HAS_ATTACHE" "TRIGGER_HAS_NOT_ATTACHE")
+    , ("has_army_ledger", entry $ yesNo "TRIGGER_HAS_ARMY_LEDGER" "TRIGGER_HAS_NOT_ARMY_LEDGER")
+    , ("has_navy_ledger", entry $ yesNo "TRIGGER_HAS_NAVY_LEDGER" "TRIGGER_HAS_NOT_NAVY_LEDGER")
+    , ("has_air_ledger", entry $ yesNo "TRIGGER_HAS_AIR_LEDGER" "TRIGGER_HAS_NOT_AIR_LEDGER")
+    , ("is_ironman", entry $ yesNo "TRIGGER_IS_IRONMAN" "TRIGGER_IS_NOT_IRONMAN")
+    , ("has_war", entry $ yesNo "TRIGGER_HAS_WAR" "TRIGGER_HAS_NOT_WAR")
+    , ("has_war_with_major", entry $ yesNo "TRIGGER_HAS_WAR_WITH_MAJOR" "TRIGGER_HAS_NOT_WAR_WITH_MAJOR")
+    , ("has_defensive_war", entry $ yesNo "TRIGGER_HAS_DEFENSIVE_WAR" "TRIGGER_HAS_NOT_DEFENSIVE_WAR")
+    , ("has_offensive_war", entry $ yesNo "TRIGGER_HAS_OFFENSIVE_WAR" "TRIGGER_HAS_NOT_OFFENSIVE_WAR")
+    , ("has_capitulated", entry $ yesNo "TRIGGER_HAS_CAPITULATED" "TRIGGER_HAS_NOT_CAPITULATED")
+    , ("has_civil_war", entry $ yesNo "TRIGGER_IS_IN_CIVIL_WAR" "TRIGGER_IS_NOT_IN_CIVIL_WAR")
+    , ("is_capital", entry $ yesNo "TRIGGER_IS_CAPITAL" "TRIGGER_IS_NOT_CAPITAL")
+    , ("is_coastal", entry $ yesNo "TRIGGER_IS_COASTAL" "TRIGGER_IS_NOT_COASTAL")
+    , ("impassable", entry $ yesNo "TRIGGER_IS_IMPASSABLE" "TRIGGER_IS_NOT_IMPASSABLE")
+    , ("has_resistance", entry $ yesNo "TRIGGER_HAS_RESISTANCE" "TRIGGER_HAS_NOT_RESISTANCE")
+    , ("has_active_resistance", entry $ yesNo "TRIGGER_HAS_ACTIVE_RESISTANCE" "TRIGGER_HAS_NOT_ACTIVE_RESISTANCE")
+    , ("is_mio_available", entry $ yesNo "TRIGGER_MIO_IS_AVAILABLE" "TRIGGER_MIO_IS_NOT_AVAILABLE")
+    , ("is_advisor", entry $ yesNo "TRIGGER_IS_ADVISOR" "TRIGGER_IS_NOT_ADVISOR")
+    , ("is_hired_as_advisor", entry $ yesNo "TRIGGER_IS_HIRED_AS_ADVISOR" "TRIGGER_IS_NOT_HIRED_AS_ADVISOR")
+    , ("is_unit_leader", entry $ yesNo "TRIGGER_IS_UNIT_LEADER" "TRIGGER_IS_NOT_UNIT_LEADER")
+    , ("is_army_leader", entry $ yesNo "TRIGGER_IS_ARMY_LEADER" "TRIGGER_IS_NOT_ARMY_LEADER")
+    , ("is_navy_leader", entry $ yesNo "TRIGGER_IS_NAVY_LEADER" "TRIGGER_IS_NOT_NAVY_LEADER")
+    , ("is_corps_commander", entry $ yesNo "TRIGGER_IS_CORPS_COMMANDER" "TRIGGER_IS_NOT_CORPS_COMMANDER")
+    , ("is_field_marshal", entry $ polar
+            (misspelt "TRIGGER_IS_FIELD_MARSHALL" "Is a §HField Marshall§!" "Is a §HField Marshal§!")
+            (misspelt "TRIGGER_IS_NOT_FIELD_MARSHALL" "Is not a §HField Marshall§!" "Is not a §HField Marshal§!"))
+    , ("is_operative", entry $ yesNo "TRIGGER_IS_OPERATIVE" "TRIGGER_IS_NOT_OPERATIVE")
+    , ("is_general_captured", entry $ yesNo "TRIGGER_GENERAL_CAPTURED" "TRIGGER_GENERAL_NOT_CAPTURED")
+    , ("is_operative_captured", entry $ yesNo "TRIGGER_IS_OPERATIVE_CAPTURED" "TRIGGER_IS_OPERATIVE_NOT_CAPTURED")
+      -- The game words these by what the scope is. Where no one leader stands
+      -- behind the scope, as on the wiki, the game names no kind of command.
+    , ("is_assigned", entry $ Polar
+            (Just (ByScope [(HOI4Operative, sentence "TRIGGER_IS_ASSIGNED_OPERATIVE" [])]
+                           (Just (sentence "TRIGGER_IS_ASSIGNED_ARMY_OR_NAVY" []))))
+            (Just (ByScope [(HOI4Operative, sentence "TRIGGER_NOT_IS_ASSIGNED_OPERATIVE" [])]
+                           (Just (sentence "TRIGGER_NOT_IS_ASSIGNED_ARMY_OR_NAVY" [])))))
+    , ("is_female", entry $ Polar
+            (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_FEMALE_LEADER_COUNTRY" [])]
+                           (Just (sentence "TRIGGER_IS_FEMALE_LEADER_ARMY" []))))
+            (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_NOT_FEMALE_LEADER_COUNTRY" [])]
+                           (Just (sentence "TRIGGER_IS_NOT_FEMALE_LEADER_ARMY" [])))))
     ]
     where
+        yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        misspelt key gameText ours = (sentence key [])
+            { sFix = Just (Override gameText ours "The game spells Marshal with two Ls.") }
         country = [("COUNTRY", SlotCountry)]
         state = [("STATE", SlotState)]
         named = [("NAME", SlotName)]

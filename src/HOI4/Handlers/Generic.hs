@@ -70,7 +70,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, plainMsg, preMessage, preStatement, preStatementText')
-import HOI4.Handlers.GameText (Facts, facts, ownOr)
+import HOI4.Handlers.GameText (Facts (..), facts, gameSentence, ownOr)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key
@@ -331,14 +331,13 @@ withBool' :: (HOI4Info g, Monad m) =>
         -> GenericStatement
         -> PPT g m (Maybe IndentedMessages)
 -- A condition written @= no@ is said as not holding, and under a @NOT@ either is
--- said the other way about.
-withBool' msg [pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
+-- said the other way about: in the game's words where it has them, and
+-- otherwise by the handler's own message, which says either itself.
+withBool' msg stmt@[pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
     = do negated <- getNegated
-         fmap Just . msgToPP . msg . (/= negated) $ case T.toCaseFold yn of
-            "yes" -> True
-            "no"  -> False
-            "false" -> False
-            _     -> error "impossible: withBool matched a string that wasn't yes, no or false"
+         let holds = T.toCaseFold yn == "yes"
+         mgame <- gameSentence stmt ((facts []) { fcHolds = holds })
+         Just <$> maybe (msgToPP (msg (holds /= negated))) return mgame
 withBool' _ _ = return Nothing
 
 -- | Handler for statements whose RHS may be "yes"/"no" or a tag.
@@ -346,8 +345,8 @@ withFlagOrBool :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> (Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-withFlagOrBool bmsg _ [pdx| %_ = yes |] = msgToPP . bmsg . not =<< getNegated
-withFlagOrBool bmsg _ [pdx| %_ = no  |]  = msgToPP . bmsg =<< getNegated
+withFlagOrBool bmsg _ stmt@[pdx| %_ = yes |] = withBool bmsg stmt
+withFlagOrBool bmsg _ stmt@[pdx| %_ = no  |] = withBool bmsg stmt
 withFlagOrBool _ tmsg stmt = withFlag tmsg stmt
 
 -- | Handler for statements that have a number and an icon.
