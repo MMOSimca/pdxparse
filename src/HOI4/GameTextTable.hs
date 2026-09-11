@@ -380,6 +380,13 @@ gameTextTable = HM.fromList
     , ("unlock_tactic", entry $ effect "UNLOCK_TACTIC_EFFECT" named)
     , ("unlock_decision_category_tooltip", entry $ effect "EFFECT_UNLOCK_DECISION_CATEGORY" named)
     , ("set_mio_name_key", entry $ effect "EFFECT_MIO_SET_NAME_KEY" named)
+      -- Releasing a country from the states we own or control frees it, the
+      -- same as a plain release; it is not released as a puppet.
+    , ("release", entry $ effect "EFFECT_RELEASE_NATION" country)
+    , ("release_on_controlled", entry $ effect "EFFECT_RELEASE_NATION" country)
+    , ("release_puppet", entry $ effect "EFFECT_RELEASE_PUPPET" country)
+    , ("release_puppet_on_controlled", entry $ effect "EFFECT_RELEASE_PUPPET" country)
+    , ("hold_election", entry $ effect "POLITICS_HOLD_ELECTION" country)
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
