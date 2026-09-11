@@ -25,7 +25,7 @@ import Debug.Trace (traceM)
 
 import Data.Char (isDigit)
 import Data.List (foldl')
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Void (Void)
 
 
@@ -49,7 +49,7 @@ import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import StatementUtils -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), deniable, gameTextTable)
+import HOI4.GameTextTable (GameTextEntry (..), Wording (Compare), deniable, gameTextTable)
 import HOI4.Localization (flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
                          , tryLoc, tryLocAndIcon, tryLocAndIconTitle, tryLocMaybe, flagMaybeText
                          , advisorName, mioName)
@@ -1250,7 +1250,8 @@ ppOne stmt = withDispatched (dispatchedName stmt) $ do
 -- A handler says its statement the other way about where it asks whether a NOT
 -- is in force: the logical blocks and @count_triggers@, the scopes standing for
 -- one thing every condition in them is asked of, the paired @any_@ and @all_@
--- scopes, a yes-or-no condition, and an inlined scripted trigger.
+-- scopes, a yes-or-no condition, an inlined scripted trigger, and a number
+-- compared one way that the game has words for comparing.
 negationSupport :: forall g m. (HOI4Info g, Monad m) =>
     GenericStatement -> PPT g m NegationSupport
 negationSupport stmt = case stmt of
@@ -1264,7 +1265,8 @@ negationSupport stmt = case stmt of
             | name `elem` blocks || HM.member name iteratorPairs = case rhs of
                 CompoundRhs body -> asBlock body
                 _ -> return Unsupported
-            | Just e <- HM.lookup name gameTextTable, deniable (gtWording e) = return Native
+            | Just e <- HM.lookup name gameTextTable
+            , deniable (gtWording e) || comparesNumber (gtWording e) = return Native
             | isYesNo rhs, inTable handlersYesNo name || inTable handlersFlagOrYesNo name = return Native
             | inTable handlersIgnored name = return Neutral
             | inTable ppHandlers name = return Unsupported
@@ -1302,6 +1304,14 @@ negationSupport stmt = case stmt of
             , "event_target", "var" ]
         isYesNo (GenericRhs t []) = T.toLower t `elem` ["yes", "no", "false"]
         isYesNo _ = False
+        -- A number compared with @>@ or @<@ is said the other way about by its
+        -- handler: in the game's words for the other comparison where it has
+        -- them, and denied in the handler's own words where it has not. A
+        -- number compared with @=@, or held in a variable, is not in the game's
+        -- words, and is denied as its handler wrote it.
+        comparesNumber Compare {}
+            | Statement _ op rhs <- stmt = op /= OpEq && isJust (floatRhs rhs :: Maybe Double)
+        comparesNumber _ = False
 
 -- | The @any_@ and @all_@ scopes that go over the same things, each way round.
 -- Denied, one comes to the other with its conditions denied. A scope going over

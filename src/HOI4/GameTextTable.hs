@@ -387,10 +387,50 @@ gameTextTable = HM.fromList
     , ("release_puppet", entry $ effect "EFFECT_RELEASE_PUPPET" country)
     , ("release_puppet_on_controlled", entry $ effect "EFFECT_RELEASE_PUPPET" country)
     , ("hold_election", entry $ effect "POLITICS_HOLD_ELECTION" country)
+      -- Numbers compared with > or <. The game's words for these are exact for
+      -- the two strict comparisons, and a number held in a variable or compared
+      -- with = is left to our own message: what the game makes of = differs from
+      -- one trigger to the next. Under a NOT the game swaps to the other key,
+      -- which is wrong at the number itself, so these are denied by our own
+      -- wording. Left out: faction_influence_ratio, whose game text says less
+      -- than ours; num_of_civilian_factories_available_for_projects, whose game
+      -- text reads as though the number could be used for projects;
+      -- has_added_tension_amount, whose game text shows its number as a share
+      -- of one (10 as 1000%) though vanilla writes it both as a share and in
+      -- whole points; the strength ratios, whose game text says "or more" of a
+      -- strict test; the comparisons the engine words by shifting the number
+      -- by one; and those the game words through a template of other keys.
+    , ("num_of_owned_factories", entry $ comparedBy "NUMBER" [] "TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_LESS_THAN")
+    , ("num_of_controlled_factories", entry $ comparedBy "NUMBER" [] "TRIGGER_NUM_OF_TOTAL_CONTROLLED_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_TOTAL_CONTROLLED_FACTORIES_LESS_THAN")
+    , ("num_of_factories", entry $ comparedBy "NUMBER" [] "TRIGGER_NUM_OF_TOTAL_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_TOTAL_FACTORIES_LESS_THAN")
+    , ("num_of_civilian_factories", entry $ comparedBy "NUMBER" [("Civilian Factories", "Cics")] "TRIGGER_NUM_OF_CIVILIAN_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_CIVILIAN_FACTORIES_LESS_THAN")
+    , ("num_of_available_civilian_factories", entry $ comparedBy "NUMBER" [("Civilian Factories", "Cics")] "TRIGGER_NUM_OF_AVAILABLE_CIVILIAN_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_AVAILABLE_CIVILIAN_FACTORIES_LESS_THAN")
+    , ("num_of_military_factories", entry $ comparedBy "NUMBER" [("Military Factories", "Mics")] "TRIGGER_NUM_OF_MILITARY_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_MILITARY_FACTORIES_LESS_THAN")
+    , ("num_of_naval_factories", entry $ comparedBy "NUMBER" [("Naval Dockyards", "Nics")] "TRIGGER_NUM_OF_NAVAL_FACTORIES_MORE_THAN" "TRIGGER_NUM_OF_NAVAL_FACTORIES_LESS_THAN")
+    , ("num_of_controlled_states", entry $ comparedBy "NUMBER" [] "TRIGGER_NUM_OF_CONTROLLED_STATES_MORE_THAN" "TRIGGER_NUM_OF_CONTROLLED_STATES_LESS_THAN")
+    , ("num_of_nukes", entry $ comparedBy "NUMBER" [] "TRIGGER_NUM_OF_NUKES_MORE_THAN" "TRIGGER_NUM_OF_NUKES_LESS_THAN")
+    , ("has_manpower", entry $ comparedBy "NUMBER" [("Manpower", "manpower")] "TRIGGER_HAS_MANPOWER_MORE_THAN" "TRIGGER_HAS_MANPOWER_LESS_THAN")
+    , ("has_political_power", entry $ comparedBy "NUMBER" [("Political Power", "political power")] "TRIGGER_HAS_POLITICAL_POWER_MORE_THAN" "TRIGGER_HAS_POLITICAL_POWER_LESS_THAN")
+    , ("num_subjects", entry $ comparedBy "COUNT" [] "TRIGGER_MORE_THAN_X_SUBJECTS" "TRIGGER_LESS_THAN_X_SUBJECTS")
+    , ("num_occupied_states", entry $ comparedBy "COUNT" [] "TRIGGER_MORE_THAN_X_OCCUPIED_STATES" "TRIGGER_LESS_THAN_X_OCCUPIED_STATES")
+    , ("num_tech_sharing_groups", entry $ comparedBy "AMOUNT" [] "TRIGGER_HAS_TECH_GROUPS_MORE_THAN" "TRIGGER_HAS_TECH_GROUPS_LESS_THAN")
+    , ("casualties", entry $ comparedBy "VALUE" [] "CASUALTIES_GREATER_THEN" "CASUALTIES_LESS_THEN")
+    , ("longest_war_length", entry $ comparedBy "MONTHS" [] "TRIGGER_MORE_THAN_X_WAR_LENGTH" "TRIGGER_LESS_THAN_X_WAR_LENGTH")
+    , ("threat", entry $ comparedBy "THREAT" [("World Tension", "world tension")] "TRIGGER_MORE_THAN_X_THREAT" "TRIGGER_LESS_THAN_X_THREAT")
+    , ("surrender_progress", entry $ comparedBy "PERCENTAGE" [] "TRIGGER_MORE_THAN_X_SURRENDER_PROGRESS" "TRIGGER_LESS_THAN_X_SURRENDER_PROGRESS")
+    , ("compare_autonomy_progress_ratio", entry $ comparedBy "VALUE" [("Autonomy", "autonomy")] "TRIGGER_AUTONOMY_STATE_RATIO_GREATER_THAN" "TRIGGER_AUTONOMY_STATE_RATIO_LESS_THAN")
+    , ("state_population", entry $ comparedBy "POPULATION" [("population", "pop")] "TRIGGER_MORE_THAN_X_POPULATION" "TRIGGER_LESS_THAN_X_POPULATION")
+    , ("faction_manifest_fulfillment", entry $ comparedBy "VALUE" [] "FACTION_MANIFEST_FULFILLMENT_MORE_THAN" "FACTION_MANIFEST_FULFILLMENT_LESS_THAN")
+    , ("faction_influence_rank", entry $ comparedBy "VALUE" [] "FACTION_INFLUENCE_RANK_MORE_THAN" "FACTION_INFLUENCE_RANK_LESS_THAN")
+    , ("average_stats", entry $ comparedBy "VALUE" [] "TRIGGER_AVERAGE_UNIT_LEADER_STAT_MORE_THAN" "TRIGGER_AVERAGE_UNIT_LEADER_STAT_LESS_THAN")
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
         effect key binds = Plain (Fixed (sentence key binds))
+        comparedBy placeholder icons more less = Compare
+            { wMore = Fixed (numbered more), wLess = Fixed (numbered less)
+            , wAtLeast = Nothing, wAtMost = Nothing }
+            where numbered key = (sentence key [(placeholder, SlotNumber)]) { sIcons = icons }
         countryBy placeholder holds fails =
             polar (sentence holds [(placeholder, SlotCountry)]) (sentence fails [(placeholder, SlotCountry)])
         corrected key binds gameText ours why = (sentence key binds) { sFix = Just (Override gameText ours why) }
