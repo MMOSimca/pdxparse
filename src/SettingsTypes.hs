@@ -28,6 +28,7 @@ module SettingsTypes (
     ,   getGameInterface
     ,   getGameInterfaceNamed
     ,   getGameInterfaceIfPresent
+    ,   formatLocValue
     ,   formatLocNumber
     ,   setCurrentFile, withCurrentFile
     ,   getLangs
@@ -473,20 +474,21 @@ formatLocValue colours mfmt arg = case colour of
         capitalised t
             | T.any ('U' ==) fmt = T.toUpper (T.take 1 t) <> T.drop 1 t
             | otherwise = t
-        -- A colour named outright wins; failing that, @=@ asks for the colour
-        -- that says whether the value is good news, which only a number has.
+        -- A colour named outright wins; failing that, a @+@ asks for the colour
+        -- that says whether a number is good news, which only a number has.
         colour = case arg of
             LocWiki _ -> Nothing
             _ -> case T.find (`elem` locColourCodes) fmt of
                 Just col -> Just col
                 Nothing -> case arg of
-                    LocNum n | T.any ('=' ==) fmt -> Just $ case compare (goodSign * n) 0 of
+                    LocNum n | T.any (`elem` ("+-" :: String)) fmt -> Just $ case compare (goodSign * n) 0 of
                         LT -> 'R'
                         EQ -> 'Y'
                         GT -> 'G'
                     _ -> Nothing
         -- Most values are good news when they go up, but some are named for the
-        -- trouble they measure and marked with a @-@, e.g. a resource penalty.
+        -- trouble they measure and marked with a @-@ in place of the @+@, e.g. a
+        -- resource penalty.
         goodSign = if T.any ('-' ==) fmt then -1 else 1
         -- See 'SentenceColours'.
         sentenceColour 'H' | SentenceColours <- colours = 'Y'
@@ -500,10 +502,13 @@ getGameL10nRaw key = fmap content . HM.lookup key <$> getCurrentLang
 -- | Write a number the way a placeholder's format asks for it. A digit says how
 -- many decimal places to write it to. A @%@ marks a factor to be read as a
 -- percentage, so it is scaled; @%%@ marks a value that is a percentage already
--- and only needs the sign on it. Any of @=@, @+@ or @-@ asks for the number to
--- be written as a change, so the sign goes on it even when it is positive.
+-- and only needs the percent sign on it. An @=@ asks for the number to be
+-- written as a change, so the sign goes on it even when it is positive. The
+-- @+@ and @-@ that usually stand beside it colour the number rather than sign
+-- it (see 'formatLocValue'): the game writes a count of battles lost as @0-@,
+-- red and unsigned.
 --
--- A @*@ asks for a large number to be shortened, the way the game shows
+-- A @*@ or @^@ asks for a large number to be shortened, the way the game shows
 -- manpower in thousands. The wiki writes such a number out in full, so the
 -- decimal places a digit asks for alongside it are not wanted either.
 formatLocNumber :: Text -> Double -> Text
@@ -513,9 +518,9 @@ formatLocNumber fmt n = sign <> written <> pcSign
         pcSign = if percents > 0 then "%" else ""
         scaled = if percents == 1 then n * 100 else n
         written = case T.find isDigit fmt of
-            Just d | not (T.any ('*' ==) fmt) -> fixedNumText (digitToInt d) scaled
+            Just d | not (T.any (`elem` ("*^" :: String)) fmt) -> fixedNumText (digitToInt d) scaled
             _ -> doc2text (ppNumSep scaled)
-        sign = if scaled > 0 && T.any (`elem` ("=+-" :: String)) fmt then "+" else ""
+        sign = if scaled > 0 && T.any ('=' ==) fmt then "+" else ""
 
 -- | The colour codes the localization writes, whether after a @§@ or inside a
 -- placeholder's format.
@@ -548,11 +553,12 @@ colText = many (PlainText <$> Ap.takeWhile1 (not . \c -> '§' == c || '£' == c 
 -- because a placeholder that is not recognised as one takes the rest of the
 -- text down with it -- nothing else in 'parseFormat'' can begin with a @$@, so
 -- the parse stops there and everything after is lost. So every character the
--- game's formats are written with is taken, including the @~@ of
--- @$VALUE|~2H$@, whose meaning is not known and which is otherwise ignored.
+-- game's formats are written with is taken, including the @^@ of
+-- @$VALUE|^+1$@ and the @~@ of @$VALUE|~2H$@, whose meaning is not known and
+-- which is otherwise ignored.
 keyText :: Parser (Text, Maybe Text)
 keyText = (,) <$> ("$" *> Ap.takeWhile1 (Ap.inClass "a-zA-Z._0-9-"))
-              <*> optional (Ap.char '|' *> Ap.takeWhile (Ap.inClass "a-zA-Z0-9%+*=.|~-"))
+              <*> optional (Ap.char '|' *> Ap.takeWhile (Ap.inClass "a-zA-Z0-9%+*=.|~^-"))
               <* Ap.char '$'
 
 iconText :: Parser Text
