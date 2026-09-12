@@ -37,12 +37,11 @@ import Control.Applicative ((<|>))
 import Debug.Trace
 
 import Abstract -- everything
-import MessageTools (ClauseShape (..), formatDays)
+import MessageTools (formatDays)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (PPT, indentUp, getCurrentIndent, withCurrentIndent
                      , withCurrentIndentCustom, getGameInterfaceNamed, LocArg (..)
-                     , LocColours (..), formatLocValue, getGameL10nRaw
                      , getCurrentScope)
 import StatementUtils -- everything
 
@@ -110,9 +109,9 @@ sortmods scr keys = modsrec' keys scr [] [] [] []
         _ -> let sr = stmt:unord_mod in modsrec' keys xs ord_mod sr hid_mod custom
 
 -- | Write out one family modifier's number once its localization is found
--- under the given key: look the key up, dress the name, and write the value as
--- 'modifierValue' does. A key with no localization falls back to the raw
--- statement.
+-- under the given key: look the key up, dress the name, and write the value to
+-- the given precision with the given message. A key with no localization falls
+-- back to the raw statement.
 famModNum :: (HOI4Info g, Monad m) =>
     Bool -> Text -> Maybe Int -> Text
     -> (Text -> Maybe Int -> Double -> ScriptMessage)
@@ -120,55 +119,8 @@ famModNum :: (HOI4Info g, Monad m) =>
 famModNum hidden targ dec key msg stmt = do
     mloc <- getGameL10nIfPresent key
     case mloc of
-        Just loc -> modifierValue [key] (locprep hidden targ loc) dec msg stmt
+        Just loc -> numericLocPrec (locprep hidden targ loc) dec msg stmt
         Nothing -> preStatement stmt
-
--- | Write out a modifier's value in the format the game writes it in: the one
--- its tooltip line gives it, as @stability_factor_tt@'s @$RIGHT|+=%1$@ writes
--- 0.05 as a green +5.0%. The line is named after the modifier, or else after a
--- localization key that names it. Where the game has no such line, the value is
--- written by the given message to the given precision. A yes-or-no modifier and
--- the balance of power are written their own ways.
-modifierValue :: (HOI4Info g, Monad m) =>
-    [Text] -- ^ Localization keys naming the modifier
-    -> Text -- ^ The modifier's name, as it is to be written
-    -> Maybe Int
-    -> (Text -> Maybe Int -> Double -> ScriptMessage)
-    -> StatementHandler g m
-modifierValue keys what dec msg stmt@[pdx| $mod = !amt |]
-    | writesOwnValue (msg what dec amt) = numericLocPrec what dec msg stmt
-    | otherwise = do
-        mformat <- firstFormat (map (<> "_tt") (T.toLower mod : keys))
-        case mformat of
-            Just (tooltip, format) -> do
-                whatloc <- getGameL10n what
-                msgToPP $ MsgGameText tooltip
-                    (whatloc <> ": " <> formatLocValue SentenceColours (Just format) (LocNum amt))
-                    False Standalone
-            Nothing -> numericLocPrec what dec msg stmt
-    where
-        writesOwnValue MsgModifierYesNo {} = True
-        writesOwnValue MsgModifierNoYes {} = True
-        writesOwnValue MsgModifierBop {} = True
-        writesOwnValue _ = False
-        firstFormat [] = return Nothing
-        firstFormat (tooltip : rest) = do
-            mtext <- getGameL10nRaw tooltip
-            maybe (firstFormat rest) (return . Just . (,) tooltip) (rightFormat =<< mtext)
-modifierValue _ what dec msg stmt = numericLocPrec what dec msg stmt
-
--- | The format a modifier's tooltip line writes its value in: what follows the
--- @|@ of its @$RIGHT|…$@. Where the game's files put a second entry on the same
--- line, the two are read as one text, so the first placeholder is the one that
--- counts.
-rightFormat :: Text -> Maybe Text
-rightFormat text
-    | T.null found || T.null after = Nothing
-    | otherwise = Just format
-    where
-        marker = "$RIGHT|"
-        found = snd (T.breakOn marker text)
-        (format, after) = T.breakOn "$" (T.drop (T.length marker) found)
 
 -- | As 'famModNum' for the variable spelling, which always comes out as
 -- 'MsgModifierVar'.
@@ -200,7 +152,7 @@ modifierMSG _ targ stmt@[pdx| $specmod = @scr|]
 modifierMSG hidden targ stmt@[pdx| $mod = !(_ :: Double) |] = let lmod = T.toLower mod in case HM.lookup lmod modifiersTable of
     Just (key, msg, dec) -> do
         loc <- getGameL10n key
-        modifierValue [key] (locprep hidden targ loc) dec msg stmt
+        numericLocPrec (locprep hidden targ loc) dec msg stmt
     Nothing
         | "cat_" `T.isPrefixOf` lmod ->
             famModNum hidden targ (familyPrecision lmod) lmod MsgModifierPcNegReduced stmt
@@ -242,7 +194,7 @@ modifierMSG hidden targ stmt@[pdx| $mod = !(_ :: Double) |] = let lmod = T.toLow
                 Just (wrapper, name) -> do
                     loc <- getGameL10nArgs (HM.singleton "ARG" (LocText name)) wrapper
                     let loc' = locprep hidden targ loc in
-                        modifierValue [] loc' (Just 0) MsgModifierPcPosReduced stmt
+                        numericLocPrec loc' (Just 0) MsgModifierPcPosReduced stmt
                 Nothing -> preStatement stmt
         -- A flat number of levels rather than a share of anything, and more of
         -- them is better.
