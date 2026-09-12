@@ -861,6 +861,7 @@ data ScriptMessage
     | MsgRetireIdeologyLeader {scriptMessageWhat :: Text}
     | MsgEveryMio
     | MsgAllMio
+    | MsgAnyMio
     | MsgRandomMio
     | MsgTransferUnitsFraction {scriptMessageWho :: Text, scriptMessageYn :: Bool}
     | MsgTransferUnitsShare {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
@@ -1054,6 +1055,7 @@ data ScriptMessage
     | MsgCollectionSize {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgCollectionSizeVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgAnyOf {scriptMessageWhat :: Text}
+    | MsgAllOf {scriptMessageWhat :: Text}
     | MsgForEachLoop {scriptMessageWhat :: Text}
     | MsgRandomChanceVar {scriptMessageAmtText :: Text}
     | MsgCreateRailwayGun {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
@@ -1555,7 +1557,7 @@ instance RenderMessage Script ScriptMessage where
                 [ _comp
                 , " "
                 , toMessage (bold (plainNumMin _amt))
-                , " triggers must be true:"
+                , " of the following must be true:"
                 ]
         MsgHiddenTriggers
             -> "Hidden trigger:"
@@ -5737,6 +5739,8 @@ instance RenderMessage Script ScriptMessage where
             -> "Every military industrial organization:"
         MsgAllMio
             -> "All military industrial organizations:"
+        MsgAnyMio
+            -> "Any military industrial organization:"
         MsgRandomMio
             -> "One random military industrial organization:"
         MsgTransferUnitsFraction {scriptMessageWho = _who, scriptMessageYn = _yn}
@@ -7006,6 +7010,12 @@ instance RenderMessage Script ScriptMessage where
         MsgAnyOf {scriptMessageWhat = _what}
             -> mconcat
                 [ "Any value in "
+                , typewriterText _what
+                , ":"
+                ]
+        MsgAllOf {scriptMessageWhat = _what}
+            -> mconcat
+                [ "All values in "
                 , typewriterText _what
                 , ":"
                 ]
