@@ -643,6 +643,8 @@ checkGameText ideas advisors = do
             mgame <- getGameL10nRaw (sKey s)
             let what = stmt <> ": " <> sKey s
             case mgame of
+                -- A key the game has no text for, whose text is ours.
+                Nothing | Just fix <- sFix s, T.null (oGameText fix) -> return ()
                 Nothing -> warnM (StaleEntry entryTable what)
                 Just gameText -> do
                     forM_ (sFix s) $ \fix ->

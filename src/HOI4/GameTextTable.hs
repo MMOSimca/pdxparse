@@ -82,7 +82,7 @@ data Sentence = Sentence
 -- text is kept as it stood when it was overridden, so that a game version that
 -- changes it -- perhaps to fix it -- is noticed.
 data Override = Override
-    {   oGameText :: Text -- ^ The game's text, as it was overridden.
+    {   oGameText :: Text -- ^ The game's text, as it was overridden; empty for a key the game has no text for.
     ,   oText :: Text     -- ^ Ours, written the same way, placeholders and all.
     ,   oWhy :: Text      -- ^ What is wrong with the game's.
     } deriving (Show)
@@ -317,8 +317,12 @@ gameTextTable = HM.fromList
                 "At peace with @$TAG$§Y$COUNTRY$§!"
                 "Is not at defensive war with @$TAG$§Y$COUNTRY$§!"
                 "An offensive war with the country fails the condition too, so it is not the same as peace."))
-      -- The game's key for this not holding has no text in any language.
-    , ("has_offensive_war_with", entry $ Polar (Just (Fixed (sentence "TRIGGER_HAS_OFFENSIVE_WAR_WITH" country))) Nothing)
+    , ("has_offensive_war_with", entry $ polar
+            (sentence "TRIGGER_HAS_OFFENSIVE_WAR_WITH" country)
+            (corrected "TRIGGER_HAS_NOT_OFFENSIVE_WAR_WITH" country
+                ""
+                "Is not at offensive war with @$TAG$§Y$COUNTRY$§!"
+                "The game has no text for this key in any language."))
     , ("has_war_together_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_TOGETHER_WITH" "TRIGGER_HAS_NOT_WAR_TOGETHER_WITH")
     , ("has_truce_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_TRUCE_WITH" "TRIGGER_HAS_NOT_TRUCE_WITH")
     , ("can_declare_war_on", entry $ countryBy "COUNTRY" "TRIGGER_CAN_DECLARE_WAR_ON" "TRIGGER_NOT_CAN_DECLARE_WAR_ON")

@@ -10,6 +10,7 @@ module HOI4.Handlers.Events (
     ,   focusProgress
     ,   handleFocus
     ,   handleFocusAnchor
+    ,   tabledFocus
     ,   focusUncomplete
     ,   loadFocusTree
     ,   addHistoryEntry
@@ -43,7 +44,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (focusAnchor, focusPage, focusPageTag)
 
 import HOI4.Handlers.Core (getbaretraits, msgToPP, noloc, preMessage, preStatement)
-import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.Handlers.GameText (facts, ownOr, ownOrScript)
 import HOI4.Handlers.Generic (textAtom, withNonlocAtom)
 
 -- Events
@@ -218,7 +219,19 @@ handleFocus msg = handleFocusAnchor (\icon key loc _ -> msg icon key loc)
 handleFocusAnchor :: (HOI4Info g, Monad m) =>
     (Text -> Text -> Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-handleFocusAnchor msg stmt@[pdx| $lhs = $nf |] = do
+handleFocusAnchor msg stmt = focusAtom (Just msg) stmt stmt
+
+-- | As 'handleFocus', for a statement the game-text table words in every form.
+tabledFocus :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledFocus stmt = focusAtom Nothing stmt stmt
+
+-- Given the statement being written out, and the one naming the focus: the
+-- statement itself, or a field of its block. The game's wording is the written
+-- statement's.
+focusAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> Text -> Text -> Text -> ScriptMessage)
+        -> GenericStatement -> StatementHandler g m
+focusAtom mmsg outer stmt@[pdx| $_ = $nf |] = do
     nfs <- getNationalFocus
     mfoc <- focusIconKeyLoc nf
     case mfoc of
@@ -226,16 +239,16 @@ handleFocusAnchor msg stmt@[pdx| $lhs = $nf |] = do
         -- The focus fills in the game's wording for the statement, where it has
         -- one.
         Just (nfIcon, nfKey, nf_loc) ->
-            ownOr stmt (facts [(SlotFocus, LocWiki (focusShown nfIcon nfKey nf_loc))])
-                  (msg nfIcon nfKey nf_loc (maybe nf_loc focusAnchor (HM.lookup nf nfs)))
--- | Some effects take the focus inside a block, along with fields that say how
+            ownOrScript outer (facts [(SlotFocus, LocWiki (focusShown nfIcon nfKey nf_loc))])
+                  ((\msg -> msg nfIcon nfKey nf_loc (maybe nf_loc focusAnchor (HM.lookup nf nfs))) <$> mmsg)
+-- Some effects take the focus inside a block, along with fields that say how
 -- the game is to tell the player about it. The focus is the only part of that
 -- worth reading on the wiki.
-handleFocusAnchor msg stmt@[pdx| %_ = @scr |] =
+focusAtom mmsg outer stmt@[pdx| %_ = @scr |] =
     case [inner | inner@[pdx| focus = %_ |] <- scr] of
-        (focstmt : _) -> handleFocusAnchor msg focstmt
+        (focstmt : _) -> focusAtom mmsg outer focstmt
         [] -> preStatement stmt
-handleFocusAnchor _ stmt = preStatement stmt
+focusAtom _ _ stmt = preStatement stmt
 
 -- | A focus the way the wiki names one in a line: its picture, its id in a
 -- comment for whoever edits the page, and its name.

@@ -370,7 +370,6 @@ data ScriptMessage
     | MsgChangeTagFrom {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgCountryExists {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgHasBorderWarWith {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
-    | MsgHasOffensiveWarWith {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgPuppet {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgRemoveFromFaction {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgCountryIs {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -464,7 +463,6 @@ data ScriptMessage
     | MsgAIFactorHeader {scriptMessageMultiplier :: Double}
     | MsgAIAddHeader {scriptMessageMultiplier :: Double}
     | MsgResetProvinceName {scriptMessage_where :: Text}
-    | MsgHasCompletedFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgReduceFocusCompletionCost {scriptMessageAmt :: Double}
     | MsgFocusLink {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgFocusNamed {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
@@ -2299,12 +2297,6 @@ instance RenderMessage Script ScriptMessage where
                 , _whom
                 , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
                 ]
-        MsgHasOffensiveWarWith {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Is in a offensive war against "
-                , _whom
-                , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
-                ]
         MsgPuppet {scriptMessageWhom = _whom, scriptMessageWhat = _what}
             -> mconcat
                 [ _whom
@@ -2931,17 +2923,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgPromoteToFieldMarshal
             -> "Is promoted to Field Marshal"
-        MsgHasCompletedFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
-            -> mconcat
-                [ "Has completed national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
-                , _what
-                , " -->"
-                , toMessage (iquotes _loc)
-                ]
         MsgCompleteNationalFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
             -> mconcat
                 [ "Complete national focus "

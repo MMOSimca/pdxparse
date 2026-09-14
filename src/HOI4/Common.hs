@@ -732,7 +732,7 @@ handlersSimpleFlag = Tr.fromList
         ,("has_military_access_to" , tabledFlag)
         ,("gives_military_access_to" , tabledFlag)
         ,("has_non_aggression_pact_with" , tabledFlag)
-        ,("has_offensive_war_with"  , withFlag MsgHasOffensiveWarWith)
+        ,("has_offensive_war_with"  , tabledFlag)
         ,("has_subject"             , tabledFlag)
         ,("occupied_country_tag"    , tabledFlag)
         ,("inherit_technology"      , tabledFlag)
@@ -1037,7 +1037,7 @@ handlersSpecialComplex = Tr.fromList
         ,("remove_from_array"            , arrayValue MsgRemoveFromArray)
 
         -- Focuses
-        ,("has_completed_focus"          , handleFocus MsgHasCompletedFocus)
+        ,("has_completed_focus"          , tabledFocus)
         ,("complete_national_focus"      , handleFocus MsgCompleteNationalFocus)
         ,("unlock_national_focus"        , handleFocus MsgUnlockNationalFocus)
         ,("focus"                        , handleFocusAnchor MsgFocus) -- used in pre-requisite for focuses
