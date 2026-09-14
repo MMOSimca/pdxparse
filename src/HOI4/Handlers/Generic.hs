@@ -30,6 +30,7 @@ module HOI4.Handlers.Generic (
     ,   tabledState
     ,   tabledFlag
     ,   tabledBool
+    ,   tabledCompare
     ,   numericIcon
     ,   numericIconLoc
     ,   numericLoc
@@ -242,30 +243,44 @@ numericCompare :: (HOI4Info g, Monad m) =>
     (Double -> Text -> ScriptMessage) ->
     (Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-numericCompare gt lt msg msgvar stmt@[pdx| %_ = %num |] = case num of
-    (floatRhs -> Just n) -> msgToPP $ msg n $ "equal to or " <> gt
+numericCompare gt lt msg = compareAtom gt lt (Just msg)
+
+-- | As 'numericCompare', for a statement the game-text table words wherever it
+-- compares a number given outright. A number held in a variable still takes the
+-- message given, and a number compared with @=@, which the game will not read
+-- for such a statement, is written as script.
+tabledCompare :: (HOI4Info g, Monad m) =>
+    Text -> Text -> (Text -> Text -> ScriptMessage) -> StatementHandler g m
+tabledCompare gt lt = compareAtom gt lt Nothing
+
+compareAtom :: (HOI4Info g, Monad m) =>
+    Text -> Text ->
+    Maybe (Double -> Text -> ScriptMessage) ->
+    (Text -> Text -> ScriptMessage)
+        -> StatementHandler g m
+compareAtom gt _ mmsg msgvar stmt@[pdx| %_ = %num |] = case num of
+    (floatRhs -> Just n) -> maybe (preStatement stmt) (\msg -> msgToPP $ msg n $ "equal to or " <> gt) mmsg
     GenericRhs n [] -> msgToPP $ msgvar n $ "equal to or " <> gt
     GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n $ "equal to or " <> gt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
-numericCompare gt lt msg msgvar stmt@[pdx| %_ > %num |] = case num of
-    (floatRhs -> Just n) -> compared stmt More n (msg n gt)
+compareAtom gt _ mmsg msgvar stmt@[pdx| %_ > %num |] = case num of
+    (floatRhs -> Just n) -> compared stmt More n ((\msg -> msg n gt) <$> mmsg)
     GenericRhs n [] -> msgToPP $ msgvar n gt
     GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n gt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
-numericCompare gt lt msg msgvar stmt@[pdx| %_ < %num |] = case num of
-    (floatRhs -> Just n) -> compared stmt Less n (msg n lt)
+compareAtom _ lt mmsg msgvar stmt@[pdx| %_ < %num |] = case num of
+    (floatRhs -> Just n) -> compared stmt Less n ((\msg -> msg n lt) <$> mmsg)
     GenericRhs n [] -> msgToPP $ msgvar n lt
     GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n lt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
-numericCompare _ _ _ _ stmt = preStatement stmt
+compareAtom _ _ _ _ stmt = preStatement stmt
 
 -- | A number compared one way, in the game's words for comparing it that way
--- where the table has them. Script's @=@ is left to the handler's own message,
--- since what the game makes of it differs from one trigger to the next, and so
--- is a number held in a variable, which the game names in a way of its own.
+-- where the table has them, and otherwise in the handler's own message if it
+-- has one.
 compared :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Comparison -> Double -> ScriptMessage -> PPT g m IndentedMessages
-compared stmt comparison n = ownOr stmt ((facts [(SlotNumber, LocNum n)]) { fcCompare = Just comparison })
+    GenericStatement -> Comparison -> Double -> Maybe ScriptMessage -> PPT g m IndentedMessages
+compared stmt comparison n = ownOrScript stmt ((facts [(SlotNumber, LocNum n)]) { fcCompare = Just comparison })
 
 numericCompareCompound :: (HOI4Info g, Monad m) =>
     Text -> Text ->
