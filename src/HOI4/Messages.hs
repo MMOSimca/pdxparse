@@ -451,8 +451,6 @@ data ScriptMessage
     | MsgFocusLink {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgFocusNamed {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgAddMioSize {scriptMessageAmt :: Double}
-    | MsgAddMioFunds {scriptMessageAmt :: Double}
-    | MsgAddMioFundsGainFactor {scriptMessageAmt :: Double}
     | MsgSetDivisionTemplateLock {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
     | MsgClearDivisionTemplateCap {scriptMessageWhat :: Text}
     | MsgPromoteToFieldMarshal
@@ -505,16 +503,7 @@ data ScriptMessage
     | MsgSetFactionLeader
     | MsgSetMajor {scriptMessageYn :: Bool}
     | MsgSetCompliance {scriptMessageAmt :: Double}
-    | MsgSetPoliticalPower {scriptMessageAmt :: Double}
     | MsgSetResistance {scriptMessageAmt :: Double}
-    | MsgSetStability {scriptMessageAmt :: Double}
-    | MsgSetWarSupport {scriptMessageAmt :: Double}
-    | MsgAddLogistics {scriptMessageAmt :: Double}
-    | MsgAddPlanning {scriptMessageAmt :: Double}
-    | MsgAddDefense {scriptMessageAmt :: Double}
-    | MsgAddAttack {scriptMessageAmt :: Double}
-    | MsgAddCoordination {scriptMessageAmt :: Double}
-    | MsgAddManeuver {scriptMessageAmt :: Double}
     | MsgSurrenderProgressVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgVariableTooltip { scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgSetVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
@@ -728,9 +717,7 @@ data ScriptMessage
     | MsgLimitToBorderCountry {scriptMessageWho :: Text}
     | MsgProvinceLevel {scriptMessageComp :: Text, scriptMessageAmt :: Double}
     | MsgLimitToVictoryPoint {scriptMessageYn :: Bool,scriptMessageComp :: Text, scriptMessageAmt :: Double}
-    | MsgHasUnitLeaderId {scriptMessageAmt :: Double}
     | MsgRemoveUnitLeaderRole
-    | MsgAddLegitimacy {scriptMessageAmt :: Double}
     | MsgSetPoliticalParty {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgSetPoliticalPartyVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgSetFactionName {scriptMessageWhat :: Text}
@@ -775,11 +762,8 @@ data ScriptMessage
     | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
     | MsgClearGlobalEventTarget {scriptMessageWhat :: Text}
-    | MsgAddSkillLevel {scriptMessageAmt :: Double}
     | MsgAddFactionInitiative {scriptMessageAmt :: Double}
     | MsgAddFactionInfluenceRatio {scriptMessageAmt :: Double}
-    | MsgAddMioResearchBonus {scriptMessageAmt :: Double}
-    | MsgAddCic {scriptMessageAmt :: Double}
     | MsgRandomSelectAmount {scriptMessageAmt :: Double}
     | MsgSetTruce {scriptMessageWho :: Text, scriptMessageDays :: Double}
     | MsgRemoveCountryLeaderRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -803,7 +787,6 @@ data ScriptMessage
     | MsgKillIdeologyLeader {scriptMessageWhat :: Text}
     | MsgRemoveFromTechSharingGroup {scriptMessageWhat :: Text}
     | MsgRemoveDecisionOnCooldown {scriptMessageLoc :: Text, scriptMessageKey :: Text}
-    | MsgSetEquipmentFraction {scriptMessageAmt :: Double}
     | MsgDemoteLeader
     | MsgFactionManifestFulfillmentVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgTeleportArmies {scriptMessageWhere :: Text}
@@ -888,7 +871,6 @@ data ScriptMessage
     | MsgUnitOrganizationVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgSkill {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgSkillVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgAddDivisionalCommanderXp {scriptMessageAmt :: Double}
     | MsgIsDynamicCountry {scriptMessageYn :: Bool}
     | MsgIsBorderConflict {scriptMessageYn :: Bool}
     | MsgHasIdeologyGroup {scriptMessageWhat :: Text}
@@ -916,10 +898,8 @@ data ScriptMessage
     | MsgNumOccupiedStatesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgManpowerPerMilitaryFactory {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgManpowerPerMilitaryFactoryVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgSetResearchSlots {scriptMessageAmt :: Double}
     | MsgSetUnitOrganization {scriptMessageAmt :: Double}
     | MsgAddProjectProgressRatio {scriptMessageAmt :: Double}
-    | MsgAddMioDesignTeamAssignCost {scriptMessageAmt :: Double}
     | MsgIsArmyChief {scriptMessageYn :: Bool}
     | MsgIsAirChief {scriptMessageYn :: Bool}
     | MsgIsTutorial {scriptMessageYn :: Bool}
@@ -2747,16 +2727,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage $ templateColor (colourNum True _amt)
                 , plural _amt " size" " sizes"
                 ]
-        MsgAddMioFunds {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Funds: "
-                , toMessage $ templateColor (colourNumSign True _amt)
-                ]
-        MsgAddMioFundsGainFactor {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Funds Gain: "
-                , toMessage $ templateColor (reducedNum (colourPcSign True) _amt)
-                ]
         MsgSetDivisionTemplateLock {scriptMessageWhat = _what, scriptMessageYn = _yn}
             -> mconcat
                 [ toMessage (ifThenElseT _yn "Disable" "Enable")
@@ -3187,61 +3157,10 @@ instance RenderMessage Script ScriptMessage where
                 [ "Set compliance to "
                 , toMessage (bold (plainPcMin _amt))
                 ]
-        MsgSetPoliticalPower {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set base {{icon|political power|1}} to "
-                , toMessage (bold (plainNumMin _amt))
-                ]
         MsgSetResistance {scriptMessageAmt = _amt}
             -> mconcat
                 [ "Set resistance to "
                 , toMessage (bold (plainPcMin _amt))
-                ]
-        MsgSetStability {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set base {{icon|stability|1}} to "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
-        MsgSetWarSupport {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set base {{icon|war support|1}} to "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
-        MsgAddLogistics {scriptMessageAmt = _amt}
-            -> mconcat
-                [ addOrRemove _amt
-                , " Logistics Skill: "
-                , toMessage $ templateColor (colourNum True _amt)
-                ]
-        MsgAddPlanning {scriptMessageAmt = _amt}
-            -> mconcat
-                [ addOrRemove _amt
-                , " Plannning Skill: "
-                , toMessage $ templateColor (colourNum True _amt)
-                ]
-        MsgAddDefense {scriptMessageAmt = _amt}
-            -> mconcat
-                [ addOrRemove _amt
-                , " Defense Skill: "
-                , toMessage $ templateColor (colourNum True _amt)
-                ]
-        MsgAddAttack {scriptMessageAmt = _amt}
-            -> mconcat
-                [ addOrRemove _amt
-                , " Attack Skill: "
-                , toMessage $ templateColor (colourNum True _amt)
-                ]
-        MsgAddCoordination {scriptMessageAmt = _amt}
-            -> mconcat
-                [ addOrRemove _amt
-                , " Coordination Skill: "
-                , toMessage $ templateColor (colourNum True _amt)
-                ]
-        MsgAddManeuver {scriptMessageAmt = _amt}
-            -> mconcat
-                [ addOrRemove _amt
-                , " Maneuvering Skill: "
-                , toMessage $ templateColor (colourNum True _amt)
                 ]
         MsgSurrenderProgressVar  {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -4805,19 +4724,8 @@ instance RenderMessage Script ScriptMessage where
                 [ ", on provinces with {{icon|vp}} Victory Points"
                 , ifThenElseT _yn "" (" " <> _comp <> " " <> toMessage (bold (plainNumMin _amt)))
                 ]
-        MsgHasUnitLeaderId {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Is the unit leader with id "
-                , toMessage (bold (Doc.strictText (T.pack (show (round _amt :: Int)))))
-                ]
         MsgRemoveUnitLeaderRole
             -> "Stops serving as a unit leader"
-        MsgAddLegitimacy {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage $ templateColor (colourNumSign True _amt)
-                , " legitimacy"
-                ]
         MsgSetPoliticalParty {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt}
             -> mconcat
                 [ "Set the ruling party to "
@@ -5097,13 +5005,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Clear the global event target "
                 , typewriterText _what
                 ]
-        MsgAddSkillLevel {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage (bold (plainNumMin _amt))
-                , " skill level"
-                , plural _amt "" "s"
-                ]
         MsgAddFactionInitiative {scriptMessageAmt = _amt}
             -> mconcat
                 [ "The faction gains "
@@ -5115,17 +5016,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Add "
                 , toMessage $ templateColor (reducedNum (colourPcSign True) _amt)
                 , " '''Faction Influence''' for our country in our faction"
-                ]
-        MsgAddMioResearchBonus {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Research bonus: "
-                , toMessage $ templateColor (reducedNum (colourPcSign True) _amt)
-                ]
-        MsgAddCic {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage $ templateColor (colourNumSign True _amt)
-                , " {{icon|cic|1}} in the CIC bank"
                 ]
         MsgRandomSelectAmount {scriptMessageAmt = _amt}
             -> mconcat
@@ -5297,11 +5187,6 @@ instance RenderMessage Script ScriptMessage where
                 , _key
                 , "-->"
                 , " off cooldown"
-                ]
-        MsgSetEquipmentFraction {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Modify all equipment by "
-                , toMessage (bold (reducedNum plainPc _amt))
                 ]
         MsgDemoteLeader
             -> "Gets demoted to '''General'''"
@@ -5865,12 +5750,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 ]
-        MsgAddDivisionalCommanderXp {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage (bold (plainNumSign _amt))
-                , " divisional commander experience"
-                ]
         MsgIsDynamicCountry {scriptMessageYn = _yn}
             -> mconcat
                 [ "Is"
@@ -6053,11 +5932,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _amtT))
                 , " manpower for each military factory"
                 ]
-        MsgSetResearchSlots {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set the number of research slots to "
-                , toMessage (bold (plainNum _amt))
-                ]
         MsgSetUnitOrganization {scriptMessageAmt = _amt}
             -> mconcat
                 [ "Set the organization of the unit to "
@@ -6069,11 +5943,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Add "
                 , toMessage (bold (reducedNum (colourPcSign True) _amt))
                 , " progress to the project's prototype phase"
-                ]
-        MsgAddMioDesignTeamAssignCost {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "The daily cost of assigning the organization to research changes by "
-                , toMessage (reducedNum (colourPcSign False) _amt)
                 ]
         MsgIsArmyChief {scriptMessageYn = _yn}
             -> mconcat

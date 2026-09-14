@@ -499,6 +499,37 @@ gameTextTable = HM.fromList
             (sentence "TRIGGER_MIO_IS_MIO" named)
             (sentence "TRIGGER_MIO_NOT_IS_MIO" named))
     , ("load_oob", entry $ effect "EFFECT_LOAD_OOB" named)
+      -- Numbers set or added, written with the number outright. A leader's
+      -- skills are coloured by whether they go up or down.
+    , ("set_political_power", entry $ Plain (Fixed (statAmount "POLITICS_SET_POLITICAL_POWER" "Political Power" "Political Power")))
+    , ("set_stability", entry $ Plain (Fixed (statAmount "EFFECT_SET_STABILITY" "Stability" "Stability")))
+    , ("set_war_support", entry $ Plain (Fixed (statAmount "EFFECT_SET_WAR_SUPPORT" "War Support" "War Support")))
+    , ("add_attack", entry $ effect "ADD_ATTACK_SKILL" [("NUM", SlotNumber)])
+    , ("add_defense", entry $ effect "ADD_DEFENSE_SKILL" [("NUM", SlotNumber)])
+    , ("add_planning", entry $ effect "ADD_PLANNING_SKILL" [("NUM", SlotNumber)])
+    , ("add_logistics", entry $ effect "ADD_LOGISTICS_SKILL" [("NUM", SlotNumber)])
+    , ("add_maneuver", entry $ effect "ADD_MANEUVER_SKILL" [("NUM", SlotNumber)])
+    , ("add_coordination", entry $ effect "ADD_COORDINATION_SKILL" [("NUM", SlotNumber)])
+    , ("add_skill_level", entry $ effect "ADD_SKILL_LEVEL" [("NUM", SlotNumber)])
+    , ("add_divisional_commander_xp", entry $ effect "ADD_DIVISIONAL_COMMANDER_XP" amount)
+    , ("set_research_slots", entry $ effect "EFFECT_SET_RESEARCH_SLOTS" [("COUNT", SlotNumber)])
+    , ("set_equipment_fraction", entry $ Plain (Fixed (corrected "EFFECT_EQUIPMENT_FRACTION" amount
+            "Modify all equipment by $VAL|+0%$."
+            "Modify all equipment by $VAL|H0%$."
+            "The game colours the share by its sign, so a cut to the stockpile reads as good news.")))
+    , ("add_mio_funds", entry $ effect "EFFECT_MIO_ADD_FUNDS" amount)
+    , ("add_mio_funds_gain_factor", entry $ effect "EFFECT_MIO_ADD_FUNDS_GAIN_FACTOR" amount)
+    , ("add_mio_research_bonus", entry $ effect "EFFECT_MIO_ADD_RESEARCH_BONUS" amount)
+    , ("add_mio_design_team_assign_cost", entry $ effect "EFFECT_MIO_ADD_RESEARCH_ASSIGN_COST" amount)
+    , ("add_cic", entry $ effect "EFFECT_ADD_CIC" amount)
+    , ("add_legitimacy", entry $ effect "EFFECT_ADD_LEGITIMACY" amount)
+      -- A unit leader's own id, and one among a country's leaders.
+    , ("has_id", entry $ polar
+            (sentence "TRIGGER_HAS_ID" [("ID", SlotNumber)])
+            (sentence "TRIGGER_HAS_NOT_ID" [("ID", SlotNumber)]))
+    , ("has_unit_leader", entry $ polar
+            (sentence "TRIGGER_HAS_UNIT_LEADER" [("ID", SlotNumber)])
+            (sentence "TRIGGER_HAS_NOT_UNIT_LEADER" [("ID", SlotNumber)]))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])

@@ -19,6 +19,8 @@ module HOI4.Handlers.Generic (
     ,   withNonlocAtom
     ,   numeric
     ,   numericOrVar
+    ,   tabledNumeric
+    ,   tabledNumericOrVar
     ,   numericCompare
     ,   numericCompareCompound
     ,   numericCompareCompoundLoc
@@ -238,6 +240,22 @@ numericOrVar msg _ [pdx| %_ = !n |] = msgToPP $ msg n
 numericOrVar _ msgvar [pdx| %_ = $vartag:$var |] = msgToPP $ msgvar (vartag <> ":" <> var)
 numericOrVar _ msgvar [pdx| %_ = $var |] = msgToPP $ msgvar var
 numericOrVar _ _ stmt = plainMsg $ preStatementText' stmt
+
+-- | As 'numeric', for a statement the game-text table words wherever it is
+-- written with a number. Written any other way, it is written as script, which
+-- also denies itself under a @NOT@.
+tabledNumeric :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledNumeric stmt@[pdx| %_ = !n |] = ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
+tabledNumeric stmt = preStatement stmt
+
+-- | As 'numericOrVar', for a statement the game-text table words wherever it is
+-- written with a number. A number held in a variable still takes the message
+-- given.
+tabledNumericOrVar :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> StatementHandler g m
+tabledNumericOrVar _ stmt@[pdx| %_ = !n |] = ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
+tabledNumericOrVar msgvar [pdx| %_ = $vartag:$var |] = msgToPP $ msgvar (vartag <> ":" <> var)
+tabledNumericOrVar msgvar [pdx| %_ = $var |] = msgToPP $ msgvar var
+tabledNumericOrVar _ stmt = plainMsg $ preStatementText' stmt
 
 -- | Handler for numeric compare statements.
 numericCompare :: (HOI4Info g, Monad m) =>
