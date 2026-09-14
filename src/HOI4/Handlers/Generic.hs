@@ -24,8 +24,12 @@ module HOI4.Handlers.Generic (
     ,   numericCompareCompoundLoc
     ,   withFlag
     ,   withBool
-    ,   withBoolHOI4Scope
     ,   withFlagOrBool
+    ,   tabledLocAtom'
+    ,   tabledLocAtom
+    ,   tabledState
+    ,   tabledFlag
+    ,   tabledBool
     ,   numericIcon
     ,   numericIconLoc
     ,   numericLoc
@@ -70,23 +74,36 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, plainMsg, preMessage, preStatement, preStatementText')
-import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOr)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOr, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key
 withLocAtom' :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage) -> (Text -> Text) -> StatementHandler g m
--- The name fills in the game's wording for the statement, where it has one.
-withLocAtom' msg xform stmt@[pdx| %_ = ?key |] = do
-    loc <- getGameL10n (xform key)
-    ownOr stmt (facts [(SlotName, LocText loc)]) (msg loc)
-withLocAtom' _ _ stmt = preStatement stmt
+withLocAtom' = locAtom . Just
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 withLocAtom :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
     -> GenericStatement -> PPT g m IndentedMessages
 withLocAtom msg = withLocAtom' msg id
+
+-- | As 'withLocAtom'', for a statement the game-text table words in every form
+-- it takes, which so needs no message of its own.
+tabledLocAtom' :: (HOI4Info g, Monad m) => (Text -> Text) -> StatementHandler g m
+tabledLocAtom' = locAtom Nothing
+
+-- | As 'withLocAtom', for a statement the game-text table words in every form.
+tabledLocAtom :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledLocAtom = tabledLocAtom' id
+
+-- The name fills in the game's wording for the statement, where it has one.
+locAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> ScriptMessage) -> (Text -> Text) -> StatementHandler g m
+locAtom mmsg xform stmt@[pdx| %_ = ?key |] = do
+    loc <- getGameL10n (xform key)
+    ownOrScript stmt (facts [(SlotName, LocText loc)]) (($ loc) <$> mmsg)
+locAtom _ _ stmt = preStatement stmt
 
 -- | As 'withLocAtom', localizing the @_name@ key of the atom given.
 withLocAtomName :: (HOI4Info g, Monad m) =>
@@ -166,20 +183,28 @@ withLocAtomIcon _ _ stmt = preStatement stmt
 withState :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
         -> StatementHandler g m
-withState msg stmt@[pdx| %lhs = $vartag:$var |] = do
+withState = stateAtom . Just
+
+-- | As 'withState', for a statement the game-text table words in every form.
+tabledState :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledState = stateAtom Nothing
+
+stateAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> ScriptMessage) -> StatementHandler g m
+stateAtom mmsg stmt@[pdx| %_ = $vartag:$var |] = do
     mtagloc <- eGetState (Right (vartag, var))
     case mtagloc of
-        Just tagloc -> ownOr stmt (inState tagloc) (msg tagloc)
+        Just tagloc -> ownOrScript stmt (inState tagloc) (($ tagloc) <$> mmsg)
         Nothing -> preStatement stmt
-withState msg stmt@[pdx| %lhs = $var |] = do
+stateAtom mmsg stmt@[pdx| %_ = $var |] = do
     mtagloc <- eGetState (Left var)
     case mtagloc of
-        Just tagloc -> ownOr stmt (inState tagloc) (msg tagloc)
+        Just tagloc -> ownOrScript stmt (inState tagloc) (($ tagloc) <$> mmsg)
         Nothing -> preStatement stmt
-withState msg stmt@[pdx| %lhs = !stateid |] = do
+stateAtom mmsg stmt@[pdx| %_ = !stateid |] = do
     tagloc <- getStateLoc stateid
-    ownOr stmt (inState tagloc) (msg tagloc)
-withState _ stmt = preStatement stmt
+    ownOrScript stmt (inState tagloc) (($ tagloc) <$> mmsg)
+stateAtom _ stmt = preStatement stmt
 
 -- | The facts of a statement naming a state, which fills in the state in the
 -- game's wording for it: the state as the wiki writes it.
@@ -298,20 +323,28 @@ numericCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
 -- | Handler for a statement referring to a country. Use a flag.
 withFlag :: (HOI4Info g, Monad m) =>
     (Text -> Text -> ScriptMessage)  -> StatementHandler g m
+withFlag = flagAtom . Just
+
+-- | As 'withFlag', for a statement the game-text table words in every form.
+tabledFlag :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledFlag = flagAtom Nothing
+
 -- The flag fills in the country in the game's wording for the statement, where
 -- it has one, with the tag behind it for whoever edits the page.
-withFlag msg stmt@[pdx| %_ = $vartag:$var |] = do
+flagAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> Text -> ScriptMessage) -> StatementHandler g m
+flagAtom mmsg stmt@[pdx| %_ = $vartag:$var |] = do
     mwhoflag <- eflag (Just HOI4Country) (Right (vartag, var))
     case mwhoflag of
-        Just whoflag -> ownOr stmt (facts [(SlotCountry, LocWiki whoflag)]) (msg whoflag "")
+        Just whoflag -> ownOrScript stmt (facts [(SlotCountry, LocWiki whoflag)]) ((\msg -> msg whoflag "") <$> mmsg)
         Nothing -> preStatement stmt
-withFlag msg stmt@[pdx| %_ = $who |] = do
+flagAtom mmsg stmt@[pdx| %_ = $who |] = do
     whoflag <- flagText (Just HOI4Country) who
-    ownOr stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) (msg whoflag who)
-withFlag msg stmt@[pdx| %_ = ?who |] = do
+    ownOrScript stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) ((\msg -> msg whoflag who) <$> mmsg)
+flagAtom mmsg stmt@[pdx| %_ = ?who |] = do
     whoflag <- flagText (Just HOI4Country) who
-    ownOr stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) (msg whoflag who)
-withFlag _ stmt = preStatement stmt
+    ownOrScript stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) ((\msg -> msg whoflag who) <$> mmsg)
+flagAtom _ stmt = preStatement stmt
 
 -- | Handler for yes-or-no statements.
 withBool :: (HOI4Info g, Monad m) =>
@@ -323,30 +356,33 @@ withBool msg stmt = do
           return
           fullmsg
 
-withBoolHOI4Scope :: (HOI4Info g, Monad m) =>
-    (Bool -> ScriptMessage) -- ^ Message for country scope
-        -> (Bool -> ScriptMessage) -- ^ Message for character scope
-        -> StatementHandler g m
-withBoolHOI4Scope countrymsg charactermsg stmt = do
-    thescope <- getCurrentScope
-    case thescope of
-        Just HOI4Country -> withBool countrymsg stmt
-        _ -> withBool charactermsg stmt
+-- | As 'withBool', for a statement the game-text table words in every form, in
+-- whatever scope it stands.
+tabledBool :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledBool stmt = maybe (preStatement stmt) return =<< boolAtom Nothing stmt
 
 -- | Helper for 'withBool'.
 withBool' :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> GenericStatement
         -> PPT g m (Maybe IndentedMessages)
+withBool' = boolAtom . Just
+
 -- A condition written @= no@ is said as not holding, and under a @NOT@ either is
 -- said the other way about: in the game's words where it has them, and
--- otherwise by the handler's own message, which says either itself.
-withBool' msg stmt@[pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
+-- otherwise by the handler's own message, which says either itself. A handler
+-- with no message of its own writes the statement as script there.
+boolAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Bool -> ScriptMessage) -> GenericStatement -> PPT g m (Maybe IndentedMessages)
+boolAtom mmsg stmt@[pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
     = do negated <- getNegated
          let holds = T.toCaseFold yn == "yes"
          mgame <- gameSentence stmt ((facts []) { fcHolds = holds })
-         Just <$> maybe (msgToPP (msg (holds /= negated))) return mgame
-withBool' _ _ = return Nothing
+         Just <$> case (mgame, mmsg) of
+             (Just game, _) -> return game
+             (Nothing, Just msg) -> msgToPP (msg (holds /= negated))
+             (Nothing, Nothing) -> preStatement stmt
+boolAtom _ _ = return Nothing
 
 -- | Handler for statements whose RHS may be "yes"/"no" or a tag.
 withFlagOrBool :: (HOI4Info g, Monad m) =>

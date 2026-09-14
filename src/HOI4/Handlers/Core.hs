@@ -641,15 +641,8 @@ compoundMessagePronoun stmt@[pdx| $head = @scr |] = withCurrentIndent $ \i -> do
         return $ headed i (MsgUnprocessed (valtext <> ":")) script_pp'd
       Nothing -> do
         params <- withCurrentFile $ \f -> case T.toLower head of
-            "root" -> --do --ROOT
-                    --newscope <- getRootScope
-                    return (Just HOI4Country, Just MsgROOTSCOPECountry) --case newscope of
-                        --Just HOI4Country -> Just MsgROOTSCOPECountry
-                        --Just HOI4ScopeCharacter -> Just MsgROOTSCOPECharacter
-                        --Just HOI4Operative -> Just MsgROOTSCOPEOperative
-                        --Just HOI4ScopeState -> Just MsgROOTSCOPEState
-                        --Just HOI4UnitLeader -> Just MsgROOTSCOPEUnitLeader
-                        --_ -> Nothing) -- warning printed below
+            "root" -> --ROOT
+                    return (Just HOI4Country, Just MsgROOTSCOPECountry)
             "prev" -> do --PREV
                     newscope <- getPrevScope
                     return (newscope, case newscope of

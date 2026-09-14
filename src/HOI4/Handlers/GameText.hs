@@ -21,6 +21,7 @@ module HOI4.Handlers.GameText (
     ,   holdsInContext
     ,   gameSentence
     ,   ownOr
+    ,   ownOrScript
     ,   ownLines
     ,   prefixed
     ,   swapIconWords
@@ -44,7 +45,7 @@ import HOI4.Localization (fillLocScopes)
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback)
+import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback, preStatement)
 
 -- | Which way a statement compares a number, as its script is written: @>@,
 -- @<@, and @=@, which the game takes to mean "at least". The fourth, "at most",
@@ -83,6 +84,15 @@ holdsInContext holds = (holds /=) <$> getNegated
 ownOr :: (HOI4Info g, Monad m) =>
     GenericStatement -> Facts -> ScriptMessage -> PPT g m IndentedMessages
 ownOr stmt fc msg = maybe (ownMessage fc msg) return =<< gameSentence stmt fc
+
+-- | As 'ownOr', for a handler that may have no message of its own: one for a
+-- statement the game-text table words in every form it takes. Where even the
+-- game's words fail it -- its key gone from a mod's localization, which the
+-- startup check reports -- the statement is written as script.
+ownOrScript :: (HOI4Info g, Monad m) =>
+    GenericStatement -> Facts -> Maybe ScriptMessage -> PPT g m IndentedMessages
+ownOrScript stmt fc (Just msg) = ownOr stmt fc msg
+ownOrScript stmt fc Nothing = maybe (preStatement stmt) return =<< gameSentence stmt fc
 
 -- | The handler's own message, which says its condition holds: written as it
 -- stands where that is what is wanted, and denied where the condition is to be

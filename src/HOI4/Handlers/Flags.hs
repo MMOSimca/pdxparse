@@ -33,7 +33,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preStatement)
-import HOI4.Handlers.GameText (facts, ownOr, prefixed)
+import HOI4.Handlers.GameText (facts, ownOr, ownOrScript, prefixed)
 import HOI4.Handlers.Generic (withMaybelocAtom2)
 
 -- DLC
@@ -42,8 +42,7 @@ hasDlc :: (HOI4Info g, Monad m) => StatementHandler g m
 hasDlc stmt@[pdx| %_ = ?dlc |]
     -- The game names the expansion, and the wiki shows its icon along with the
     -- name wherever it has one.
-    = ownOr stmt (facts [(SlotDlc, LocWiki (if T.null dlc_icon then dlc else dlc_icon <> " " <> dlc))])
-                 (MsgHasDLC dlc_icon dlc)
+    = ownOrScript stmt (facts [(SlotDlc, LocWiki (if T.null dlc_icon then dlc else dlc_icon <> " " <> dlc))]) Nothing
     where
         -- Script does not always spell an expansion's name the way its store
         -- page does ("Peace For Our Time"), and the difference is never more
