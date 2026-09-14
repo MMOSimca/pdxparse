@@ -592,6 +592,16 @@ gameTextTable = HM.fromList
     , ("resistance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_RESISTANCE") [])
     , ("skill", entry $ valueOf SlotNumber (label "TRIGGER_COMPARE_LEVEL") [])
     , ("has_mio_size", entry $ valueOf SlotNumber (label "TRIGGER_MIO_CURRENT_SIZE") [])
+      -- The same, for a block naming what the number is of.
+    , ("has_collaboration", entry $ valueOf (SlotNumberAs "%") (sentence "TRIGGER_COLLABORATION_RATIO" country) [])
+    , ("core_compliance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_COMPLIANCE" [("OCCUPPIED", SlotCountry)]) [])
+    , ("core_resistance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_RESISTANCE" [("OCCUPPIED", SlotCountry)]) [])
+    , ("casualties_inflicted_by", entry $ amountOf SlotNumber
+            (corrected "TRIGGER_CASUALTIES_INFLICTED_BY" [("OPPONENT", SlotCountry)]
+                "Casualties inflicted by $OPPONENT|H$" "thousand casualties inflicted by $OPPONENT|H$"
+                "The game's words leave out that the number counts thousands.")
+            [])
+    , ("non_damaged_building_level", entry $ amountOf SlotNumber (sentence "NON_DAMAGED_TYPE" [("TYPE", SlotName)]) [])
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])

@@ -42,6 +42,7 @@ module HOI4.Handlers.Generic (
     ,   textValue
     ,   textValueKey
     ,   textValueCompare
+    ,   tabledTextValueCompare
     ,   withNonlocTextValue
     ,   ValueValue (..)
     ,   parseVV
@@ -541,10 +542,12 @@ data TextValueComp = TextValueComp
         ,   tvc_value :: Maybe Double
         ,   tvc_var :: Maybe Text
         ,   tvc_comp :: Maybe Text
+        ,   tvc_compare :: Maybe Comparison
+            -- ^ Which way a number given outright is compared; 'Nothing' for @=@.
         }
 
 newTVC :: TextValueComp
-newTVC = TextValueComp Nothing Nothing Nothing Nothing
+newTVC = TextValueComp Nothing Nothing Nothing Nothing Nothing
 
 parseTVC :: Foldable t =>
     Text -> Text -> Text -> Text -> t GenericStatement -> TextValueComp
@@ -554,11 +557,11 @@ parseTVC whatlabel vallabel gt lt = foldl' addLine newTVC
         addLine tvc [pdx| $label = ?what |] | sameKey label whatlabel
             = tvc { tvc_what = Just what }
         addLine tvc [pdx| $label = !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just ("equal to or " <> gt) }
+            = tvc { tvc_value = Just val, tvc_comp = Just ("equal to or " <> gt), tvc_compare = Nothing }
         addLine tvc [pdx| $label > !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just gt }
+            = tvc { tvc_value = Just val, tvc_comp = Just gt, tvc_compare = Just More }
         addLine tvc [pdx| $label < !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just lt  }
+            = tvc { tvc_value = Just val, tvc_comp = Just lt, tvc_compare = Just Less }
         addLine tvc [pdx| $label = $vartag:$val |] | sameKey label vallabel
             = tvc { tvc_var = Just (vartag <> ":" <> val), tvc_comp = Just ("equal to or " <> gt) }
         addLine tvc [pdx| $label > $vartag:$val |] | sameKey label vallabel
@@ -636,6 +639,34 @@ textValueCompare whatlabel vallabel gt lt valmsg varmsg loc stmt@[pdx| %_ = @scr
                 return $ varmsg what_icon what_loc comp var
             _ -> return $ preMessage stmt
 textValueCompare _ _ _ _ _ _ _ stmt = preStatement stmt
+
+-- | As 'textValueCompare', for a statement the game-text table words wherever it
+-- compares a number given outright. The thing compared goes into the game's
+-- words as the slot given, written the way the action given writes it. A
+-- number held in a variable still takes the message given, and a number
+-- compared with @=@, which the game will not read for such a statement, is
+-- written as script.
+tabledTextValueCompare :: forall g m. (HOI4Info g, Monad m) =>
+    Text                                             -- ^ Label for "what"
+        -> Text                                      -- ^ Label for "how much"
+        -> Text
+        -> Text
+        -> (Text -> Text -> Text -> Text -> ScriptMessage) -- ^ Message constructor, for var
+        -> (Text -> PPT g m (Text, Text)) -- ^ Action to localize and get icon, for var
+        -> Slot                           -- ^ Where the thing compared goes in the game's words
+        -> (Text -> PPT g m Text)         -- ^ How the wiki writes the thing compared
+        -> StatementHandler g m
+tabledTextValueCompare whatlabel vallabel gt lt varmsg loc slot wiki stmt@[pdx| %_ = @scr |] =
+    case parseTVC whatlabel vallabel gt lt scr of
+        TextValueComp { tvc_what = Just what, tvc_value = Just value, tvc_compare = Just comparison } -> do
+            shown <- wiki what
+            let fc = facts [(slot, LocWiki shown), (SlotNumber, LocNum value)]
+            ownOrScript stmt fc { fcCompare = Just comparison } Nothing
+        TextValueComp { tvc_what = Just what, tvc_var = Just var, tvc_comp = Just comp } -> do
+            (what_icon, what_loc) <- loc what
+            msgToPP $ varmsg what_icon what_loc comp var
+        _ -> preStatement stmt
+tabledTextValueCompare _ _ _ _ _ _ _ _ stmt = preStatement stmt
 
 withNonlocTextValue :: forall g m. (HOI4Info g, Monad m) =>
     Text                                             -- ^ Label for "what"

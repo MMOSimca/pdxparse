@@ -548,9 +548,7 @@ data ScriptMessage
     | MsgLoadFocusTree { scriptMessageWhat :: Text }
     | MsgLoadFocusTreeKeep {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageYesNo :: Text }
     | MsgModifyBuildingResources {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double }
-    | MsgCoreCompliance { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double }
     | MsgCoreComplianceVar { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
-    | MsgCoreResistance { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double }
     | MsgCoreResistanceVar { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
     | MsgHasVolunteersAmountFrom { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double }
     | MsgHasVolunteersAmountFromVar { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
@@ -791,7 +789,6 @@ data ScriptMessage
     | MsgAllClaimant
     | MsgAnyStateIn {scriptMessageWhere :: Text}
     | MsgAnyStateInArray {scriptMessageWhat :: Text}
-    | MsgHasCollaboration {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgHasCollaborationVar {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgAddEquipmentBonus {scriptMessageWhat :: Text}
     | MsgAddEquipmentBonusUnnamed
@@ -811,7 +808,6 @@ data ScriptMessage
     | MsgAddFactionGoalSlotVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgWarLengthWith {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgWarLengthWithVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
-    | MsgNonDamagedBuildingLevel {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgNonDamagedBuildingLevelVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgBecomeExiledIn {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageAmt :: Double}
     | MsgBecomeExiledInVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageAmtText :: Text}
@@ -909,7 +905,6 @@ data ScriptMessage
     | MsgAddIntelKind {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgAddDecryptionRatio {scriptMessageWhom :: Text, scriptMessageAmt :: Double}
     | MsgAddDecryptionAmount {scriptMessageWhom :: Text, scriptMessageAmt :: Double}
-    | MsgCasualtiesInflictedBy {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgCasualtiesInflictedByVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgFactionInfluenceRankVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDaysSinceLastStrategicBombingVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -3470,30 +3465,12 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , _icon
                 ]
-        MsgCoreCompliance {scriptMessageWho = _who, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Average compliance is "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " in "
-                , _who
-                ]
         MsgCoreComplianceVar {scriptMessageWho = _who, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
             -> mconcat
                 [ "Average compliance is "
                 , _comp
                 , " "
                 , typewriterText _amtT
-                , " in "
-                , _who
-                ]
-        MsgCoreResistance {scriptMessageWho = _who, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Average resistance is "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
                 , " in "
                 , _who
                 ]
@@ -5145,15 +5122,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _what
                 , ":"
                 ]
-        MsgHasCollaboration {scriptMessageIcon = _icon, scriptMessageWho = _who, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Collaboration in "
-                , _who
-                , " is "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
         MsgHasCollaborationVar {scriptMessageIcon = _icon, scriptMessageWho = _who, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
             -> mconcat
                 [ "Collaboration in "
@@ -5278,15 +5246,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 , " months"
-                ]
-        MsgNonDamagedBuildingLevel {scriptMessageIcon = _icon, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " undamaged "
-                , _icon
                 ]
         MsgNonDamagedBuildingLevelVar {scriptMessageIcon = _icon, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
             -> mconcat
@@ -5948,15 +5907,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Gain "
                 , toMessage (bold (plainNumMin _amt))
                 , " decryption against "
-                , _whom
-                ]
-        MsgCasualtiesInflictedBy {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Has taken "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " thousand casualties from "
                 , _whom
                 ]
         MsgCasualtiesInflictedByVar {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}

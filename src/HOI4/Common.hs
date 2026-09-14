@@ -49,8 +49,8 @@ import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import StatementUtils -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), Wording (Compare), deniable, gameTextTable)
-import HOI4.Localization (flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
+import HOI4.GameTextTable (GameTextEntry (..), Slot (..), Wording (Compare), deniable, gameTextTable)
+import HOI4.Localization (buildingIcon, flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
                          , tryLoc, tryLocAndIcon, tryLocAndIconTitle, tryLocMaybe, flagMaybeText
                          , advisorName, mioName)
 import HOI4.Types -- everything
@@ -872,8 +872,8 @@ handlersTextValue = Tr.fromList
         ,("add_power_balance_value"     , addPowerBalanceValue)
         ,("add_days_remove"             , textValueKey "decision" "days" MsgAddDaysRemove MsgAddDaysRemoveVar)
         ,("add_days_mission_timeout"    , textValueKey "mission" "days" MsgAddDaysMissionTimeout MsgAddDaysMissionTimeoutVar)
-        ,("core_compliance"             , textValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreCompliance MsgCoreComplianceVar flagNoIcon)
-        ,("core_resistance"             , textValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistance MsgCoreResistanceVar flagNoIcon)
+        ,("core_compliance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreComplianceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
+        ,("core_resistance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistanceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("has_volunteers_amount_from"  , textValueCompare "tag" "count" "more than" "less than" MsgHasVolunteersAmountFrom MsgHasVolunteersAmountFromVar flagNoIcon)
         ,("modify_tech_sharing_bonus"   , textValue "id" "bonus" MsgModifyTechSharingBonus MsgModifyTechSharingBonusVar tryLocMaybe) --icon ignored
         ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
@@ -889,12 +889,12 @@ handlersTextValue = Tr.fromList
         ,("modify_state_flag"           , withNonlocTextValue "flag" "value" MsgStateFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("fighting_army_strength_ratio" , textValueCompare "tag" "ratio" "more than" "less than" MsgFightingArmyStrengthRatio MsgFightingArmyStrengthRatioVar flagNoIcon)
         ,("distance_to"                 , textValueCompare "target" "value" "more than" "less than" MsgDistanceTo MsgDistanceToVar flagNoIcon)
-        ,("has_collaboration"           , textValueCompare "target" "value" "more than" "less than" MsgHasCollaboration MsgHasCollaborationVar flagNoIcon)
-        ,("casualties_inflicted_by"     , textValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedBy MsgCasualtiesInflictedByVar flagNoIcon)
+        ,("has_collaboration"           , tabledTextValueCompare "target" "value" "more than" "less than" MsgHasCollaborationVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
+        ,("casualties_inflicted_by"     , tabledTextValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedByVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("war_length_with"             , textValueCompare "tag" "months" "more than" "less than" MsgWarLengthWith MsgWarLengthWithVar flagNoIcon)
         ,("ic_ratio"                    , textValueCompare "tag" "ratio" "more than" "less than" MsgIcRatio MsgIcRatioVar flagNoIcon)
         ,("naval_strength_ratio"        , textValueCompare "tag" "ratio" "more than" "less than" MsgNavalStrengthRatio MsgNavalStrengthRatioVar flagNoIcon)
-        ,("non_damaged_building_level"  , textValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevel MsgNonDamagedBuildingLevelVar tryLocAndIcon)
+        ,("non_damaged_building_level"  , tabledTextValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevelVar tryLocAndIcon SlotName buildingIcon)
         ,("power_balance_weekly_change" , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceWeeklyChange MsgPowerBalanceWeeklyChangeVar tryLocMaybe)
         ,("has_scientist_level"         , textValueCompare "specialization" "level" "more than" "less than" MsgHasScientistLevel MsgHasScientistLevelVar tryLocMaybe)
         ,("add_scientist_level"         , textValue "specialization" "level" MsgAddScientistLevel MsgAddScientistLevelVar tryLocMaybe)
@@ -1308,12 +1308,21 @@ negationSupport stmt = case stmt of
         isYesNo _ = False
         -- A number compared with @>@ or @<@ is said the other way about by its
         -- handler: in the game's words for the other comparison where it has
-        -- them, and denied in the handler's own words where it has not. A
-        -- number compared with @=@, or held in a variable, is not in the game's
-        -- words, and is denied as its handler wrote it.
-        comparesNumber Compare {}
-            | Statement _ op rhs <- stmt = op /= OpEq && isJust (floatRhs rhs :: Maybe Double)
+        -- them, and denied in the handler's own words where it has not. So is a
+        -- block naming what is compared and comparing one number with it, as
+        -- @has_collaboration = { target = ROOT value > 0.6 }@ does. A number
+        -- compared with @=@, or held in a variable, is not in the game's words,
+        -- and is denied as its handler wrote it.
+        comparesNumber Compare {} = case stmt of
+            Statement _ OpEq (CompoundRhs body) -> case filter (not . equates) body of
+                [one] -> comparesOutright one
+                _ -> False
+            _ -> comparesOutright stmt
         comparesNumber _ = False
+        comparesOutright (Statement _ op rhs) = op /= OpEq && isJust (floatRhs rhs :: Maybe Double)
+        comparesOutright _ = False
+        equates (Statement _ op _) = op == OpEq
+        equates _ = True
 
 -- | The @any_@ and @all_@ scopes that go over the same things, each way round.
 -- Denied, one comes to the other with its conditions denied. A scope going over
