@@ -354,7 +354,6 @@ data ScriptMessage
     | MsgAddNationality {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddToFaction {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgChangeTagFrom {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgCountryExists {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgHasBorderWarWith {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgPuppet {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgRemoveFromFaction {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -567,8 +566,6 @@ data ScriptMessage
     | MsgAddDaysMissionTimeoutVar { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmtText :: Text }
     | MsgCreateIntelligenceAgency {scriptMessageWhat :: Text}
     | MsgCreateIntelligenceAgencyPlain
-    | MsgUpgradeIntelligenceAgency {scriptMessageWhat :: Text}
-    | MsgHasDoneAgencyUpgrade {scriptMessageWhat :: Text}
     | MsgAgencyUpgrades {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgAgencyUpgradesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgLoadFocusTree { scriptMessageWhat :: Text }
@@ -733,7 +730,6 @@ data ScriptMessage
     | MsgLimitToVictoryPoint {scriptMessageYn :: Bool,scriptMessageComp :: Text, scriptMessageAmt :: Double}
     | MsgHasUnitLeaderId {scriptMessageAmt :: Double}
     | MsgRemoveUnitLeaderRole
-    | MsgActivateShineOnFocus {scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgAddLegitimacy {scriptMessageAmt :: Double}
     | MsgSetPoliticalParty {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgSetPoliticalPartyVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
@@ -758,7 +754,6 @@ data ScriptMessage
     | MsgHasDoctrine {scriptMessageWhat :: Text}
     | MsgHasCountryLeaderIdeology {scriptMessageWhat :: Text}
     | MsgHasFactionTemplate {scriptMessageWhat :: Text}
-    | MsgHasShineEffectOnFocus {scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgControlsProvince {scriptMessage_where :: Text}
     | MsgHasEventTarget {scriptMessageWhat :: Text}
     | MsgIsDebug {scriptMessageYn :: Bool}
@@ -776,7 +771,6 @@ data ScriptMessage
     | MsgReserveDynamicCountry
     | MsgAddToArray {scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgClearArray {scriptMessageWhat :: Text}
-    | MsgLoadOob {scriptMessageWhat :: Text}
     | MsgEndPuppet {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
@@ -805,14 +799,12 @@ data ScriptMessage
     | MsgSetPowerBalanceSides {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgSetPowerBalanceDefault
     | MsgGetHighestScoredCountry {scriptMessageWhat :: Text, scriptMessageVar :: Text}
-    | MsgIsMio {scriptMessageWhat :: Text, scriptMessageKey :: Text}
     | MsgHasIdeology {scriptMessageWhat :: Text}
     | MsgKillIdeologyLeader {scriptMessageWhat :: Text}
     | MsgRemoveFromTechSharingGroup {scriptMessageWhat :: Text}
     | MsgRemoveDecisionOnCooldown {scriptMessageLoc :: Text, scriptMessageKey :: Text}
     | MsgSetEquipmentFraction {scriptMessageAmt :: Double}
     | MsgDemoteLeader
-    | MsgDeactivateShineOnFocus {scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgFactionManifestFulfillmentVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgTeleportArmies {scriptMessageWhere :: Text}
     | MsgTeleportArmiesArray {scriptMessageWhat :: Text}
@@ -968,7 +960,6 @@ data ScriptMessage
     | MsgDaysSinceLastStrategicBombing {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgDaysSinceLastStrategicBombingVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgCopyTag {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
-    | MsgCaptureBy {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgCapturedBy {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgAddLegitimacyVar {scriptMessageAmtText :: Text}
     | MsgChangeDivisionTemplate {scriptMessageWhat :: Text}
@@ -2155,11 +2146,6 @@ instance RenderMessage Script ScriptMessage where
                 , _who
                 , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
                ]
-        MsgCountryExists {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ _who
-                , " exists"
-                ]
         MsgHasBorderWarWith {scriptMessageWhom = _whom, scriptMessageWhat = _what}
             -> mconcat
                 [ "Has border war with "
@@ -3649,18 +3635,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgCreateIntelligenceAgencyPlain
             -> "Create an Intelligence Agency"
-        MsgUpgradeIntelligenceAgency {scriptMessageWhat = _what}
-            -> mconcat
-                [ "Apply the Upgrade "
-                , _what
-                , " to your Intelligence Agency"
-                ]
-        MsgHasDoneAgencyUpgrade {scriptMessageWhat = _what}
-            -> mconcat
-                [ "Has applied the Upgrade "
-                , _what
-                , " to the Intelligence Agency"
-                ]
         MsgAgencyUpgrades {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -4838,17 +4812,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgRemoveUnitLeaderRole
             -> "Stops serving as a unit leader"
-        MsgActivateShineOnFocus {scriptMessageIcon = _icon, scriptMessageKey = _key, scriptMessageLoc = _loc}
-            -> mconcat
-                [ "Highlight national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
-                , _key
-                , " -->"
-                , toMessage (iquotes _loc)
-                ]
         MsgAddLegitimacy {scriptMessageAmt = _amt}
             -> mconcat
                 [ "Gain "
@@ -4992,18 +4955,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Is in a faction built from the template "
                 , typewriterText _what
                 ]
-        MsgHasShineEffectOnFocus {scriptMessageIcon = _icon, scriptMessageKey = _key, scriptMessageLoc = _loc}
-            -> mconcat
-                [ "Has national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
-                , _key
-                , " -->"
-                , toMessage (iquotes _loc)
-                , " highlighted"
-                ]
         MsgControlsProvince {scriptMessage_where = _where}
             -> mconcat
                 [ "Controls "
@@ -5122,11 +5073,6 @@ instance RenderMessage Script ScriptMessage where
         MsgClearArray {scriptMessageWhat = _what}
             -> mconcat
                 [ "Empty the array "
-                , typewriterText _what
-                ]
-        MsgLoadOob {scriptMessageWhat = _what}
-            -> mconcat
-                [ "Load the order of battle "
                 , typewriterText _what
                 ]
         MsgEndPuppet {scriptMessageWho = _who, scriptMessageWhat = _what}
@@ -5326,12 +5272,6 @@ instance RenderMessage Script ScriptMessage where
                 , " in the variable "
                 , typewriterText _var
                 ]
-        MsgIsMio {scriptMessageWhat = _what, scriptMessageKey = _key}
-            -> mconcat
-                [ "Is "
-                , toMessage (bold (Doc.strictText _what))
-                , "<!--", _key, "-->"
-                ]
         MsgHasIdeology {scriptMessageWhat = _what}
             -> mconcat
                 [ "Follows the "
@@ -5365,17 +5305,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgDemoteLeader
             -> "Gets demoted to '''General'''"
-        MsgDeactivateShineOnFocus {scriptMessageIcon = _icon, scriptMessageKey = _key, scriptMessageLoc = _loc}
-            -> mconcat
-                [ "Stop highlighting national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
-                , _key
-                , " -->"
-                , toMessage (iquotes _loc)
-                ]
         MsgFactionManifestFulfillmentVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "The faction's manifest is fulfilled "
@@ -6420,11 +6349,6 @@ instance RenderMessage Script ScriptMessage where
         MsgCopyTag {scriptMessageWhom = _whom}
             -> mconcat
                 [ "Take on the appearance of "
-                , _whom
-                ]
-        MsgCaptureBy {scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Is taken prisoner by "
                 , _whom
                 ]
         MsgCapturedBy {scriptMessageWhom = _whom}

@@ -556,12 +556,3 @@ mioScope stmt = case stmt of
         scriptMsgs <- ppMany scr
         return (header : scriptMsgs)
     _ -> preStatement stmt
-
--- | Handler for @is_military_industrial_organization@, which asks whether the
--- organization in scope is the one named. The scope is usually reached through a
--- variable, so the name is the only thing that says which one is meant.
-isMio :: (HOI4Info g, Monad m) => StatementHandler g m
-isMio [pdx| %_ = $token |] = do
-    name <- mioName token
-    msgToPP (MsgIsMio name token)
-isMio stmt = preStatement stmt

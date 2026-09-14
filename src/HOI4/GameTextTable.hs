@@ -475,6 +475,30 @@ gameTextTable = HM.fromList
     , ("average_stats", entry $ comparedBy "VALUE" []
             ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_MORE_THAN", "Average stats over $VALUE|H$", "Average stats of at most $VALUE|H$")
             ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_LESS_THAN", "Average stats under $VALUE|H$", "Average stats of at least $VALUE|H$"))
+      -- A leader taken prisoner, by the country named.
+    , ("capture_by", entry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
+      -- The shine a focus is drawn with in the tree.
+    , ("activate_shine_on_focus", entry $ effect "EFFECT_ACTIVATE_SHINE" focus)
+    , ("deactivate_shine_on_focus", entry $ effect "EFFECT_DEACTIVATE_SHINE" focus)
+    , ("has_shine_effect_on_focus", entry $ polar
+            (sentence "TRIGGER_HAS_SHINE_EFFECT_ON_FOCUS" focus)
+            (corrected "TRIGGER_HAS_NOT_SHINE_EFFECT_ON_FOCUS" focus
+                "Has shine effect $FOCUS|H$"
+                "Does not have shine effect on $FOCUS|H$"
+                "The game's sentence leaves out the not, and so says the focus has the shine."))
+      -- Things named by a lookup of their own: an agency upgrade by its link, an
+      -- organization by its name, an order of battle by its file.
+    , ("has_done_agency_upgrade", entry $ polar
+            (sentence "TRIGGER_HAS_COMPLETED_AGENCY_UPGRADE" upgrade)
+            (corrected "TRIGGER_HAS_NOT_COMPLETED_AGENCY_UPGRADE" upgrade
+                "Has not done Agency Upgrade $UPGRADE|H$"
+                "Has not completed Agency Upgrade $UPGRADE|H$"
+                "The game's sentence says done where its positive says completed, and an upgrade can be partly done."))
+    , ("upgrade_intelligence_agency", entry $ effect "EFFECT_UPGRADE_INTELLIGENCE_AGENCY" upgrade)
+    , ("is_military_industrial_organization", entry $ polar
+            (sentence "TRIGGER_MIO_IS_MIO" named)
+            (sentence "TRIGGER_MIO_NOT_IS_MIO" named))
+    , ("load_oob", entry $ effect "EFFECT_LOAD_OOB" named)
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
@@ -502,6 +526,8 @@ gameTextTable = HM.fromList
         country = [("COUNTRY", SlotCountry)]
         state = [("STATE", SlotState)]
         named = [("NAME", SlotName)]
+        focus = [("FOCUS", SlotFocus)]
+        upgrade = [("UPGRADE", SlotName)]
         polar holds fails = Polar (Just (Fixed holds)) (Just (Fixed fails))
         flag holds fails = Prefix (Just (Fixed (sentence holds []))) (Just (Fixed (sentence fails [])))
         -- The game words an idea by the category it is filed under, or the

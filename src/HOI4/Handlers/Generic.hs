@@ -11,7 +11,7 @@ module HOI4.Handlers.Generic (
     ,   withLocAtom
     ,   withLocAtomName
     ,   withLookupAtom
-    ,   withLookupAtomKey
+    ,   tabledLookupAtom
     ,   withLocAtomCompound
     ,   withLocAtomKey
     ,   withLocAtomIcon
@@ -119,13 +119,14 @@ withLookupAtom :: (HOI4Info g, Monad m) =>
 withLookupAtom look msg [pdx| %_ = ?key |] = msgToPP . msg =<< look key
 withLookupAtom _ _ stmt = preStatement stmt
 
--- | As 'withLookupAtom', passing the raw key to the message as well.
-withLookupAtomKey :: (HOI4Info g, Monad m) =>
-    (Text -> PPT g m Text) -> (Text -> Text -> ScriptMessage) -> StatementHandler g m
-withLookupAtomKey look msg [pdx| %_ = ?key |] = do
-    loc <- look key
-    msgToPP $ msg loc key
-withLookupAtomKey _ _ stmt = preStatement stmt
+-- | As 'withLookupAtom', for a statement the game-text table words in every
+-- form: what the lookup gives goes into the game's wording as it is, links,
+-- comments and all.
+tabledLookupAtom :: (HOI4Info g, Monad m) => (Text -> PPT g m Text) -> StatementHandler g m
+tabledLookupAtom look stmt@[pdx| %_ = ?key |] = do
+    shown <- look key
+    ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
+tabledLookupAtom _ stmt = preStatement stmt
 
 withLocAtomCompound :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
