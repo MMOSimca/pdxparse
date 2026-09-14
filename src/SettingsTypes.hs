@@ -30,6 +30,7 @@ module SettingsTypes (
     ,   getGameInterfaceIfPresent
     ,   formatLocValue
     ,   formatLocNumber
+    ,   locColourCodes
     ,   setCurrentFile, withCurrentFile
     ,   getLangs
     ,   unfoldM, concatMapM

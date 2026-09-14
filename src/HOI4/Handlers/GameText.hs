@@ -190,6 +190,11 @@ resolvePick fc (ByIdeaSlot alts other) =
     return . Just $ fromMaybe other (lookupNamed (fcIdeaSlot fc) alts)
 resolvePick fc (ByTarget alts other) =
     return . Just $ fromMaybe other (lookupNamed (fcTarget fc) alts)
+resolvePick fc (ByNumber alts other) =
+    return . Just $ fromMaybe other (numbered =<< lookup SlotNumber (fcValues fc))
+    where
+        numbered (LocNum n) = lookup n alts
+        numbered _ = Nothing
 
 -- | Look a name up among alternatives, whatever its case.
 lookupNamed :: Maybe Text -> [(Text, a)] -> Maybe a
@@ -197,24 +202,30 @@ lookupNamed mname alts = do
     name <- mname
     lookup (T.toLower name) [ (T.toLower n, a) | (n, a) <- alts ]
 
--- | A sentence filled in: its key, and the line. 'Nothing' where the key is not
--- in the localization and we have no text of our own for it, or where the facts
--- leave one of its placeholders without a value, since a line with a gap in it
--- says less than the handler's own message would.
+-- | A sentence filled in: its key, and the line. 'Nothing' where one of its keys
+-- is not in the localization and we have no text of our own for it, or where
+-- the facts leave one of its placeholders without a value, since a line with a
+-- gap in it says less than the handler's own message would.
 renderSentence :: (HOI4Info g, Monad m) =>
     Facts -> Sentence -> PPT g m (Maybe (Text, Text))
 renderSentence fc s = do
-    mgame <- S.getGameL10nRaw (sKey s)
-    let mraw = maybe mgame (Just . oText) (sFix s)
-        bound = [ (name, value) | (name, slot) <- sBinds s
-                                , Just value <- [lookup slot (fcValues fc)] ]
+    mraw <- composedText S.getGameL10nRaw s
+    let binds = allBinds s
+        bound = [ (name, value) | (name, slot) <- binds, Just value <- [slotValue slot] ]
     case mraw of
-        Just raw | length bound == length (sBinds s) -> do
-            scoped <- fillLocScopes (swapIconWords (sIcons s) (dropFlagMarkers raw))
+        Just raw | length bound == length binds -> do
+            scoped <- fillLocScopes (swapIconWords (allIcons s) (dropFlagMarkers raw))
             text <- S.handleLocFormatArgsWith SentenceColours (HM.fromList bound) scoped
             -- What the game picks out in colour, the wiki picks out in bold.
             return (Just (sKey s, tidy (wikifyLocColours text)))
         _ -> return Nothing
+    where
+        slotValue (SlotNumberAs format) = numberAs format <$> lookup SlotNumber (fcValues fc)
+        slotValue slot = lookup slot (fcValues fc)
+        -- The number goes in already written, leaving the placeholder only its
+        -- colour to give it.
+        numberAs format (LocNum n) = LocText (S.formatLocNumber format n)
+        numberAs _ value = value
 
 -- | How a line of the game's reads, told from its words: as something its
 -- subject does or is where it opens with a verb that says so, and as complete

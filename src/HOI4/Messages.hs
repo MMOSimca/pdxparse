@@ -308,31 +308,21 @@ data ScriptMessage
     | MsgUnitLeaderFlag
     | MsgHasAddedTensionAmount {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasAddedTensionAmountVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasAirExperience {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasAirExperienceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasArmyExperience {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasArmyExperienceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasBombingWarSupport {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasBombingWarSupportVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasCasualtiesWarSupport {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasCasualtiesWarSupportVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasConvoysWarSupport {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasConvoysWarSupportVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasEquipment {scriptMessageAmt :: Double, scriptMessageCompare :: Text, scriptMessageWhat :: Text}
     | MsgHasEquipmentVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text, scriptMessageWhat :: Text}
-    | MsgHasNavyExperience {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasNavyExperienceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasArmyManpower {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasArmyManpowerVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasLegitimacy {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasLegitimacyVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasManpowerVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasPoliticalPowerVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgPoliticalPowerDaily {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgPoliticalPowerDailyVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasStability {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasStabilityVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasWarSupport {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasWarSupportVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumOfControlledFactoriesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumOfControlledStatesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -344,7 +334,6 @@ data ScriptMessage
     | MsgNumOfMilitaryFactoriesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumOfNukesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumOfNavalFactoriesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgNumOfOperatives {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgNumOfOperativesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumSubjectsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgOriginalResearchSlots {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
@@ -555,7 +544,6 @@ data ScriptMessage
     | MsgAddDaysMissionTimeoutVar { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmtText :: Text }
     | MsgCreateIntelligenceAgency {scriptMessageWhat :: Text}
     | MsgCreateIntelligenceAgencyPlain
-    | MsgAgencyUpgrades {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgAgencyUpgradesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgLoadFocusTree { scriptMessageWhat :: Text }
     | MsgLoadFocusTreeKeep {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageYesNo :: Text }
@@ -572,17 +560,13 @@ data ScriptMessage
     | MsgIsHistoricalFocusOn { scriptMessageYn :: Bool }
     | MsgAllianceStrengthRatio {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgAllianceStrengthRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgAmountResearchSlots {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgAmountResearchSlotsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgAnyWarScore {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgAnyWarScoreVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgCommandPower {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgCommandPowerVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgCompareAutonomyProgressRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDate {scriptMessageCompare :: Text, scriptMessageMonth :: Text, scriptMessageDay :: Double, scriptMessageYear :: Double}
-    | MsgCompliance {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgComplianceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgResistance {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgResistanceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgEnemiesStrengthRatio {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgEnemiesStrengthRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -736,7 +720,6 @@ data ScriptMessage
     | MsgAverageStatsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDistanceTo {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgDistanceToVar {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
-    | MsgPoliticalPowerGrowth {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgPoliticalPowerGrowthVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasDoctrine {scriptMessageWhat :: Text}
     | MsgHasCountryLeaderIdeology {scriptMessageWhat :: Text}
@@ -821,7 +804,6 @@ data ScriptMessage
     | MsgSetOccupationLawWhereAvailable {scriptMessageWhat :: Text}
     | MsgCompleteSpecialProject {scriptMessageWhat :: Text}
     | MsgSpecialProjectScope {scriptMessageWhat :: Text}
-    | MsgNumDivisions {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgNumDivisionsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDifficulty {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgDifficultyVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -858,18 +840,13 @@ data ScriptMessage
     | MsgTeleportRailwayGuns
     | MsgForceEnableResistance {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgNumOfOwnedFactoriesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasMioSize {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasMioSizeVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgFuelRatio {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgFuelRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgNumResearchedTechnologies {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgNumResearchedTechnologiesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgCasualtiesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgCasualtiesK {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgCasualtiesKVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgUnitOrganization {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgUnitOrganizationVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgSkill {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgSkillVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgIsDynamicCountry {scriptMessageYn :: Bool}
     | MsgIsBorderConflict {scriptMessageYn :: Bool}
@@ -893,10 +870,8 @@ data ScriptMessage
     | MsgGenerateScientistCharacter {scriptMessageWhat :: Text}
     | MsgScientistSkill {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgLongestWarLengthVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgHasFuel {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgHasFuelVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumOccupiedStatesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgManpowerPerMilitaryFactory {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgManpowerPerMilitaryFactoryVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgSetUnitOrganization {scriptMessageAmt :: Double}
     | MsgAddProjectProgressRatio {scriptMessageAmt :: Double}
@@ -937,7 +912,6 @@ data ScriptMessage
     | MsgCasualtiesInflictedBy {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgCasualtiesInflictedByVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgFactionInfluenceRankVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgDaysSinceLastStrategicBombing {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgDaysSinceLastStrategicBombingVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgCopyTag {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgCapturedBy {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
@@ -1772,14 +1746,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|world tension|1}}"
                 ]
-        MsgHasAirExperience {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|air exp|1}}"
-                ]
         MsgHasAirExperienceVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -1787,14 +1753,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " {{icon|air exp|1}}"
-                ]
-        MsgHasArmyExperience {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|army exp|1}}"
                 ]
         MsgHasArmyExperienceVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -1804,14 +1762,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|army exp|1}}"
                 ]
-        MsgHasBombingWarSupport {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " {{icon|war support|1}} malus from bombing"
-                ]
         MsgHasBombingWarSupportVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -1820,14 +1770,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|war support|1}} malus from bombing"
                 ]
-        MsgHasCasualtiesWarSupport {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " {{icon|war support|1}} malus from casualties"
-                ]
         MsgHasCasualtiesWarSupportVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -1835,14 +1777,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " {{icon|war support|1}} malus from casualties"
-                ]
-        MsgHasConvoysWarSupport {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " {{icon|war support|1}} malus from sunk convoys"
                 ]
         MsgHasConvoysWarSupportVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -1870,14 +1804,6 @@ instance RenderMessage Script ScriptMessage where
                 , _what
                 , " stored in stockpile"
                 ]
-        MsgHasNavyExperience {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|navy exp|1}}"
-                ]
         MsgHasNavyExperienceVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -1900,14 +1826,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " {{icon|manpower|1}} in the field"
-                ]
-        MsgHasLegitimacy {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " legitimacy"
                 ]
         MsgHasLegitimacyVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -1933,14 +1851,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|political power|1}}"
                 ]
-        MsgPoliticalPowerDaily {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Gains "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|political power|1}} daily"
-                ]
         MsgPoliticalPowerDailyVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Gains "
@@ -1949,14 +1859,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|political power|1}} daily"
                 ]
-        MsgHasStability {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " {{icon|stability|1}}"
-                ]
         MsgHasStabilityVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -1964,14 +1866,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " {{icon|stability|1}}"
-                ]
-        MsgHasWarSupport {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " {{icon|war support|1}}"
                 ]
         MsgHasWarSupportVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -2056,14 +1950,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " nukes"
-                ]
-        MsgNumOfOperatives {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , plural _amt " operative" " operatives"
                 ]
         MsgNumOfOperativesVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -3554,14 +3440,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgCreateIntelligenceAgencyPlain
             -> "Create an Intelligence Agency"
-        MsgAgencyUpgrades {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " Intelligence Agency upgrades"
-                ]
         MsgAgencyUpgradesVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -3691,15 +3569,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " compared to enemies."
                 ]
-        MsgAmountResearchSlots {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " research "
-                , plural _amt "slot" "slots"
-                ]
         MsgAmountResearchSlotsVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -3724,14 +3593,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " war progress"
                 ]
-        MsgCommandPower {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|command power|1}}"
-                ]
         MsgCommandPowerVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -3748,14 +3609,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|autonomy|1}} progress"
                 ]
-        MsgCompliance {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainPcMin _amt))
-                , " compliance"
-                ]
         MsgComplianceVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -3763,14 +3616,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " compliance"
-                ]
-        MsgResistance {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainPcMin _amt))
-                , " resistance"
                 ]
         MsgResistanceVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -4832,14 +4677,6 @@ instance RenderMessage Script ScriptMessage where
                 , " away from "
                 , _who
                 ]
-        MsgPoliticalPowerGrowth {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Gains "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|political power|1}} a day"
-                ]
         MsgPoliticalPowerGrowthVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Gains "
@@ -5384,14 +5221,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _what))
                 , ":"
                 ]
-        MsgNumDivisions {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " divisions"
-                ]
         MsgNumDivisionsVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -5654,13 +5483,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _amtT))
                 , " factories"
                 ]
-        MsgHasMioSize {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "The organization has a size of "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                ]
         MsgHasMioSizeVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "The organization has a size of "
@@ -5668,27 +5490,12 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 ]
-        MsgFuelRatio {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "The fuel ratio is "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
         MsgFuelRatioVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "The fuel ratio is "
                 , _comp
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
-                ]
-        MsgNumResearchedTechnologies {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has researched "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " technologies"
                 ]
         MsgNumResearchedTechnologiesVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -5722,26 +5529,12 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _amtT))
                 , " thousand casualties in its wars"
                 ]
-        MsgUnitOrganization {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "The organization of the unit is "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                ]
         MsgUnitOrganizationVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "The organization of the unit is "
                 , _comp
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
-                ]
-        MsgSkill {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has a skill level of "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
                 ]
         MsgSkillVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -5892,14 +5685,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _amtT))
                 , " months"
                 ]
-        MsgHasFuel {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " fuel"
-                ]
         MsgHasFuelVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -5915,14 +5700,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 , " states"
-                ]
-        MsgManpowerPerMilitaryFactory {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " manpower for each military factory"
                 ]
         MsgManpowerPerMilitaryFactoryVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
@@ -6198,14 +5975,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 , " in influence within its faction"
-                ]
-        MsgDaysSinceLastStrategicBombing {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Was last bombed strategically "
-                , _comp
-                , " "
-                , toMessage (bold (plainNum _amt))
-                , " days ago"
                 ]
         MsgDaysSinceLastStrategicBombingVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat

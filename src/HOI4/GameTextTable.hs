@@ -29,9 +29,13 @@ module HOI4.GameTextTable (
     ,   entry
     ,   pickSentences
     ,   wordingSentences
+    ,   composedText
+    ,   allBinds
+    ,   allIcons
     ,   placeholderNames
     ) where
 
+import Control.Monad (foldM)
 import Data.List (nub)
 import Data.Maybe (catMaybes)
 
@@ -41,6 +45,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 
 import MessageTools (ClauseShape (..))
+import SettingsTypes (locColourCodes)
 import HOI4.Types (HOI4Scope (..))
 
 -- | A value a handler works out for a statement, which goes into one of the
@@ -57,6 +62,11 @@ data Slot
     | SlotEvent     -- ^ An event, as its title and id.
     | SlotName      -- ^ The localized name of whatever the statement names.
     | SlotNumber    -- ^ The number the statement gives.
+    | SlotNumberAs Text
+        -- ^ The number the statement gives, written in the format given, as a
+        -- placeholder's format would write it: for a line the game puts
+        -- together from a number it has written its own way and a text that
+        -- only colours it. A stability of 0.5 goes into @$AMOUNT|H$@ as 50%.
     | SlotCharacter -- ^ A character, by name.
     | SlotParty     -- ^ An ideology, as the icon the wiki draws it with.
     | SlotDlc       -- ^ An expansion, as its icon.
@@ -70,6 +80,11 @@ data Sentence = Sentence
     ,   sBinds :: [(Text, Slot)]
         -- ^ Each placeholder the key's text names, and the value that goes in
         -- it.
+    ,   sParts :: [(Text, Sentence)]
+        -- ^ Each placeholder the game fills with the text of another key, as
+        -- it makes up one line out of several: the "More than" and the
+        -- "Stability" of "More than 50% Stability". A part's own placeholders
+        -- are filled in along with the rest.
     ,   sIcons :: [(Text, Text)]
         -- ^ Words in the key's text the wiki shows as an icon instead, with
         -- the icon's term: where the game writes "Political Power" the wiki
@@ -100,6 +115,9 @@ data Pick
     | ByTarget [(Text, Sentence)] Sentence
         -- ^ By which optional field the statement was written with; the last
         -- where it was written with none of them.
+    | ByNumber [(Double, Sentence)] Sentence
+        -- ^ By the number the statement gives: one research slot, but any
+        -- other number of research slots. The last for any other number.
     deriving (Show)
 
 -- | How the game words a statement.
@@ -404,8 +422,8 @@ gameTextTable = HM.fromList
       -- has_added_tension_amount, whose game text shows its number as a share
       -- of one (10 as 1000%) though vanilla writes it both as a share and in
       -- whole points; the strength ratios, whose game text says "or more" of a
-      -- strict test; the comparisons the engine words by shifting the number
-      -- by one; and those the game words through a template of other keys.
+      -- strict test; and the comparisons the engine words by shifting the
+      -- number by one.
     , ("num_of_owned_factories", entry $ comparedBy "NUMBER" []
             ("TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_MORE_THAN", "More owned Factories than $NUMBER|H$", "At most $NUMBER|H$ owned Factories")
             ("TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_LESS_THAN", "Fewer owned Factories than $NUMBER|H$", "At least $NUMBER|H$ owned Factories"))
@@ -530,10 +548,84 @@ gameTextTable = HM.fromList
     , ("has_unit_leader", entry $ polar
             (sentence "TRIGGER_HAS_UNIT_LEADER" [("ID", SlotNumber)])
             (sentence "TRIGGER_HAS_NOT_UNIT_LEADER" [("ID", SlotNumber)]))
+      -- Numbers compared in a line the game makes up of several keys. Where the
+      -- game writes the number its own way before putting it in, it is written
+      -- here in the format given, except that a share keeps what decimals it
+      -- has where the game would round it to a whole percent. The fuel ratio
+      -- the game writes to two places.
+    , ("has_stability", entry $ amountOf (SlotNumberAs "%") (label "STABILITY_TRIGGER") [("Stability", "stability")])
+    , ("has_war_support", entry $ amountOf (SlotNumberAs "%") (label "WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_bombing_war_support", entry $ amountOf (SlotNumberAs "%") (label "BOMBING_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_casualties_war_support", entry $ amountOf (SlotNumberAs "%") (label "CASUALTIES_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_convoys_war_support", entry $ amountOf (SlotNumberAs "%") (label "CONVOYS_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("fuel_ratio", entry $ amountOf (SlotNumberAs "%2")
+            (corrected "TRIGGER_FUEL_RATIO" [] "Fuel Ratio: " "Fuel Ratio"
+                "The game's words end in a colon, written for a line that gives the ratio after them.")
+            [])
+    , ("has_legitimacy", entry $ amountOf SlotNumber (label "TRIGGER_LEGITIMACY") [])
+    , ("has_fuel", entry $ amountOf SlotNumber (label "FUEL") [])
+    , ("command_power", entry $ amountOf SlotNumber (label "TRIGGER_COMMAND_POWER") [("Command Power", "command power")])
+    , ("political_power_daily", entry $ amountOf SlotNumber (label "TRIGGER_POLITICAL_POWER_DAILY") [("Political Power", "political power")])
+    , ("political_power_growth", entry $ amountOf SlotNumber (label "POLITICAL_POWER_GROWTH") [("Political power", "political power")])
+    , ("unit_organization", entry $ amountOf SlotNumber (label "TRIGGER_UNIT_ORGANIZATION") [])
+    , ("num_divisions", entry $ amountOf SlotNumber (label "TRIGGER_DIVISIONS") [])
+    , ("num_of_operatives", entry $ amountOf SlotNumber (label "TRIGGER_NUM_OF_OPERATIVES") [])
+    , ("agency_upgrade_number", entry $ amountOf SlotNumber (label "TRIGGER_AGENCY_UPGRADE_NUMBER") [])
+    , ("manpower_per_military_factory", entry $ amountOf SlotNumber (label "TRIGGER_MANPOWER_PER_FACTORY") [])
+    , ("days_since_last_strategic_bombing", entry $ amountOf SlotNumber
+            (corrected "TRIGGER_NUM_DAYS_SINCE_LAST_STRATEGIC_BOMBING" []
+                "Days since last strategic bombing" "days since last strategic bombing"
+                "The game puts these words after the number with their capital still on.")
+            [])
+    , ("num_researched_technologies", entry $ amountOf SlotNumber
+            (corrected "TRIGGER_NUM_RESEARCHED_TECHS" []
+                "researched technologies (Current: §Y[?num_researched_technologies]§!)" "researched technologies"
+                "The game's words go on to give the count a country has in the game being played, which a wiki page has none of.")
+            [])
+    , ("amount_research_slots", entry $ comparedIn $ \word -> ByNumber
+            [(1, amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_SINGULAR") [] word)]
+            (amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_PLURAL") [] word))
+    , ("has_air_experience", entry $ experience "AIR_EXPERIENCE" [("Air Experience", "air exp")])
+    , ("has_army_experience", entry $ experience "ARMY_EXPERIENCE" [("Army Experience", "army exp")])
+    , ("has_navy_experience", entry $ experience "NAVY_EXPERIENCE" [("Navy Experience", "navy exp")])
+    , ("compliance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_COMPLIANCE") [])
+    , ("resistance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_RESISTANCE") [])
+    , ("skill", entry $ valueOf SlotNumber (label "TRIGGER_COMPARE_LEVEL") [])
+    , ("has_mio_size", entry $ valueOf SlotNumber (label "TRIGGER_MIO_CURRENT_SIZE") [])
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
         effect key binds = Plain (Fixed (sentence key binds))
+        label key = sentence key []
+        -- A number compared in a line the game makes up of several keys: its
+        -- words for the comparison, the number, and a key of the statement's
+        -- own for what is compared. The game has words for each comparison
+        -- denied too, so each way of comparing has its line, picked here from
+        -- the key of its words and their text in the game.
+        comparedIn :: ((Text, Text) -> Pick) -> Wording
+        comparedIn pick = Compare
+            { wMore = pick ("TRIGGER_MORE_THAN", "More than")
+            , wLess = pick ("TRIGGER_LESS_THAN", "Less than")
+            , wAtMost = Just (pick ("TRIGGER_AT_MOST", "At most"))
+            , wAtLeast = Just (pick ("TRIGGER_AT_LEAST", "At least")) }
+        -- "More than 50% Stability": the number, then what is compared.
+        amountOf number what icons = comparedIn (Fixed . amountLine number what icons)
+        amountLine number what icons (word, _) =
+            (sentence "TRIGGER_HAS_COMPARISON_AMOUNT_TYPE" [("AMOUNT", number)])
+                { sParts = [("COMPARISON", label word), ("TYPE", what)], sIcons = icons }
+        -- "More than 50.00 Army Experience": the number always to two places.
+        experience what icons = comparedIn $ \(word, _) -> Fixed
+            ((sentence "TRIGGER_HAS_COMPARISON_VALUE2_TYPE" [("VALUE", SlotNumber)])
+                { sParts = [("COMPARISON", label word), ("TYPE", label what)], sIcons = icons })
+        -- "Compliance more than 50%": what is compared, then the number. The
+        -- game leaves the capital on its words for the comparison there.
+        valueOf number what icons = comparedIn $ \(word, text) -> Fixed
+            ((sentence "TRIGGER_TYPE_COMPARISON_VALUE" [("VALUE", number)])
+                { sParts =
+                    [ ("TYPE", what)
+                    , ("COMPARISON", corrected word [] text (T.toLower text)
+                        "The game puts its words for the comparison after what is compared, with their capital still on.") ]
+                , sIcons = icons })
         -- A number compared: each way's key, its text in the game, and our words
         -- for that comparison denied, which are checked against the text they
         -- follow.
@@ -601,7 +693,7 @@ statIcons = []
 
 -- | A sentence with nothing overridden and no words shown as icons.
 sentence :: Text -> [(Text, Slot)] -> Sentence
-sentence key binds = Sentence key binds [] Nothing
+sentence key binds = Sentence key binds [] [] Nothing
 
 -- | An entry whose shape is read off the words of its text.
 entry :: Wording -> GameTextEntry
@@ -613,6 +705,7 @@ pickSentences (Fixed s) = [s]
 pickSentences (ByScope alts other) = map snd alts ++ catMaybes [other]
 pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
 pickSentences (ByTarget alts other) = map snd alts ++ [other]
+pickSentences (ByNumber alts other) = map snd alts ++ [other]
 
 -- | Every sentence a wording can come to.
 wordingSentences :: Wording -> [Sentence]
@@ -622,6 +715,46 @@ wordingSentences wording = concatMap pickSentences $ case wording of
     Prefix holds fails -> catMaybes [holds, fails]
     Plain pick -> [pick]
     Header pick -> [pick]
+
+-- | The text of a sentence as the game puts it together, the text of each of
+-- its parts in its place, with our words wherever we override the game's.
+-- 'Nothing' where one of its keys has no text in the game and we have none of
+-- our own for it.
+composedText :: Monad m => (Text -> m (Maybe Text)) -> Sentence -> m (Maybe Text)
+composedText look s = do
+    mtext <- maybe (look (sKey s)) (return . Just . oText) (sFix s)
+    foldM putIn mtext (sParts s)
+    where
+        putIn Nothing _ = return Nothing
+        putIn (Just text) (name, part) =
+            fmap (\partText -> fillPart name partText text) <$> composedText look part
+
+-- | Put a part's text in place of each placeholder of the given name, in the
+-- colour the placeholder asks for if it asks for one, as @$TYPE|H$@ does.
+fillPart :: Text -> Text -> Text -> Text
+fillPart name part = go
+    where
+        go t = case T.breakOn "$" t of
+            (before, rest)
+                | T.null rest -> before
+                | otherwise -> case T.breakOn "$" (T.drop 1 rest) of
+                    (inside, after)
+                        | T.null after -> t
+                        | (placeholder, format) <- T.breakOn "|" inside, placeholder == name ->
+                            before <> coloured (T.drop 1 format) <> go (T.drop 1 after)
+                        | otherwise -> before <> "$" <> inside <> "$" <> go (T.drop 1 after)
+        coloured format = case T.find (`elem` locColourCodes) format of
+            Just c -> "§" <> T.singleton c <> part <> "§!"
+            Nothing -> part
+
+-- | The placeholders a sentence fills with the handler's values, its parts'
+-- included.
+allBinds :: Sentence -> [(Text, Slot)]
+allBinds s = sBinds s ++ concatMap (allBinds . snd) (sParts s)
+
+-- | The words a sentence shows as icons, its parts' included.
+allIcons :: Sentence -> [(Text, Text)]
+allIcons s = sIcons s ++ concatMap (allIcons . snd) (sParts s)
 
 -- | The names of the placeholders a localization's text leaves to be filled
 -- in, each once, in the order they first turn up: @$COUNTRY|H$@ names

@@ -279,7 +279,8 @@ limitClauseMax = 3
 
 -- | The conditions of a @limit@ block written as one clause, if they will read
 -- as one: a handful of conditions, none of them a block with conditions of its
--- own, and every one of them written as something the scope does or is.
+-- own, every one of them written as something the scope does or is, and none
+-- of them left to take another's denial for its own (see 'borrowsDenial').
 limitClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
 limitClause = limitClauseWhere (const True)
 
@@ -304,10 +305,44 @@ limitClauseWhere fits [pdx| %_ = @scr |] = do
             [] -> False
             (i:is) -> all (i ==) is
     return $ if not flat || length texts > limitClauseMax || any (not . isClause) texts
-                || not (all (fits . snd) msgs)
+                || not (all (fits . snd) msgs) || borrowsDenial (zip (map snd msgs) texts)
         then Nothing
         else Just (joinClauses (dropRepeatedSubject (map lowerFirst texts)))
 limitClauseWhere _ _ = return Nothing
+
+-- | Whether joining lines into one clause would put a line of the game's with no
+-- verb of its own after a line that says "not". Such a line takes the verb of
+-- what comes before it for its own, and the "not" along with it: in "does
+-- ''not'' have under 39% war progress and at least 60% stability", the
+-- stability reads as the second thing not had, the opposite of what is meant.
+-- A line with a verb of its own puts an end to the denial before it, and one
+-- that says "not" itself takes nothing from it.
+--
+-- A line of the game's need not open with its verb -- "Current ruling party is
+-- X" -- so the whole of it is looked at for one. A word ending in @-s@ cannot be
+-- told from a plural, so only the verbs conditions are stated with count.
+borrowsDenial :: [(ScriptMessage, Text)] -> Bool
+borrowsDenial = go False
+    where
+        go _ [] = False
+        go denied ((msg, text) : rest)
+            | denied && verbless msg text = True
+            | otherwise = go (saysNot text) rest
+        verbless MsgGameText { scriptMessageShape = shape } text =
+            shape /= Predicate && not (saysNot text)
+                && not (any (`elem` statingVerbs) (lowerWords text))
+        verbless _ _ = False
+        statingVerbs =
+            [ "is", "are", "was", "were", "has", "have", "had", "does", "do", "did"
+            , "can", "cannot", "will", "would", "must", "exists", "exist" ]
+
+-- | Whether a line says "not" already, however it is written.
+saysNot :: Text -> Bool
+saysNot = elem "not" . lowerWords
+
+-- | The words of a line in lower case, whatever marks stand between them.
+lowerWords :: Text -> [Text]
+lowerWords = T.words . T.map (\c -> if isAlpha c then toLower c else ' ')
 
 -- | Whether a condition is written as a statement about the thing it applies to,
 -- and so can be read on from a header. A condition we failed to make sense of
@@ -329,16 +364,17 @@ isClause t = not (T.null t) && not ("<pre>" `T.isInfixOf` t) && not labelled
 --
 -- English tells the two apart by the @-s@ of the third person, with the modal verbs
 -- as the standing exception. The few orders that end in @-s@ of their own have to
--- be named. Anything unrecognised is taken for an order, which costs no more than
--- the heading it would have had anyway.
+-- be named, and so do the other words ending in one that a line can open with, such
+-- as the "less" of "Less than 50% Stability". Anything unrecognised is taken for an
+-- order, which costs no more than the heading it would have had anyway.
 isThirdPerson :: Text -> Bool
 isThirdPerson line = case T.toLower (T.takeWhile isAlpha line) of
     "" -> False
-    word -> word `notElem` imperativesInS
+    word -> word `notElem` notThirdPersonInS
             && ("s" `T.isSuffixOf` word || word `elem` modals)
     where
         modals = ["will", "would", "can", "could", "may", "might", "shall", "must"]
-        imperativesInS = ["dismiss", "address", "press", "pass"]
+        notThirdPersonInS = ["dismiss", "address", "press", "pass", "less"]
 
 -- | A condition said the other way about, if English will take a "not" into it
 -- without the verb having to be rebuilt. That holds when the clause opens with a
@@ -355,7 +391,7 @@ isThirdPerson line = case T.toLower (T.takeWhile isAlpha line) of
 negateClause :: Text -> Maybe Text
 negateClause t
     | T.null rest = Nothing
-    | "not" `elem` T.words (T.map (\c -> if isAlpha c then toLower c else ' ') t) = Nothing
+    | saysNot t = Nothing
     | lower `elem` ["has", "have", "had"] =
         Just $ if isParticiple rest
             then word <> " ''not''" <> rest

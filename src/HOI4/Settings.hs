@@ -19,7 +19,7 @@ import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Data.Maybe (isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 
 import Language.Haskell.TH.Syntax (nameBase)
 
@@ -39,7 +39,7 @@ import HOI4.Types -- everything
 import HOI4.Localization
 import HOI4.GameTextCitations (Citation (..), Relation (..), citations)
 import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..)
-                          , gameTextTable, ideaSlots, placeholderNames, wordingSentences)
+                          , composedText, gameTextTable, ideaSlots, placeholderNames, wordingSentences)
 import HOI4.WikiTables (tagAliases, buildingIconTable)
 import Yaml (LocEntry (..))
 
@@ -652,19 +652,24 @@ checkGameText ideas advisors = do
                             warnM (ChangedEntry entryTable what)
                     let text = maybe gameText oText (sFix s)
                         named = placeholderNames text
-                    forM_ (sBinds s) $ \(name, _) ->
+                        filled = map fst (sBinds s) ++ map fst (sParts s)
+                    forM_ filled $ \name ->
                         unless (name `elem` named) $
                             warnM (StaleEntry entryTable (what <> " has no $" <> name <> "$"))
                     -- A placeholder nothing is bound to is left empty, unless it
                     -- is the flag mark or names another key to be looked up.
                     forM_ named $ \name ->
-                        unless (name `elem` map fst (sBinds s) || name == "TAG") $ do
+                        unless (name `elem` filled || name == "TAG") $ do
                             isKey <- isJust <$> getGameL10nRaw name
                             unless isKey $
                                 warnM (MissingEntry entryTable (what <> " leaves $" <> name <> "$ unfilled"))
+                    -- A word shown as an icon may be in the text of a part.
+                    whole <- fromMaybe text <$> composedText getGameL10nRaw s
                     forM_ (sIcons s) $ \(word, _) ->
-                        unless (T.toCaseFold word `T.isInfixOf` T.toCaseFold text) $
+                        unless (T.toCaseFold word `T.isInfixOf` T.toCaseFold whole) $
                             warnM (StaleEntry entryTable (what <> " no longer says \"" <> word <> "\""))
+            -- Each part is checked as a sentence of its own.
+            forM_ (sParts s) (checkSentence stmt . snd)
 
 -- | Interpret the script ASTs as usable data.
 parseHOI4Scripts :: Monad m => PPT HOI4 m ()
