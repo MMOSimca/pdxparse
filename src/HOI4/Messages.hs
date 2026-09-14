@@ -259,11 +259,9 @@ data ScriptMessage
     | MsgRetireCountryLeader
     | MsgSetLeaderDescription
     | MsgSetPortraits
-    | MsgGainLosePosIcon {scriptMessageIcon :: Text, scriptMessageLoc :: Text, scriptMessageAmt :: Double}
     | MsgGainLoseLocIconVar {scriptMessageIcon :: Text, scriptMessageLoc :: Text, scriptMessageAmtText :: Text}
     | MsgAddExtraStateSharedBuildingSlots {scriptMessageIcon :: Text, scriptMessageAmt :: Double}
     | MsgAddExtraStateSharedBuildingSlotsVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text}
-    | MsgGainLocPC {scriptMessageIcon :: Text, scriptMessageLoc :: Text, scriptMessageAmt :: Double}
     | MsgHasCountryLeaderWithTrait {scriptMessageWhat :: Text}
     | MsgHasDecision {scriptMessageKey :: Text, scriptMessageWhat :: Text}
     | MsgOccupationLaw {scriptMessageWhat :: Text}
@@ -421,7 +419,6 @@ data ScriptMessage
     | MsgDeclareWarOn {scriptMessageWhom :: Text, scriptMessageWhat :: Text, scriptMessageStates :: Text}
     | MsgDeclareWarOnNoGoal {scriptMessageWhom :: Text, scriptMessageStates :: Text}
     | MsgSetDemilitarizedZone {scriptMessageYn :: Bool}
-    | MsgHasIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgAddIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgRemoveIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgAddTimedIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text, scriptMessageDays :: Double}
@@ -1447,12 +1444,6 @@ instance RenderMessage Script ScriptMessage where
             -> "<!-- Change in leader description -->"
         MsgSetPortraits
             -> "<!-- Change in portrait -->"
-        MsgGainLosePosIcon {scriptMessageIcon = _icon, scriptMessageAmt = _amt}
-            -> mconcat
-                [ _icon
-                , ": "
-                , toMessage $ templateColor (colourNumSign True _amt)
-                ]
         -- A variable says nothing about which way it goes, so there is no sign
         -- to write and nothing to colour; the name still leads, as above.
         MsgGainLoseLocIconVar {scriptMessageIcon = _icon, scriptMessageAmtText = _amtT}
@@ -1475,13 +1466,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " "
                 , _icon
-                ]
-        MsgGainLocPC {scriptMessageIcon = _icon, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain Base "
-                , _icon
-                , ": "
-                , toMessage $ templateColor (reducedNum (colourPcSignPrec (Just 2) True) _amt)
                 ]
         MsgHasCountryLeaderWithTrait {scriptMessageWhat = _what}
             -> mconcat
@@ -2509,13 +2493,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Is "
                 , toMessage (ifThenElseT _yn "demilitarized" "remilitarized")
-                ]
-        MsgHasIdea {scriptMessageWhat = _what, scriptMessageIcon = _icon, scriptMessageKey = _key, scriptMessageLoc = _loc}
-            -> mconcat
-                [ "Has the "
-                , _what
-                , " "
-                , namedIdea _icon _key _loc
                 ]
         MsgAddIdea {scriptMessageWhat = _what, scriptMessageIcon = _icon, scriptMessageKey = _key, scriptMessageLoc = _loc}
             -> mconcat

@@ -10,6 +10,7 @@ module HOI4.Handlers.Ideas (
     ,   handleSwapIdeas
     ,   handleTimedIdeas
     ,   handleIdeas
+    ,   tabledIdeas
     ,   showIdea
     ,   showIdeaUnderHeading
     ) where
@@ -38,7 +39,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainMsg', preStatement, thisContext)
-import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOr)
+import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOr, ownOrScript)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..))
 import HOI4.Handlers.Industry (mioTooltip)
 import HOI4.Handlers.Characters (getLeaderTraits)
@@ -178,21 +179,34 @@ handleIdeas :: forall g m. (HOI4Info g, Monad m) =>
     Bool ->
     (Text -> Text -> Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-handleIdeas addIdea msg stmt@[pdx| $lhs = %idea |] = case idea of
-    CompoundRhs ideas -> if length ideas == 1 then
-                ideaLine (mconcat $ map getbareidea ideas)
-            else ownLines (facts []) $ do
-                ideashandle <- mapM (handleIdea addIdea . getbareidea) ideas
-                let ideashandled = catMaybes ideashandle
-                    ideasmsgd :: [(Text, Text, Text, Text, Maybe IndentedMessages)] -> PPT g m [IndentedMessages]
-                    ideasmsgd ihs = mapM (\ih ->
-                            let (category, ideaIcon, ideaKey, idea_loc, effectbox) = ih in
-                            withCurrentIndent $ \i -> case effectbox of
-                                    Just boxNS -> return ((i, msg category ideaIcon ideaKey idea_loc):boxNS)
-                                    _-> return [(i, msg category ideaIcon ideaKey idea_loc)]
-                                ) ihs
-                ideasmsgdd <- ideasmsgd ideashandled
-                return $ mconcat ideasmsgdd
+handleIdeas addIdea = ideasAtom addIdea . Just
+
+-- | As 'handleIdeas' for @has_idea@, which the game-text table words for the one
+-- idea it names. Script does not write it over several ideas at once, and where
+-- it does, the statement is written as script.
+tabledIdeas :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledIdeas = ideasAtom False Nothing
+
+ideasAtom :: forall g m. (HOI4Info g, Monad m) =>
+    Bool ->
+    Maybe (Text -> Text -> Text -> Text -> ScriptMessage)
+        -> StatementHandler g m
+ideasAtom addIdea mmsg stmt@[pdx| $lhs = %idea |] = case idea of
+    CompoundRhs ideas
+        | length ideas == 1 -> ideaLine (mconcat $ map getbareidea ideas)
+        | Just msg <- mmsg -> ownLines (facts []) $ do
+            ideashandle <- mapM (handleIdea addIdea . getbareidea) ideas
+            let ideashandled = catMaybes ideashandle
+                ideasmsgd :: [(Text, Text, Text, Text, Maybe IndentedMessages)] -> PPT g m [IndentedMessages]
+                ideasmsgd ihs = mapM (\ih ->
+                        let (category, ideaIcon, ideaKey, idea_loc, effectbox) = ih in
+                        withCurrentIndent $ \i -> case effectbox of
+                                Just boxNS -> return ((i, msg category ideaIcon ideaKey idea_loc):boxNS)
+                                _-> return [(i, msg category ideaIcon ideaKey idea_loc)]
+                            ) ihs
+            ideasmsgdd <- ideasmsgd ideashandled
+            return $ mconcat ideasmsgdd
+        | otherwise -> preStatement stmt
     GenericRhs txt [] -> ideaLine txt
     _ -> preStatement stmt
     where
@@ -205,11 +219,11 @@ handleIdeas addIdea msg stmt@[pdx| $lhs = %idea |] = case idea of
             case mfound of
                 Nothing -> preStatement stmt
                 Just (category, shown, key, loc, meffectbox) -> do
-                    line <- ownOr stmt
+                    line <- ownOrScript stmt
                                 ((facts [(SlotIdea, LocWiki (namedIdea shown key loc))]) { fcIdeaSlot = mslot })
-                                (msg category shown key loc)
+                                ((\msg -> msg category shown key loc) <$> mmsg)
                     return (line ++ fromMaybe [] meffectbox)
-handleIdeas _ _ stmt = preStatement stmt
+ideasAtom _ _ stmt = preStatement stmt
 
 getbareidea :: GenericStatement -> Text
 getbareidea (StatementBare (GenericLhs e [])) = e

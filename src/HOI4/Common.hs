@@ -399,15 +399,15 @@ handlersNumericCompare = Tr.fromList
 -- | Handlers for numeric statements with icons
 handlersNumericIcons :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersNumericIcons = Tr.fromList
-        [("add_manpower"             , numericIconLoc "Manpower" "MANPOWER" MsgGainLosePosIcon MsgGainLoseLocIconVar)
+        [("add_manpower"             , tabledIconLoc "Manpower" "MANPOWER" MsgGainLoseLocIconVar)
         ,("add_extra_state_shared_building_slots", numericIcon "building slot" MsgAddExtraStateSharedBuildingSlots MsgAddExtraStateSharedBuildingSlotsVar)
-        ,("add_political_power"      , numericIconLoc "Political Power" "POLITICAL_POWER" MsgGainLosePosIcon MsgGainLoseLocIconVar)
-        ,("add_command_power"        , numericIconLoc "Command Power" "COMMAND_POWER" MsgGainLosePosIcon MsgGainLoseLocIconVar)
-        ,("add_stability"            , numericIconLoc "Stability" "STABILITY" MsgGainLocPC MsgGainLoseLocIconVar)
-        ,("add_war_support"          , numericIconLoc "War Support" "WAR_SUPPORT" MsgGainLocPC MsgGainLoseLocIconVar)
-        ,("air_experience"           , numericIconLoc "Air Exp" "AIR_EXPERIENCE" MsgGainLosePosIcon MsgGainLoseLocIconVar)
-        ,("army_experience"          , numericIconLoc "Army Exp" "ARMY_EXPERIENCE" MsgGainLosePosIcon MsgGainLoseLocIconVar)
-        ,("navy_experience"          , numericIconLoc "Navy Exp" "NAVY_EXPERIENCE" MsgGainLosePosIcon MsgGainLoseLocIconVar)
+        ,("add_political_power"      , tabledIconLoc "Political Power" "POLITICAL_POWER" MsgGainLoseLocIconVar)
+        ,("add_command_power"        , tabledIconLoc "Command Power" "COMMAND_POWER" MsgGainLoseLocIconVar)
+        ,("add_stability"            , tabledIconLoc "Stability" "STABILITY" MsgGainLoseLocIconVar)
+        ,("add_war_support"          , tabledIconLoc "War Support" "WAR_SUPPORT" MsgGainLoseLocIconVar)
+        ,("air_experience"           , tabledIconLoc "Air Exp" "AIR_EXPERIENCE" MsgGainLoseLocIconVar)
+        ,("army_experience"          , tabledIconLoc "Army Exp" "ARMY_EXPERIENCE" MsgGainLoseLocIconVar)
+        ,("navy_experience"          , tabledIconLoc "Navy Exp" "NAVY_EXPERIENCE" MsgGainLoseLocIconVar)
         ]
 
 -- | Handlers for statements pertaining to modifiers
@@ -1120,7 +1120,7 @@ handlersSpecialComplex = Tr.fromList
 -- | Handlers for "ideas", which include character traits, national spirits, laws, and more
 handlersIdeas :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersIdeas = Tr.fromList
-        [("has_idea"                    , handleIdeas False MsgHasIdea)
+        [("has_idea"                    , tabledIdeas)
         ,("add_ideas"                   , handleIdeas True MsgAddIdea)
         ,("remove_ideas"                , handleIdeas False MsgRemoveIdea)
         ,("add_timed_idea"              , handleTimedIdeas MsgAddTimedIdea MsgAddTimedIdeaMonths MsgAddTimedIdeaVar)

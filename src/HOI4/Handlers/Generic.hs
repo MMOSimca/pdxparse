@@ -33,6 +33,7 @@ module HOI4.Handlers.Generic (
     ,   tabledCompare
     ,   numericIcon
     ,   numericIconLoc
+    ,   tabledIconLoc
     ,   numericLoc
     ,   TextValue (..)
     ,   parseTV
@@ -430,17 +431,32 @@ numericIconLoc :: (HOI4Info g, Monad m) =>
         -> (Text -> Text -> Double -> ScriptMessage)
         -> (Text -> Text -> Text -> ScriptMessage)
         -> StatementHandler g m
+numericIconLoc the_icon what msg = iconLocAtom the_icon what (Just msg)
+
+-- | As 'numericIconLoc', for an effect the game-text table words wherever it
+-- gives the amount outright. An amount held in a variable still takes the
+-- message given.
+tabledIconLoc :: (HOI4Info g, Monad m) =>
+    Text -> Text -> (Text -> Text -> Text -> ScriptMessage) -> StatementHandler g m
+tabledIconLoc the_icon what = iconLocAtom the_icon what Nothing
+
+iconLocAtom :: (HOI4Info g, Monad m) =>
+    Text
+        -> Text
+        -> Maybe (Text -> Text -> Double -> ScriptMessage)
+        -> (Text -> Text -> Text -> ScriptMessage)
+        -> StatementHandler g m
 -- The amount fills in the game's wording for the effect, where it has one.
-numericIconLoc the_icon what msg _ stmt@[pdx| %_ = !amt |]
+iconLocAtom the_icon what mmsg _ stmt@[pdx| %_ = !amt |]
     = do whatloc <- getGameL10n what
-         ownOr stmt (facts [(SlotNumber, LocNum amt)]) (msg (iconText the_icon) whatloc amt)
-numericIconLoc the_icon what _ msgvar [pdx| %_ = $amt |]
+         ownOrScript stmt (facts [(SlotNumber, LocNum amt)]) ((\msg -> msg (iconText the_icon) whatloc amt) <$> mmsg)
+iconLocAtom the_icon what _ msgvar [pdx| %_ = $amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msgvar (iconText the_icon) whatloc amt
-numericIconLoc the_icon what _ msgvar [pdx| %_ = $amttag:$amt |]
+iconLocAtom the_icon what _ msgvar [pdx| %_ = $amttag:$amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msgvar (iconText the_icon) whatloc (amttag <> ":" <> amt)
-numericIconLoc _ _ _ _ stmt = plainMsg $ preStatementText' stmt
+iconLocAtom _ _ _ _ stmt = plainMsg $ preStatementText' stmt
 
 -- | Handler for statements that have a number and a localizable atom.
 numericLoc :: (HOI4Info g, Monad m) =>
