@@ -2563,13 +2563,13 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgAIFactorHeader {scriptMessageMultiplier = _multiplier}
             -> mconcat
-                [ "* Base weight * "
+                [ "Base weight * "
                 , toMessage (bold (plainNumMin _multiplier))
                 , " if the following are true:"
                 ]
         MsgAIAddHeader {scriptMessageMultiplier = _multiplier}
             -> mconcat
-                [ "* Base weight "
+                [ "Base weight "
                 , toMessage (bold (plainNumSign _multiplier))
                 , " if the following are true:"
                 ]
@@ -5990,11 +5990,6 @@ data Line
     -- after them. The box and what it lists break out of the wiki list they
     -- stand in, and what is under the box goes on with that list.
     | Box { lineMsg :: ScriptMessage, boxLists :: Lines, lineUnder :: Lines }
-    -- | Lines written some levels deeper, or shallower, than where they stand.
-    -- Nothing that reads the shape of a script wants this: it is here for the
-    -- few pieces of output that have always been written out of step with the
-    -- list around them, so that they stay as they were until each is looked at.
-    | Shifted Int Lines
 
 -- | The lines a script, or a part of one, comes to.
 type Lines = [Line]
@@ -6012,7 +6007,6 @@ levelled level = concatMap at
             (0, msg) : levelled 1 lists
             ++ [(0, MsgEffectBoxEnd level)]
             ++ levelled (level + 1) under
-        at (Shifted by ls) = levelled (level + by) ls
 
 -- | How to write out one modifier: the localization that names it, the message
 -- that says what kind of value it carries and whether more of it is good news,
@@ -6228,17 +6222,11 @@ imsg2docAt level msgs = do
 --
 -- An effect box comes to two lines written outside the list, the one that
 -- opens it holding what it lists and the one that closes it holding whatever
--- stands under the box. Lines written out of step with the list around them
--- say only where they are written, so a run of lines with any such among them
--- is given its levels first ('levelled') and each line then put under the one
--- it is written beneath ('saidTree'), which is how the reader sees it.
+-- stands under the box. Every other line is written one level in from the line
+-- it stands under, and at no other.
 saidLines :: (IsGameData (GameData g), Monad m) => Int -> Lines -> PPT g m [SaidLine]
-saidLines level ls
-    | any outOfStep ls = saidTree <$> traverse leaf (levelled level ls)
-    | otherwise = concat <$> traverse at ls
+saidLines level ls = concat <$> traverse at ls
     where
-        outOfStep Shifted {} = True
-        outOfStep _ = False
         leaf (i, msg) = do
             text <- messageText msg
             return (SaidLine i text (offersChoice msg) False (saysNot msg) (isUnread msg) (isBox msg) [])
@@ -6255,7 +6243,6 @@ saidLines level ls
             close <- leaf (0, MsgEffectBoxEnd level)
             below <- saidLines (level + 1) under
             return [open { saidUnder = inside }, close { saidUnder = below }]
-        at (Shifted by shifted) = saidLines (level + by) shifted
 
 -- | The marks that stand a line at its level in the wiki's list. Only the last
 -- of them opens a list item; the rest are colons, which indent without opening
@@ -6303,15 +6290,6 @@ data SaidLine = SaidLine
     -- | The lines that stand under this one.
     , saidUnder :: [SaidLine]
     }
-
--- | Put each line under the line it stands beneath: the nearest one before it
--- that is written at a shallower level. Levels need not go down a step at a
--- time, and a line keeps the level it was given.
-saidTree :: [SaidLine] -> [SaidLine]
-saidTree [] = []
-saidTree (line : rest) =
-    let (deeper, siblings) = span ((> saidLevel line) . saidLevel) rest
-    in line { saidUnder = saidTree deeper } : saidTree siblings
 
 -- | The lines of a tree in the order they are written.
 saidFlat :: [SaidLine] -> [SaidLine]

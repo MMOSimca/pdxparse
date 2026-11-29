@@ -175,7 +175,6 @@ underLast heads [] = heads
 underLast heads under = case unsnoc heads of
     Just (before, Line msg already) -> before ++ [Line msg (already ++ under)]
     Just (before, Box msg lists already) -> before ++ [Box msg lists (already ++ under)]
-    Just _ -> heads ++ [Shifted 1 under]
     -- With nothing to stand under, they stand where it would have.
     Nothing -> under
 
@@ -185,10 +184,8 @@ underLastWritten :: Lines -> Lines -> Lines
 underLastWritten heads [] = heads
 underLastWritten heads under = case unsnoc heads of
     Just (before, Line msg already) -> before ++ [Line msg (underLastWritten already under)]
-    Just (_, Shifted by already) | not (null already) ->
-        init heads ++ [Shifted by (underLastWritten already under)]
+    Just (before, Box msg lists already) -> before ++ [Box msg lists (underLastWritten already under)]
     Nothing -> under
-    _ -> heads ++ [Shifted 1 under]
 
 -- | Generic handler for a simple compound statement. Usually you should use
 -- 'compoundMessage' instead so the text can be localized.

@@ -35,6 +35,11 @@ country_event = {
 				factor = 2
 				is_major = yes
 			}
+			modifier = {
+				factor = 0.5
+				has_war = yes
+				has_stability < 0.3
+			}
 		}
 		set_country_flag = fixture_engineers_sent
 		add_political_power = -25
@@ -48,6 +53,7 @@ country_event = {
 		}
 		FRA = {
 			country_event = { id = fixture.2 days = 3 }
+			event_option_tooltip = fixture.2.a
 			add_opinion_modifier = { target = GER modifier = fixture_opinion }
 		}
 		custom_effect_tooltip = fixture_custom_tt
@@ -62,6 +68,9 @@ country_event = {
 		}
 		else = {
 			army_experience = 10
+		}
+		FRA = {
+			event_option_tooltip = fixture.2.a
 		}
 		random_list = {
 			60 = { add_ideas = fixture_spirit_two }

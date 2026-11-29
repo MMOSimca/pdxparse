@@ -207,19 +207,13 @@ ppAiMod (AIModifier (Just multiplier) Nothing triggers) = do
         [Line triggerMsg []] -> do
             triggerText <- messageText triggerMsg
             return [Line (MsgAIFactorOneline triggerText multiplier) []]
-        _ -> return (outOfStep (MsgAIFactorHeader multiplier) triggers_pp'd)
+        _ -> return [Line (MsgAIFactorHeader multiplier) triggers_pp'd]
 ppAiMod (AIModifier Nothing (Just addition) triggers) = do
     triggers_pp'd <- ppMany triggers
     case triggers_pp'd of
         [Line triggerMsg []] -> do
             triggerText <- messageText triggerMsg
             return [Line (MsgAIAddOneline triggerText addition) []]
-        _ -> return (outOfStep (MsgAIAddHeader addition) triggers_pp'd)
+        _ -> return [Line (MsgAIAddHeader addition) triggers_pp'd]
 ppAiMod AIModifier {} =
     plainMsg "(missing multiplier/add for this factor)"
-
--- | A factor's heading over the conditions it goes by. The heading writes its
--- own list mark and is stood a level out for it, which leaves its conditions
--- two levels in from where it is written.
-outOfStep :: ScriptMessage -> Lines -> Lines
-outOfStep header conditions = [Shifted (-1) [Line header [Shifted 1 conditions]]]

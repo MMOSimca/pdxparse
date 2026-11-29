@@ -85,12 +85,10 @@ eventOptionTooltip stmt@[pdx| %_ = ?key |] = do
             mfirer <- getRootIdent >>= \case
                 Just val -> return (Just val)
                 Nothing -> fmap ScopeValTag <$> eventFirerTag eid
-            -- Script writes the line announcing these effects just before
-            -- this tooltip, as a tooltip of its own, so they are written a
-            -- level in to read as standing under it.
-            fmap (\effects -> [Shifted 1 effects]) $
-                withRootIdent Nothing $ withFromIdent mfirer $ withThisIdent Nothing $
-                    setIsInEffect True (ppMany (fromMaybe [] (hoi4opt_effects opt)))
+            -- Where script writes a line before this tooltip, the effects are
+            -- listed under that line ('HOI4.Handlers.Chunks.chunkOptionTooltips').
+            withRootIdent Nothing $ withFromIdent mfirer $ withThisIdent Nothing $
+                setIsInEffect True (ppMany (fromMaybe [] (hoi4opt_effects opt)))
         _ -> preStatement stmt
     where isNamedKey opt = hoi4opt_name opt == Just key
 eventOptionTooltip stmt = preStatement stmt
@@ -162,9 +160,8 @@ customOverrideTooltip stmt@[pdx| %_ = @scr |] = do
     let (mtooltip, rest) = extractStmt (matchLhsText "tooltip") scr
     ttmsg <- maybe (return []) (tooltipWith MsgTooltip) mtooltip
     script_pp'd <- ppMany rest
-    -- With no sentence to stand under, the effects are still written a level
-    -- in, as they always have been.
-    return $ if null ttmsg then [Shifted 1 script_pp'd] else underLast ttmsg script_pp'd
+    -- With no sentence to stand under, the effects stand where it would have.
+    return $ underLast ttmsg script_pp'd
 customOverrideTooltip stmt = preStatement stmt
 
 -- | The text a tooltip's localization key comes to. A key is usually just a key,

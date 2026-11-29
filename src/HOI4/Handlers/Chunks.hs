@@ -61,13 +61,16 @@ data ScriptChunk
     | TooltipEffectChunk GenericStatement GenericScript
       -- ^ The tooltip saying in a sentence what a run of effects comes to,
       --   and the body of the @effect_tooltip@ standing for those effects.
+    | AnnouncedChunk ScriptChunk GenericStatement
+      -- ^ An @event_option_tooltip@, and whatever script writes just before
+      --   it, under which the effects it stands for are listed.
     | StateChunk Text Lines
       -- ^ The states a run of scopes names, written out as one, and what the
       --   block every one of them holds comes to.
 
 -- | Split a script into the chunks that are shown as a whole.
 chunkScript :: (HOI4Info g, Monad m) => GenericScript -> PPT g m [ScriptChunk]
-chunkScript scr = chunkStates =<< (chunkIdeaSlots . chunkTooltipEffects) <$> chunkDynModVars scr
+chunkScript scr = chunkStates =<< (chunkOptionTooltips . chunkIdeaSlots . chunkTooltipEffects) <$> chunkDynModVars scr
 
 -- | Group a tooltip with the @effect_tooltip@ that follows it. Script writes
 -- the pair where the game is to say in one sentence what a run of effects comes
@@ -85,6 +88,20 @@ chunkTooltipEffects = reverse . foldl' addChunk []
             _ -> chunk : chunks
         isCustomTooltip [pdx| custom_effect_tooltip = %_ |] = True
         isCustomTooltip _ = False
+
+-- | Group an @event_option_tooltip@ with what script writes just before it.
+-- The tooltip stands for what picking an option of an event comes to, and
+-- script writes it after the line that leads up to that: a tooltip announcing
+-- the effects, or the firing of the event itself. The effects are that line's
+-- to head, so they are listed under it rather than beside it. One with nothing
+-- written before it is left as the plain statement it was, and its effects
+-- stand in the list it is written in.
+chunkOptionTooltips :: [ScriptChunk] -> [ScriptChunk]
+chunkOptionTooltips = reverse . foldl' addChunk []
+    where
+        addChunk (before : rest) (PlainStmt opt@[pdx| event_option_tooltip = %_ |]) =
+            AnnouncedChunk before opt : rest
+        addChunk chunks chunk = chunk : chunks
 
 -- | Present the tooltip announcing what a run of effects comes to as a heading,
 -- with the effects it stands for under it. Where the tooltip has nothing to show

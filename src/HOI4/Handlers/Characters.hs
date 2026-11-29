@@ -573,8 +573,7 @@ characterListTooltip stmt@[pdx| %_ = @scr |] = do
         Just clause -> msgToPP (MsgCharacterListTooltip amount clause)
         Nothing -> do
             script_pp'd <- ppMany scr
-            -- Written a level further in than a line under the heading stands.
-            return [Line (MsgCharacterListTooltip amount "") [Shifted 1 script_pp'd]]
+            return [Line (MsgCharacterListTooltip amount "") script_pp'd]
 characterListTooltip stmt = preStatement stmt
 
 --------------------------------------------
