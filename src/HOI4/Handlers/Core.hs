@@ -106,7 +106,7 @@ preStatement stmt = do
 scriptAsWritten :: (HOI4Info g, Monad m) =>
     GenericStatement -> PPT g m IndentedMessages
 scriptAsWritten [pdx| %lhs = @scr |] = do
-    headerMsg <- plainMsg' $ "<pre>" <> Doc.doc2text (lhs2doc (const "") lhs) <> "</pre>"
+    headerMsg <- msgToPP' . MsgUnread $ "<pre>" <> Doc.doc2text (lhs2doc (const "") lhs) <> "</pre>"
     msgs <- ppMany scr
     return (headerMsg : msgs)
 scriptAsWritten stmt = (:[]) <$> alsoIndent' (preMessage stmt)
@@ -128,7 +128,7 @@ preStatementText' = Doc.doc2text . preStatementText
 -- | Pretty-print a script statement, wrap it in a @<pre>@ element, and emit a
 -- generic message for it.
 preMessage :: GenericStatement -> ScriptMessage
-preMessage = MsgUnprocessed
+preMessage = MsgUnread
             . TL.toStrict
             . PP.displayT
             . PP.renderPretty 0.8 80 -- Don't use 'Doc.doc2text', because it uses

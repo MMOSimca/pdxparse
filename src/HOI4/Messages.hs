@@ -71,6 +71,8 @@ data Script = Script
 -- 'RenderMessage' instance for 'ScriptMessage'.
 data ScriptMessage
     = MsgUnprocessed {scriptMessageMsg :: Text}
+    -- Script that was not read, shown as it was written.
+    | MsgUnread {scriptMessageMsg :: Text}
     -- A line written in the game's own words (see "HOI4.Handlers.GameText"):
     -- the localization key it was read from, the line as it is shown, whether
     -- it is the form said of a condition that does not hold, and how it reads.
@@ -927,6 +929,8 @@ useEnglish _ = False
 instance RenderMessage Script ScriptMessage where
     renderMessage _ (useEnglish -> True) msg = case msg of
         MsgUnprocessed {scriptMessageMsg = _msg}
+            -> _msg
+        MsgUnread {scriptMessageMsg = _msg}
             -> _msg
         MsgGameText {scriptMessageMsg = _msg}
             -> _msg
@@ -6177,10 +6181,10 @@ capitalise t = case T.uncons t of
 
 imsg2doc :: (IsGameData (GameData g), Monad m) => IndentedMessages -> PPT g m Doc
 imsg2doc msgs = do
-    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False (saysNot rm)) <$> messageText rm) msgs
+    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False (saysNot rm) (isUnread rm) []) <$> messageText rm) msgs
     return . PP.vsep $
         [ PP.hsep [Doc.strictText (listMarks (saidLevel line)), Doc.strictText (saidText line)]
-        | line <- rollUpStates (rollUpHeaders (markAnyOfStates said)) ]
+        | line <- saidFlat (rollUpStates False (rollUpHeaders (markAnyOfStates False (saidTree said)))) ]
 
 -- | The marks that stand a line at its level in the wiki's list. Only the last
 -- of them opens a list item; the rest are colons, which indent without opening
@@ -6194,12 +6198,19 @@ listMarks i
     | i <= 0 = ""
     | otherwise = T.replicate (i - 1) ":" <> "*"
 
--- | One line as it is to be written out: how deep it stands, what it says, and
--- whether what stands under it is a choice among itself rather than a list of
--- what must all hold.
+-- | One line as it is to be written out: how deep it stands, what it says, what
+-- kind of line it is, and the lines that stand under it.
+--
+-- The handlers hand their lines over as a flat list, each with the level it is
+-- written at. 'saidTree' puts each line under the one it stands beneath, and
+-- everything that draws lines together works on that, so that "the line this
+-- one stands under" and "a line with nothing under it" are read off the tree
+-- rather than worked out again from the levels each time.
 data SaidLine = SaidLine
     { saidLevel :: Int
     , saidText :: Text
+    -- | Whether what stands under the line is a choice among itself rather
+    -- than a list of what must all hold.
     , saidChoice :: Bool
     -- | Whether the outermost heading 'rollUpHeaders' has folded onto the front
     -- of this line offers a choice. A line reading @None of: ...@ heads a
@@ -6212,7 +6223,25 @@ data SaidLine = SaidLine
     -- such lines drawn together denies every state it names -- the condition
     -- holds for none of them -- and so is read as a choice as well.
     , saidNegated :: Bool
+    -- | Whether the line is script that was not read, shown as it was
+    -- written. Such a line keeps a line of its own to be seen on.
+    , saidUnread :: Bool
+    -- | The lines that stand under this one.
+    , saidUnder :: [SaidLine]
     }
+
+-- | Put each line under the line it stands beneath: the nearest one before it
+-- that is written at a shallower level. Levels need not go down a step at a
+-- time, and a line keeps the level it was given.
+saidTree :: [SaidLine] -> [SaidLine]
+saidTree [] = []
+saidTree (line : rest) =
+    let (deeper, siblings) = span ((> saidLevel line) . saidLevel) rest
+    in line { saidUnder = saidTree deeper } : saidTree siblings
+
+-- | The lines of a tree in the order they are written.
+saidFlat :: [SaidLine] -> [SaidLine]
+saidFlat = concatMap (\line -> line { saidUnder = [] } : saidFlat (saidUnder line))
 
 -- | Whether a line puts what stands under it to the reader as alternatives.
 -- @OR@ asks for any one of them and @NOT@ denies every one, and either way a
@@ -6228,16 +6257,10 @@ saysNot MsgNegatedClause {} = True
 saysNot MsgGameText { scriptMessageNegated = negated } = negated
 saysNot _ = False
 
--- | For each line, whether the line it stands under offers a choice among what
--- it heads, found by keeping the lines still open above it and reading off the
--- innermost.
-choicesAbove :: [SaidLine] -> [Bool]
-choicesAbove = go []
-    where
-        go _ [] = []
-        go open (line : rest) =
-            let above = dropWhile ((>= saidLevel line) . saidLevel) open
-            in any saidChoice (take 1 above) : go (line : above) rest
+-- | Whether a message is script that was not read, shown as it was written.
+isUnread :: ScriptMessage -> Bool
+isUnread MsgUnread {} = True
+isUnread _ = False
 
 -- | Tell Template:States to write "or" between the last two states it names,
 -- wherever the line naming them stands under a heading that asks for only one.
@@ -6249,11 +6272,14 @@ choicesAbove = go []
 -- heading it was written under: a heading with a single line beneath it is
 -- folded onto that line, and an @OR@ over one such run is folded away with it,
 -- leaving the states with nothing above them to say they are alternatives.
-markAnyOfStates :: [SaidLine] -> [SaidLine]
-markAnyOfStates said = zipWith mark said (choicesAbove said)
+--
+-- The first argument says whether the lines given stand under a choice.
+markAnyOfStates :: Bool -> [SaidLine] -> [SaidLine]
+markAnyOfStates underChoice = map mark
     where
-        mark line True = line { saidText = orConj (saidText line) }
-        mark line False = line
+        mark line = line
+            { saidText = if underChoice then orConj (saidText line) else saidText line
+            , saidUnder = markAnyOfStates (saidChoice line) (saidUnder line) }
 
 -- | Draw a heading together with the lone line under it, so that the two read
 -- as one sentence rather than as a heading with a single item hanging off it.
@@ -6262,23 +6288,20 @@ markAnyOfStates said = zipWith mark said (choicesAbove said)
 -- but that another line follows. Only a line ending in a colon counts as a
 -- heading, and it is only joined once everything under it has itself folded
 -- to a single line, so a heading over a list keeps its list. Folding runs
--- bottom up, so a chain of lone headings folds all the way to one line. A
--- @\<pre\>@ is a statement we failed to read and keeps a line of its own to
--- be seen on, as everywhere else.
+-- bottom up, so a chain of lone headings folds all the way to one line. Script
+-- that was not read keeps a line of its own to be seen on, as everywhere else.
 rollUpHeaders :: [SaidLine] -> [SaidLine]
-rollUpHeaders = go
+rollUpHeaders = map fold
     where
-        go [] = []
-        go (line : rest) =
-            let i = saidLevel line
-                (deeper, siblings) = span ((> i) . saidLevel) rest
-            in case go deeper of
-                [single] | saidLevel single == i + 1, ":" `T.isSuffixOf` saidText line
-                         , not ("<pre>" `T.isPrefixOf` saidText single) ->
-                    line { saidText = saidText line <> " " <> saidText single
-                         , saidFolded = saidChoice line
-                         } : go siblings
-                folded -> line : folded ++ go siblings
+        fold line = case rollUpHeaders (saidUnder line) of
+            [single] | null (saidUnder single)
+                     , saidLevel single == saidLevel line + 1
+                     , ":" `T.isSuffixOf` saidText line
+                     , not (saidUnread single) ->
+                line { saidText = saidText line <> " " <> saidText single
+                     , saidFolded = saidChoice line
+                     , saidUnder = [] }
+            folded -> line { saidUnder = folded }
 
 -- | Draw together a run of lines that each say the very same thing of a single
 -- state, so that the states are named in one go rather than a line apiece.
@@ -6290,19 +6313,16 @@ rollUpHeaders = go
 -- list of its own under it is a heading, and two headings saying the same need
 -- not head the same thing; those are 'HOI4.Handlers.Chunks.chunkStates' to draw
 -- together, where what stands under them can be seen.
-rollUpStates :: [SaidLine] -> [SaidLine]
-rollUpStates said = map rejoin (groupBy alike (zip3 said standalone choices))
+--
+-- The first argument says whether the lines given stand under a choice. A run
+-- stands under the heading it was written under even after the headers are
+-- folded: folding needs a lone line beneath a heading, and a run is never that.
+rollUpStates :: Bool -> [SaidLine] -> [SaidLine]
+rollUpStates underChoice = map rejoin . groupBy alike . map under
     where
-        -- A line is a heading if the line after it is written deeper than it is.
-        standalone = zipWith (\line mnext -> maybe True (<= saidLevel line) mnext)
-                             said
-                             (map (Just . saidLevel) (drop 1 said) ++ [Nothing])
-        -- A run stands under the heading it was written under even after the
-        -- headers are folded: folding needs a lone line beneath a heading, and
-        -- a run is never that.
-        choices = choicesAbove said
-        alike (one, aloneone, _) (two, alonetwo, _) =
-            aloneone && alonetwo && saidLevel one == saidLevel two
+        under line = line { saidUnder = rollUpStates (saidChoice line) (saidUnder line) }
+        alike one two =
+            null (saidUnder one) && null (saidUnder two) && saidLevel one == saidLevel two
             && case (oneState (saidText one), oneState (saidText two)) of
                 (Just (beforeone, _, afterone), Just (beforetwo, _, aftertwo)) ->
                     beforeone == beforetwo && afterone == aftertwo
@@ -6310,18 +6330,18 @@ rollUpStates said = map rejoin (groupBy alike (zip3 said standalone choices))
         -- Template:States writes "and" between the last two states it names
         -- unless it is told otherwise, which says every one of them where the
         -- line above asks only for one.
-        rejoin run@((line, _, choice) : _ : _)
+        rejoin run@(line : _ : _)
             | Just (before, _, after) <- oneState (saidText line)
             = line { saidText = mconcat
                 [ before
                 , Doc.doc2text (template "states"
                     (mapMaybe stateOf run
-                        ++ ["conj=or" | choice || saidFolded line || saidNegated line]))
+                        ++ ["conj=or" | underChoice || saidFolded line || saidNegated line]))
                 , after
                 ] }
-        rejoin ((line, _, _) : _) = line
-        rejoin [] = SaidLine 0 "" False False False
-        stateOf (line, _, _) = (\(_, sid, _) -> sid) <$> oneState (saidText line)
+        rejoin (line : _) = line
+        rejoin [] = SaidLine 0 "" False False False False []
+        stateOf line = (\(_, sid, _) -> sid) <$> oneState (saidText line)
 
 -- | Tell the one Template:States a line names, if it names one at all, to write
 -- "or" between the last two states rather than "and".

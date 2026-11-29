@@ -77,7 +77,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, plainMsg, preMessage, preStatement, preStatementText')
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, preStatementText')
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
@@ -228,7 +228,7 @@ numeric :: (IsGameState (GameState g), Monad m) =>
     (Double -> ScriptMessage)
         -> StatementHandler g m
 numeric msg [pdx| %_ = !n |] = msgToPP $ msg n
-numeric _ stmt = plainMsg $ preStatementText' stmt
+numeric _ stmt = msgToPP . MsgUnread $ preStatementText' stmt
 
 -- | As 'numeric', for statements script also writes with a variable holding the
 -- number instead of the number itself.
@@ -239,7 +239,7 @@ numericOrVar :: (HOI4Info g, Monad m) =>
 numericOrVar msg _ [pdx| %_ = !n |] = msgToPP $ msg n
 numericOrVar _ msgvar [pdx| %_ = $vartag:$var |] = msgToPP $ msgvar (vartag <> ":" <> var)
 numericOrVar _ msgvar [pdx| %_ = $var |] = msgToPP $ msgvar var
-numericOrVar _ _ stmt = plainMsg $ preStatementText' stmt
+numericOrVar _ _ stmt = msgToPP . MsgUnread $ preStatementText' stmt
 
 -- | As 'numeric', for a statement the game-text table words wherever it is
 -- written with a number. Written any other way, it is written as script, which
@@ -255,7 +255,7 @@ tabledNumericOrVar :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> Statem
 tabledNumericOrVar _ stmt@[pdx| %_ = !n |] = ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
 tabledNumericOrVar msgvar [pdx| %_ = $vartag:$var |] = msgToPP $ msgvar (vartag <> ":" <> var)
 tabledNumericOrVar msgvar [pdx| %_ = $var |] = msgToPP $ msgvar var
-tabledNumericOrVar _ stmt = plainMsg $ preStatementText' stmt
+tabledNumericOrVar _ stmt = msgToPP . MsgUnread $ preStatementText' stmt
 
 -- | Handler for numeric compare statements.
 numericCompare :: (HOI4Info g, Monad m) =>
@@ -440,7 +440,7 @@ numericIcon the_icon _ msgvar [pdx| %_ = $amt |]
     = msgToPP $ msgvar (iconText the_icon) amt
 numericIcon the_icon _ msgvar [pdx| %_ = $amttag:$amt |]
     = msgToPP $ msgvar (iconText the_icon) (amttag <> ":" <> amt)
-numericIcon _ _ _ stmt = plainMsg $ preStatementText' stmt
+numericIcon _ _ _ stmt = msgToPP . MsgUnread $ preStatementText' stmt
 
 -- | Handler for statements that have a number and an icon, plus a fixed
 -- localizable atom.
@@ -475,7 +475,7 @@ iconLocAtom the_icon what _ msgvar [pdx| %_ = $amt |]
 iconLocAtom the_icon what _ msgvar [pdx| %_ = $amttag:$amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msgvar (iconText the_icon) whatloc (amttag <> ":" <> amt)
-iconLocAtom _ _ _ _ stmt = plainMsg $ preStatementText' stmt
+iconLocAtom _ _ _ _ stmt = msgToPP . MsgUnread $ preStatementText' stmt
 
 -- | Handler for statements that have a number and a localizable atom.
 numericLoc :: (HOI4Info g, Monad m) =>
@@ -485,7 +485,7 @@ numericLoc :: (HOI4Info g, Monad m) =>
 numericLoc what msg [pdx| %_ = !amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msg whatloc amt
-numericLoc _ _  stmt = plainMsg $ preStatementText' stmt
+numericLoc _ _  stmt = msgToPP . MsgUnread $ preStatementText' stmt
 
 ----------------------
 -- Text/value pairs --
