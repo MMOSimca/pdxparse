@@ -427,9 +427,8 @@ setStateProvinceController stmt@[pdx| %_ = @scr |] = do
     case mcontroller of
         Just [pdx| %_ = ?who |] -> do
             whoflag <- flagText (Just HOI4Country) who
-            header <- msgToPP $ MsgSetStateProvinceController whoflag
             script_pp'd <- ppMany rest
-            return $ header ++ script_pp'd
+            return [Line (MsgSetStateProvinceController whoflag) script_pp'd]
         _ -> preStatement stmt
 setStateProvinceController stmt = preStatement stmt
 

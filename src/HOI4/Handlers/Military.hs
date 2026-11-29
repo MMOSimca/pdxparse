@@ -50,7 +50,7 @@ import qualified Doc -- everything
 import MessageTools (boldText, typewriterText, plainNum, plainPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, withCurrentIndent)
+import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -58,7 +58,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preMessage, preStatement, statedFrom)
+import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preMessage, preStatement, statedFrom, underLast)
 
 -- | Handler for @gain_xp@, which hands experience to whoever the surrounding
 -- scope is about. The trigger of the same name, which asks about a combat, is a
@@ -141,7 +141,7 @@ damageUnits [pdx| %_ = @scr |] = do
     header <- msgToPP $ MsgDamageUnits what whereloc
         (if null parts then "an unstated amount" else T.intercalate " and " parts)
     script_pp'd <- ppMany rest
-    return (header ++ script_pp'd)
+    return (underLast header script_pp'd)
 damageUnits stmt = preStatement stmt
 
 -----------------------------------------
@@ -486,7 +486,7 @@ deleteUnits _ stmt = preStatement stmt
 -- whoever owns them rather than a narrowing of the destination, so it keeps a
 -- block of its own under the line saying where they go.
 teleportArmies :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
-teleportArmies [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
+teleportArmies [pdx| %_ = @scr |] = do
     let isTo st = any (`matchLhsText` st) ["to_state", "to_state_array", "to_province"]
         -- Script sometimes names a state and a province both. The first named
         -- is where they go; the rest is the game's own fallback and says
@@ -501,7 +501,7 @@ teleportArmies [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
         -- With nowhere named the game sends them to their owner's capital.
         _ -> return MsgTeleportArmiesCapital
     script_pp'd <- ppMany rest
-    return ((i, header) : script_pp'd)
+    return [Line header script_pp'd]
 teleportArmies stmt = preStatement stmt
 
 -------------------------------------
@@ -770,11 +770,10 @@ transferUnitsFraction :: forall g m. (HOI4Info g, Monad m) => StatementHandler g
 transferUnitsFraction stmt@[pdx| %_ = @scr |] = case tu_target tu of
         Just target -> do
             targetloc <- fromMaybe "" <$> eflag (Just HOI4Country) target
-            basemsg <- msgToPP (MsgTransferUnitsFraction targetloc (tu_keep_leaders tu))
-            shares <- indentUp (fold <$> traverse share
+            shares <- (fold <$> traverse share
                 [ ("army", tu_army tu), ("navy", tu_navy tu), ("air force", tu_air tu)
                 , ("stockpile", tu_stockpile tu) ])
-            return (basemsg ++ shares)
+            return [Line (MsgTransferUnitsFraction targetloc (tu_keep_leaders tu)) shares]
         Nothing -> preStatement stmt
     where
         tu = foldl' addLine newTU scr

@@ -43,7 +43,7 @@ import qualified Doc -- everything
 import MessageTools (italicText, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, concatMapM, getCurrentCharacter)
+import SettingsTypes (PPT, concatMapM, getCurrentCharacter)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -51,7 +51,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainMsg', preStatement)
+import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
 import HOI4.Handlers.Generic (parseTA, taTypeFlag, textAtom, TextAtom (..), withBool, withFlag, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
@@ -123,11 +123,11 @@ generateScientistCharacter [pdx| %_ = @scr |] = do
     header <- msgToPP $ MsgGenerateScientistCharacter
         (T.intercalate ", " (map italicText traitlocs))
     skillmsgs <- case mskills of
-        Just [pdx| %_ = @skls |] -> indentUp (concat <$> traverse skillMsg skls)
+        Just [pdx| %_ = @skls |] -> concat <$> traverse skillMsg skls
         _ -> return []
-    return $ header ++ skillmsgs
+    return $ underLast header skillmsgs
     where
-        skillMsg :: GenericStatement -> PPT g m IndentedMessages
+        skillMsg :: GenericStatement -> PPT g m Lines
         skillMsg [pdx| $spec = !lvl |] = do
             specloc <- getGameL10n spec
             msgToPP $ MsgScientistSkill specloc lvl
@@ -192,24 +192,24 @@ addAdvisorRole stmt@[pdx| %_ = @scr |] = do
                 (if activate
                 then do
                     hiremsg <- msgToPP MsgAndIsHired
-                    return $ basemsg ++ traitmsg ++ hiremsg
-                else return $ basemsg ++ traitmsg)
+                    return $ underLast basemsg traitmsg ++ hiremsg
+                else return $ underLast basemsg traitmsg)
             _-> preStatement stmt
 addAdvisorRole stmt = preStatement stmt
 
 parseAdvisor :: (Monad m, HOI4Info g) =>
-    GenericStatement -> PPT g m (Text, [IndentedMessage])
+    GenericStatement -> PPT g m (Text, [Line])
 parseAdvisor stmt@[pdx| %_ = @scr |] = do
     let (slot, rest) = extractStmt (matchLhsText "slot") scr
         (traits, modrest) = extractStmt (matchLhsText "traits") rest
         (modifier, bonusrest) = extractStmt (matchLhsText "modifier") modrest
         (resbonus, _) = extractStmt (matchLhsText "research_bonus") bonusrest
-    modmsg <- maybe (return []) (indentUp . handleModifier) modifier
-    resmsg <- maybe (return []) (indentUp . handleResearchBonus) resbonus
+    modmsg <- maybe (return []) handleModifier modifier
+    resmsg <- maybe (return []) handleResearchBonus resbonus
     traitmsg <- case traits of
         Just [pdx| %_ = @arr |] -> do
             let traitbare = mapMaybe getbaretraits arr
-            concatMapM (indentUp . getLeaderTraits) traitbare
+            concatMapM getLeaderTraits traitbare
         _-> return []
     slotloc <- maybe (return "") (\case
         [pdx| %_ = $slottype|] -> getGameL10n slottype
@@ -253,12 +253,12 @@ addLeaderRole stmt@[pdx| %_ = @scr |] = do
                 basemsg <- if promoted
                     then msgToPP $ MsgAddCountryLeaderRolePromoted nameloc ideoloc
                     else msgToPP $ MsgAddCountryLeaderRole nameloc ideoloc
-                return $ basemsg ++ traitmsg
+                return $ underLast basemsg traitmsg
             _-> preStatement stmt
 addLeaderRole stmt = preStatement stmt
 
 parseLeader :: (Monad m, HOI4Info g) =>
-    GenericStatement -> PPT g m (Text, [IndentedMessage])
+    GenericStatement -> PPT g m (Text, [Line])
 parseLeader stmt@[pdx| %_ = @scr |] = do
     let (ideo, rest) = extractStmt (matchLhsText "ideology") scr
         (traits, _) = extractStmt (matchLhsText "traits") rest
@@ -280,8 +280,7 @@ createLeader stmt@[pdx| %_ = @scr |] = do
             Just [pdx| %_ = ?id |] -> getCharacterName id
             _ -> return ""
         (ideoloc, traitmsg) <- parseLeader stmt
-        basemsg <- msgToPP $ MsgAddCountryLeaderRole nameloc ideoloc
-        return $ basemsg ++ traitmsg
+        return [Line (MsgAddCountryLeaderRole nameloc ideoloc) traitmsg]
 createLeader stmt = preStatement stmt
 
 promoteCharacter :: (Monad m, HOI4Info g) => StatementHandler g m
@@ -333,7 +332,7 @@ promomessage what atom stmt = do
             basemsg <- if T.null party
                 then msgToPP $ MsgPromoteCharacter nameloc
                 else msgToPP $ MsgAddCountryLeaderRolePromoted nameloc party
-            return $ basemsg ++ traitmsg
+            return $ underLast basemsg traitmsg
         -- The character may be named through an event target or a variable,
         -- where there is no entry to look their name up in; the name the script
         -- itself uses is then all there is to call them by.
@@ -342,12 +341,11 @@ promomessage what atom stmt = do
                 then MsgPromoteCharacter nameloc
                 else MsgAddCountryLeaderRolePromoted nameloc party
 
-ppHt :: (Monad m, HOI4Info g) => Text -> PPT g m IndentedMessages
+ppHt :: (Monad m, HOI4Info g) => Text -> PPT g m Lines
 ppHt trait = do
     traitloc <- Doc.oneLine <$> getGameL10n trait
-    namemsg <- indentUp $ plainMsg' ("'''" <> traitloc <> "'''")
-    traitmsg' <- indentUp $ indentUp $ getLeaderTraits trait
-    return $ namemsg : traitmsg'
+    traitmsg <- getLeaderTraits trait
+    return [plainLine ("'''" <> traitloc <> "'''") traitmsg]
 
 -------------------------------
 -- Handlers for advisor posts --
@@ -396,7 +394,7 @@ handleTrait addremove stmt@[pdx| %_ = @scr |] =
         addLine ht stmt = warn (UnknownSection "handleTrait" stmt) ht
         pp_ht addremove ht = do
             traitloc <- Doc.oneLine <$> getGameL10n (ht_trait ht)
-            traitmsg <- indentUp $ getLeaderTraits (ht_trait ht)
+            traitmsg <- getLeaderTraits (ht_trait ht)
             baseMsg <- case (ht_character ht, ht_ideology ht) of
                 (Just char, Just ideo) -> do
                     charloc <- getCharacterName char
@@ -409,18 +407,17 @@ handleTrait addremove stmt@[pdx| %_ = @scr |] =
                     ideoloc <- getGameL10n ideo
                     msgToPP $ MsgTraitIdeo addremove ideoloc traitloc
                 _ -> msgToPP $ MsgTrait addremove traitloc
-            return $ baseMsg ++ traitmsg
+            return $ underLast baseMsg traitmsg
 handleTrait _ stmt = preStatement stmt
 
 -- | Handler for adding or removing a trait: the trait's name, with what it
 -- grants written out under it by the given lookup.
 addRemoveTrait :: (Monad m, HOI4Info g) =>
-    (Text -> PPT g m IndentedMessages) -> (Text -> ScriptMessage) -> StatementHandler g m
+    (Text -> PPT g m Lines) -> (Text -> ScriptMessage) -> StatementHandler g m
 addRemoveTrait getTraits msg stmt@[pdx| %_ = $trait |] = do
     traitloc <- Doc.oneLine <$> getGameL10n trait
-    traitmsg <- indentUp $ getTraits trait
-    baseMsg <- msgToPP (msg traitloc)
-    return $ baseMsg ++ traitmsg
+    traitmsg <- getTraits trait
+    return [Line (msg traitloc) traitmsg]
 -- The block form names the trait under @trait@, and may say which of the
 -- country's leaders it belongs to under @ideology@. The trait is the part that
 -- carries anything to read.
@@ -445,7 +442,7 @@ data AddTimedTrait = AddTimedTrait
 newADT :: AddTimedTrait
 newADT = AddTimedTrait undefined Nothing Nothing
 
-addTimedTrait ::  (Monad m, HOI4Info g) => GenericStatement -> PPT g m IndentedMessages
+addTimedTrait ::  (Monad m, HOI4Info g) => GenericStatement -> PPT g m Lines
 addTimedTrait stmt@[pdx| %_ = @scr |] =
     ppADT (foldl' addLine newADT scr)
 
@@ -456,12 +453,12 @@ addTimedTrait stmt@[pdx| %_ = @scr |] =
         addLine adt stmt = warn (UnknownSection "addTimedTrait" stmt) adt
         ppADT adt = do
             traitloc <- getGameL10n (adt_trait adt)
-            traitmsg <- indentUp $ getUnitTraits (adt_trait adt)
+            traitmsg <- getUnitTraits (adt_trait adt)
             baseMsg <- case (adt_days adt, adt_daysvar adt) of
                 (Just days,_)-> msgToPP $ MsgAddTimedUnitLeaderTrait traitloc days
                 (_, Just daysvar)->msgToPP $ MsgAddTimedUnitLeaderTraitVar traitloc daysvar
                 _-> msgToPP $ MsgAddTimedUnitLeaderTraitVar traitloc "<!-- Check Script -->"
-            return $ baseMsg ++ traitmsg
+            return $ underLast baseMsg traitmsg
 addTimedTrait stmt = preStatement stmt
 
 data SwapTrait = SwapTrait
@@ -472,7 +469,7 @@ data SwapTrait = SwapTrait
 newST :: SwapTrait
 newST = SwapTrait undefined undefined
 
-swapLeaderTrait ::  (Monad m, HOI4Info g) => GenericStatement -> PPT g m IndentedMessages
+swapLeaderTrait ::  (Monad m, HOI4Info g) => GenericStatement -> PPT g m Lines
 swapLeaderTrait stmt@[pdx| %_ = @scr |] =
     ppST (foldl' addLine newST scr)
 
@@ -485,16 +482,15 @@ swapLeaderTrait stmt@[pdx| %_ = @scr |] =
             traitaddloc <- getGameL10n (st_add st)
             traitremoveloc <- getGameL10n (st_remove st)
             let same = traitaddloc == traitremoveloc
-            namemsg <- indentUp $ plainMsg' ("'''" <> traitaddloc <> "'''")
-            traitmsg' <- indentUp $ indentUp $ getLeaderTraits (st_add st)
-            let traitmsg = namemsg : traitmsg'
+            traitmsg' <- getLeaderTraits (st_add st)
+            let traitmsg = [plainLine ("'''" <> traitaddloc <> "'''") traitmsg']
             baseMsg <- if same
                 then msgToPP MsgModifyCountryLeaderTrait
                 else msgToPP $ MsgReplaceCountryLeaderTrait traitremoveloc
-            return $ baseMsg ++ traitmsg
+            return $ underLast baseMsg traitmsg
 swapLeaderTrait stmt = preStatement stmt
 
-getLeaderTraits :: (Monad m, HOI4Info g) => Text -> PPT g m IndentedMessages
+getLeaderTraits :: (Monad m, HOI4Info g) => Text -> PPT g m Lines
 getLeaderTraits trait = do
     traits <- getCountryLeaderTraits
     case HM.lookup trait traits of
@@ -514,14 +510,14 @@ getLeaderTraits trait = do
 traitXpFactor :: forall g m. (Monad m, HOI4Info g) => StatementHandler g m
 traitXpFactor [pdx| %_ = @scr |] = concat <$> traverse ppXp scr
     where
-        ppXp :: GenericStatement -> PPT g m IndentedMessages
+        ppXp :: GenericStatement -> PPT g m Lines
         ppXp [pdx| $trait = !factor |] = do
             traitloc <- getGameL10n trait
             msgToPP $ MsgTraitXpFactor traitloc factor
         ppXp stmt = preStatement stmt
 traitXpFactor stmt = preStatement stmt
 
-getUnitTraits :: (Monad m, HOI4Info g) => Text-> PPT g m IndentedMessages
+getUnitTraits :: (Monad m, HOI4Info g) => Text-> PPT g m Lines
 getUnitTraits trait = do
     traits <- getUnitLeaderTraits
     case HM.lookup trait traits of
@@ -576,9 +572,9 @@ characterListTooltip stmt@[pdx| %_ = @scr |] = do
     case mclause of
         Just clause -> msgToPP (MsgCharacterListTooltip amount clause)
         Nothing -> do
-            basemsg <- msgToPP (MsgCharacterListTooltip amount "")
-            script_pp'd <- indentUp (ppMany scr)
-            return $ basemsg ++ script_pp'd
+            script_pp'd <- ppMany scr
+            -- Written a level further in than a line under the heading stands.
+            return [Line (MsgCharacterListTooltip amount "") [Shifted 1 script_pp'd]]
 characterListTooltip stmt = preStatement stmt
 
 --------------------------------------------

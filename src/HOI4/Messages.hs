@@ -35,8 +35,8 @@ module HOI4.Messages (
     ,   message, messageText
     ,   isLandmark
     ,   namedIdea
-    ,   imsg2doc, imsg2doc_html
-    ,   IndentedMessage, IndentedMessages
+    ,   imsg2doc, imsg2docAt, imsg2doc_html
+    ,   Line (..), Lines, levelled
     ) where
 
 
@@ -5976,13 +5976,43 @@ instance RenderMessage Script ScriptMessage where
                 ]
     renderMessage _ _ _ = error "Sorry, non-English localisation not yet supported."
 
--- | Message paired with an indentation level.
-type IndentedMessage = (Int, ScriptMessage)
--- | List of messages, paired with their respective indentation levels.
-type IndentedMessages = [IndentedMessage]
+-- | One line of what a script says, together with the lines that stand under
+-- it. A handler hands back the lines its statement comes to, each with its own
+-- lines beneath it, and says nothing of how deep any of them is written: that
+-- is read off where a line stands once the whole of a script is put together
+-- ('levelled').
+data Line
+    -- | A message, and the lines listed under it.
+    = Line { lineMsg :: ScriptMessage, lineUnder :: Lines }
+    -- | An effect box. It is one template call written over several lines: the
+    -- message opens it, the lines it lists are an argument of the call, and a
+    -- closing line telling the template how deep to draw itself is written
+    -- after them. The box and what it lists break out of the wiki list they
+    -- stand in, and what is under the box goes on with that list.
+    | Box { lineMsg :: ScriptMessage, boxLists :: Lines, lineUnder :: Lines }
+    -- | Lines written some levels deeper, or shallower, than where they stand.
+    -- Nothing that reads the shape of a script wants this: it is here for the
+    -- few pieces of output that have always been written out of step with the
+    -- list around them, so that they stay as they were until each is looked at.
+    | Shifted Int Lines
+
+-- | The lines a script, or a part of one, comes to.
+type Lines = [Line]
 
 -- | Convenience synonym.
-type StatementHandler g m = GenericStatement -> PPT g m IndentedMessages
+type StatementHandler g m = GenericStatement -> PPT g m Lines
+
+-- | Each message of some lines with the level it is written at, in the order
+-- they are written, the outermost of them standing at the level given.
+levelled :: Int -> Lines -> [(Int, ScriptMessage)]
+levelled level = concatMap at
+    where
+        at (Line msg under) = (level, msg) : levelled (level + 1) under
+        at (Box msg lists under) =
+            (0, msg) : levelled 1 lists
+            ++ [(0, MsgEffectBoxEnd level)]
+            ++ levelled (level + 1) under
+        at (Shifted by ls) = levelled (level + by) ls
 
 -- | How to write out one modifier: the localization that names it, the message
 -- that says what kind of value it carries and whether more of it is good news,
@@ -6179,9 +6209,16 @@ capitalise t = case T.uncons t of
     Just (c, rest) -> T.cons (toUpper c) rest
     Nothing -> t
 
-imsg2doc :: (IsGameData (GameData g), Monad m) => IndentedMessages -> PPT g m Doc
-imsg2doc msgs = do
-    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False (saysNot rm) (isUnread rm) []) <$> messageText rm) msgs
+-- | Write lines out as a wiki list.
+imsg2doc :: (IsGameData (GameData g), Monad m) => Lines -> PPT g m Doc
+imsg2doc = imsg2docAt 1
+
+-- | As 'imsg2doc', for a list whose outermost lines are written at the level
+-- given rather than at the first: one that goes on under an item the caller
+-- writes for itself.
+imsg2docAt :: (IsGameData (GameData g), Monad m) => Int -> Lines -> PPT g m Doc
+imsg2docAt level msgs = do
+    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False (saysNot rm) (isUnread rm) []) <$> messageText rm) (levelled level msgs)
     return . PP.vsep $
         [ PP.hsep [Doc.strictText (listMarks (saidLevel line)), Doc.strictText (saidText line)]
         | line <- saidFlat (rollUpStates False (rollUpHeaders (markAnyOfStates False (saidTree said)))) ]
@@ -6201,11 +6238,12 @@ listMarks i
 -- | One line as it is to be written out: how deep it stands, what it says, what
 -- kind of line it is, and the lines that stand under it.
 --
--- The handlers hand their lines over as a flat list, each with the level it is
--- written at. 'saidTree' puts each line under the one it stands beneath, and
--- everything that draws lines together works on that, so that "the line this
--- one stands under" and "a line with nothing under it" are read off the tree
--- rather than worked out again from the levels each time.
+-- The handlers hand their lines over each with its own lines under it ('Line'),
+-- but an effect box and the few lines written out of step with the list around
+-- them say where they are written and not what they stand under. So the lines
+-- are first given the levels they are written at ('levelled'), and 'saidTree'
+-- then puts each under the one it is written beneath, which is what the reader
+-- sees. Everything that draws lines together works on that.
 data SaidLine = SaidLine
     { saidLevel :: Int
     , saidText :: Text
@@ -6390,11 +6428,15 @@ oneState line = case T.breakOn stateOpen line of
 -- groups.
 -- | One entry of an html list: a message on its own, or an effect box together
 -- with the lines it lists and the message that closes it.
-data HtmlItem = HtmlMsg ScriptMessage | HtmlBox ScriptMessage IndentedMessages [ScriptMessage]
+data HtmlItem = HtmlMsg ScriptMessage | HtmlBox ScriptMessage [(Int, ScriptMessage)] [ScriptMessage]
 
-imsg2doc_html :: forall g m. (IsGameData (GameData g), Monad m) => IndentedMessages -> PPT g m Doc
-imsg2doc_html [] = return mempty
-imsg2doc_html msgs
+imsg2doc_html :: forall g m. (IsGameData (GameData g), Monad m) => Lines -> PPT g m Doc
+imsg2doc_html = levelled2html . levelled 1
+
+-- | 'imsg2doc_html' for messages already given the levels they are written at.
+levelled2html :: forall g m. (IsGameData (GameData g), Monad m) => [(Int, ScriptMessage)] -> PPT g m Doc
+levelled2html [] = return mempty
+levelled2html msgs
     | base > 0  = PP.enclose "<ul>" "</ul>" <$> items base grouped
     | otherwise = items base grouped
     where
@@ -6416,7 +6458,7 @@ imsg2doc_html msgs
         -- an argument of that call, so a list item opened or closed in the
         -- middle would break the call apart. The run stands at the level of
         -- whatever came before it, which is what it belongs beside.
-        group :: Int -> IndentedMessages -> [(Int, HtmlItem)]
+        group :: Int -> [(Int, ScriptMessage)] -> [(Int, HtmlItem)]
         group _ [] = []
         group lvl ((_, msg@MsgEffectBox {}) : rest) =
             let (inner, after) = break (isBoxEnd . snd) rest
@@ -6431,7 +6473,7 @@ imsg2doc_html msgs
         entry (HtmlMsg msg) = message msg
         entry (HtmlBox msg inner end) = do
             headd <- message msg
-            innerd <- imsg2doc_html inner
+            innerd <- levelled2html inner
             endd <- mconcat <$> mapM message end
             return (headd <> innerd <> endd)
 

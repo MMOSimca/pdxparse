@@ -26,15 +26,15 @@ import qualified Data.Text as T
 import Abstract -- everything
 import qualified Doc -- everything
 import QQ -- everything
-import SettingsTypes (PPT, scope, concatMapM, indentDown, indentUp)
+import SettingsTypes (PPT, scope, concatMapM)
 
 import {-# SOURCE #-} HOI4.Common (ppMany, ppOne)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (conditionsBody, msgToPP, plainMsg)
-import HOI4.Handlers.Ideas (showIdea, showIdeaUnderHeading)
+import HOI4.Handlers.Core (conditionsBody, msgToPP, plainLine, underLast, underLastWritten)
+import HOI4.Handlers.Ideas (showIdea, shownIdea)
 import HOI4.Handlers.Modifiers (modifierMSG, ppDynModBox)
 
 -------------------------------------------------------
@@ -61,7 +61,7 @@ data ScriptChunk
     | TooltipEffectChunk GenericStatement GenericScript
       -- ^ The tooltip saying in a sentence what a run of effects comes to,
       --   and the body of the @effect_tooltip@ standing for those effects.
-    | StateChunk Text IndentedMessages
+    | StateChunk Text Lines
       -- ^ The states a run of scopes names, written out as one, and what the
       --   block every one of them holds comes to.
 
@@ -91,12 +91,10 @@ chunkTooltipEffects = reverse . foldl' addChunk []
 -- -- script spaces its blocks out with tooltips whose text is empty -- the
 -- effects stand where the pair did, as an @effect_tooltip@ on its own does.
 ppTooltipEffectChunk :: (HOI4Info g, Monad m) =>
-    GenericStatement -> GenericScript -> PPT g m IndentedMessages
+    GenericStatement -> GenericScript -> PPT g m Lines
 ppTooltipEffectChunk tt scr = do
     ttmsg <- ppOne tt
-    if null ttmsg
-        then indentDown (ppMany scr)
-        else (ttmsg ++) <$> ppMany scr
+    underLast ttmsg <$> ppMany scr
 
 -- | Group each run of consecutive state scopes that come to the same thing, so
 -- that what befalls all of them is said once with the states named together,
@@ -173,14 +171,19 @@ chunkIdeaSlots = reverse . foldl' addChunk []
 -- the @Custom effect tooltip:@ that an ordinary tooltip is labelled with: what
 -- follows the heading says plainly enough that it is one.
 ppIdeaSlotChunk :: forall g m. (HOI4Info g, Monad m) =>
-    GenericStatement -> [GenericStatement] -> PPT g m IndentedMessages
+    GenericStatement -> [GenericStatement] -> PPT g m Lines
 ppIdeaSlotChunk [pdx| %_ = $key |] ideas@(_:_) = do
     loc <- T.strip <$> getGameL10n key
     -- Without a heading there is nothing for the ideas to be listed under.
     if T.null loc then concatMapM showIdea ideas else do
-        headmsg <- plainMsg loc
-        ideamsg <- concatMapM showIdeaUnderHeading ideas
-        return $ headmsg ++ ideamsg
+        -- An effect box is a block in its own right, so it stands beside the
+        -- heading, while everything shown as a list item belongs under it --
+        -- or under the box, where one has come between.
+        shown <- traverse shownIdea ideas
+        return (foldl' place [plainLine loc []] shown)
+    where
+        place said (Left box) = said ++ box
+        place said (Right listed) = underLast said listed
 ppIdeaSlotChunk tt ideas = concatMapM ppOne (tt : ideas)
 
 -- | Split a script into chunks, grouping each run of consecutive statements
@@ -305,7 +308,7 @@ dynModVarOp _ = Nothing
 -- run is the game's own way of saying which under what conditions, so that
 -- heads the changes instead. Failing one, the modifiers are named together.
 ppDynModChunk :: forall g m. (HOI4Info g, Monad m) =>
-    [GenericStatement] -> [HOI4DynamicModifier] -> Bool -> [(Text, Double)] -> PPT g m IndentedMessages
+    [GenericStatement] -> [HOI4DynamicModifier] -> Bool -> [(Text, Double)] -> PPT g m Lines
 -- The box says which modifier it is, so the announcement would say it twice.
 ppDynModChunk _ [dmod] isSet mods = do
     headmsg <- msgToPP $ if isSet then MsgSetDynamicModifier else MsgModifyDynamicModifier
@@ -319,15 +322,12 @@ ppDynModChunk announcement dmods isSet mods = do
             msgToPP $ if isSet then MsgSetDynamicModifiers (namedTogether names) several
                                else MsgModifyDynamicModifiers (namedTogether names) several
         else concatMapM ppOne announcement
-    modmsg <- indentUp (fold <$> traverse (modifierMSG False "" . modStmt) mods)
+    modmsg <- fold <$> traverse (modifierMSG False "" . modStmt) mods
     -- The changes stand under the last line of the announcement -- the tooltip
     -- ending in "by:" -- which may itself stand under a branch, so that a lone
     -- change folds onto the line announcing it the way the wiki writes any
     -- heading over a single line.
-    let under = case (reverse headmsg, modmsg) of
-            ((lvl, _) : _, (first, _) : _) -> lvl + 1 - first
-            _ -> 0
-    return (headmsg ++ [(lvl + under, msg) | (lvl, msg) <- modmsg])
+    return (underLastWritten headmsg modmsg)
 
 modStmt :: (Text, Double) -> GenericStatement
 modStmt (key, val) = Statement (GenericLhs key []) OpEq (FloatRhs val)

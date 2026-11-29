@@ -48,7 +48,7 @@ import qualified Doc -- everything
 import MessageTools (iquotes, typewriterText, colourPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, withCurrentIndent, LocArg (..))
+import SettingsTypes (PPT, LocArg (..))
 import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
@@ -293,17 +293,17 @@ setRule :: forall g m. (HOI4Info g, Monad m) =>
     (Double -> ScriptMessage) -- ^ Message to use as the block header
     -> StatementHandler g m
 setRule header [pdx| %_ = @scr |]
-    = withCurrentIndent $ \i -> do
+    = do
         -- @desc@ names a piece of text the game shows in place of the wording a
         -- rule would otherwise be given. It is not a rule and is not one of the
         -- ones counted.
         let (_, rules) = extractStmt (matchLhsText "desc") scr
         rules_pp'd <- ppRules rules
         let numrules = fromIntegral $ length rules
-        return ((i, header numrules) : rules_pp'd)
+        return [Line (header numrules) rules_pp'd]
     where
-        ppRules :: GenericScript -> PPT g m IndentedMessages
-        ppRules scr = indentUp (concat <$> mapM ppRule scr)
+        ppRules :: GenericScript -> PPT g m Lines
+        ppRules scr = concat <$> mapM ppRule scr
         ppRule :: StatementHandler g m
         ppRule stmt@[pdx| $lhs = ?yn |] =
             case yn of
@@ -351,9 +351,8 @@ setCapital msg stmt = withFlag msg stmt
 
 setPopularities :: (HOI4Info g, Monad m) => StatementHandler g m
 setPopularities [pdx| %_ = @scr |] = do
-    basemsg <- msgToPP MsgSetPopularities
-    popmsg <- fold <$> indentUp (traverse getpops scr)
-    return $ basemsg ++ popmsg
+    popmsg <- fold <$> traverse getpops scr
+    return [Line MsgSetPopularities popmsg]
     where
         getpops stmt@[pdx| $ideo = !num |] = do
             ideoloc <- getGameL10n ideo
@@ -445,18 +444,17 @@ setPowerBalance stmt@[pdx| %_ = @scr |] =
             boploc <- getGameL10n bopid
             leftloc <- traverse getGameL10n mleft
             rightloc <- traverse getGameL10n mright
-            basemsg <- msgToPP (MsgSetPowerBalance boploc bopid)
             valmsg <- case mvalue of
-                Just val -> indentUp (msgToPP (MsgSetPowerBalanceValue val))
+                Just val -> msgToPP (MsgSetPowerBalanceValue val)
                 Nothing -> return []
             sidemsg <- case (leftloc, rightloc) of
                 (Nothing, Nothing) -> return []
-                _ -> indentUp (msgToPP (MsgSetPowerBalanceSides
-                        (fromMaybe "" leftloc) (fromMaybe "" rightloc)))
+                _ -> msgToPP (MsgSetPowerBalanceSides
+                        (fromMaybe "" leftloc) (fromMaybe "" rightloc))
             defmsg <- if isdefault
-                then indentUp (msgToPP MsgSetPowerBalanceDefault)
+                then msgToPP MsgSetPowerBalanceDefault
                 else return []
-            return (basemsg ++ valmsg ++ sidemsg ++ defmsg)
+            return [Line (MsgSetPowerBalance boploc bopid) (valmsg ++ sidemsg ++ defmsg)]
         _ -> preStatement stmt
     where
         addLine (i, v, l, r, d) [pdx| id = $bopid |] = (Just bopid, v, l, r, d)
@@ -529,18 +527,18 @@ addPowerBalanceModifier :: forall g m. (HOI4Info g, Monad m) => StatementHandler
 addPowerBalanceModifier stmt@[pdx| %_ = @scr |] =
     pp_ta (parseTA "id" "modifier" scr)
     where
-        pp_ta :: TextAtom -> PPT g m IndentedMessages
+        pp_ta :: TextAtom -> PPT g m Lines
         pp_ta ta = case (ta_what ta, ta_atom ta) of
             (Just idpob, Just modi) -> do
                 mmod <- HM.lookup modi <$> getModifiers
                 midpob_loc <- getGameL10nIfPresent idpob
                 let idpob_loc = fromMaybe (typewriterText idpob) midpob_loc
                 case mmod of
-                    Just mod -> withCurrentIndent $ \i -> do
-                        effect <- fold <$> indentUp (traverse (modifierMSG False "") (modEffects mod))
+                    Just mod -> do
+                        effect <- fold <$> traverse (modifierMSG False "") (modEffects mod)
                         let name = modLocName mod
                             locName = maybe (typewriterText modi) (Doc.doc2text . iquotes) name
-                        return ((i, MsgAddPowerBalanceModifier idpob_loc idpob locName modi) : effect)
+                        return [Line (MsgAddPowerBalanceModifier idpob_loc idpob locName modi) effect]
                     _ -> trace ("add_power_balance_modifier: Modifier " ++ T.unpack modi ++ " not found") $ preStatement stmt
             _-> preStatement stmt
 addPowerBalanceModifier stmt = warn (UnknownSection "add_power_balance_modifier" stmt) $ preStatement stmt

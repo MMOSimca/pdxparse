@@ -29,7 +29,7 @@ import Abstract -- everything
 import QQ (pdx)
 import SettingsTypes ( PPT, Settings (..){-, Game (..)-}
                      {-, IsGame (..)-}, IsGameData (..), IsGameState (..), GameState
-                     , withCurrentFile, withCurrentIndent
+                     , withCurrentFile
                      , hoistErrors
                      , getGameInterfaceNamed)
 import ParseWarnings
@@ -299,7 +299,7 @@ writeHOI4DynamicModifiers = do
                         let docloc = Doc.strictText locd
                         return $ mconcat [docloc, PP.line]
                     _ -> return ""
-            eff <- withCurrentIndent $ \_ -> do imsg2doc . fold =<< traverse (modifierMSG False "") (dmodEffects mod)
+            eff <- imsg2doc . fold =<< traverse (modifierMSG False "") (dmodEffects mod)
             return $ mconcat
                 [ "|- style=\"vertical-align:top;\"", PP.line
                 , "| ", Doc.strictText icon, PP.line

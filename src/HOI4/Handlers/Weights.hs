@@ -19,7 +19,6 @@ import Data.List (intersperse)
 import Data.Maybe
 import qualified Data.Text as T
 
-import Control.Arrow (first)
 
 import qualified Text.PrettyPrint.Leijen.Text as PP
 
@@ -29,9 +28,9 @@ import qualified Doc -- everything
 import MessageTools (plural, boldText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, withCurrentIndentZero)
+import SettingsTypes (PPT)
 
-import {-# SOURCE #-} HOI4.Common (ppScript, ppMany)
+import {-# SOURCE #-} HOI4.Common (ppScript, ppScriptAt, ppMany)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
@@ -124,7 +123,7 @@ ppMtth isTriggeredOnly = ppMtth' . foldl' addField newMTTH
                         ,PP.enclose ": '''×" "'''" (Doc.ppFloat factor)
                         ]
                 _ -> do
-                    conditions_pp'd <- indentUp (ppScript conditions)
+                    conditions_pp'd <- ppScriptAt 2 conditions
                     return . mconcat $
                         ["*"
                         ,PP.enclose "'''×" "''':" (Doc.ppFloat factor)
@@ -192,7 +191,7 @@ addAiStrategy stmt = preStatement stmt
 -- AI decision factors
 
 -- | Extract the appropriate message(s) from an @ai_will_do@ clause.
-ppAiWillDo :: (HOI4Info g, Monad m) => AIWillDo -> PPT g m IndentedMessages
+ppAiWillDo :: (HOI4Info g, Monad m) => AIWillDo -> PPT g m Lines
 ppAiWillDo (AIWillDo mbase mods) = do
     mods_pp'd <- fold <$> traverse ppAiMod mods
     let baseWtMsg = maybe MsgNoBaseWeight MsgAIBaseWeight mbase
@@ -201,24 +200,26 @@ ppAiWillDo (AIWillDo mbase mods) = do
 
 -- | Extract the appropriate message(s) from a @modifier@ section within an
 -- @ai_will_do@ clause.
-ppAiMod :: (HOI4Info g, Monad m) => AIModifier -> PPT g m IndentedMessages
+ppAiMod :: (HOI4Info g, Monad m) => AIModifier -> PPT g m Lines
 ppAiMod (AIModifier (Just multiplier) Nothing triggers) = do
     triggers_pp'd <- ppMany triggers
     case triggers_pp'd of
-        [(i, triggerMsg)] -> do
+        [Line triggerMsg []] -> do
             triggerText <- messageText triggerMsg
-            return [(i, MsgAIFactorOneline triggerText multiplier)]
-        _ -> withCurrentIndentZero $ \i -> return $
-            (i, MsgAIFactorHeader multiplier)
-            : map (first succ) triggers_pp'd -- indent up
+            return [Line (MsgAIFactorOneline triggerText multiplier) []]
+        _ -> return (outOfStep (MsgAIFactorHeader multiplier) triggers_pp'd)
 ppAiMod (AIModifier Nothing (Just addition) triggers) = do
     triggers_pp'd <- ppMany triggers
     case triggers_pp'd of
-        [(i, triggerMsg)] -> do
+        [Line triggerMsg []] -> do
             triggerText <- messageText triggerMsg
-            return [(i, MsgAIAddOneline triggerText addition)]
-        _ -> withCurrentIndentZero $ \i -> return $
-            (i, MsgAIAddHeader addition)
-            : map (first succ) triggers_pp'd -- indent up
+            return [Line (MsgAIAddOneline triggerText addition) []]
+        _ -> return (outOfStep (MsgAIAddHeader addition) triggers_pp'd)
 ppAiMod AIModifier {} =
     plainMsg "(missing multiplier/add for this factor)"
+
+-- | A factor's heading over the conditions it goes by. The heading writes its
+-- own list mark and is stood a level out for it, which leaves its conditions
+-- two levels in from where it is written.
+outOfStep :: ScriptMessage -> Lines -> Lines
+outOfStep header conditions = [Shifted (-1) [Line header [Shifted 1 conditions]]]

@@ -22,7 +22,7 @@ import Abstract -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, concatMapM)
+import SettingsTypes (PPT, concatMapM)
 import StatementUtils -- everything
 
 import HOI4.Localization
@@ -30,7 +30,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 import HOI4.WikiTables (agencyUpgradeBranches)
 
-import HOI4.Handlers.Core (getbaretraits, msgToPP, plainMsg', preStatement, sectionLink)
+import HOI4.Handlers.Core (getbaretraits, msgToPP, plainLine, preStatement, sectionLink, underLast)
 import HOI4.Handlers.Characters (getUnitTraits)
 
 ------------------------------------------------
@@ -45,12 +45,11 @@ addIntel stmt@[pdx| %_ = @scr |] = do
     case mtarget of
         Just [pdx| %_ = ?who |] -> do
             whoflag <- flagText (Just HOI4Country) who
-            header <- msgToPP $ MsgAddIntel whoflag
-            branches <- indentUp (concat <$> traverse ppKind kinds)
-            return $ header ++ branches
+            branches <- concat <$> traverse ppKind kinds
+            return [Line (MsgAddIntel whoflag) branches]
         _ -> preStatement stmt
     where
-        ppKind :: GenericStatement -> PPT g m IndentedMessages
+        ppKind :: GenericStatement -> PPT g m Lines
         ppKind [pdx| $kind = !num |] = do
             kindloc <- getGameL10n (intelKey kind)
             msgToPP $ MsgAddIntelKind kindloc num
@@ -138,12 +137,11 @@ createOperativeLeader stmt@[pdx| %_ = @scr |]
             traitsmsg <- case co_traits co of
                 Just traits -> concatMapM (\t -> do
                     tloc <- getGameL10n t
-                    namemsg <- indentUp $ plainMsg' ("'''" <> tloc <> "'''")
-                    traitmsg <- indentUp $ indentUp $ getUnitTraits t
-                    return $ namemsg : traitmsg
+                    traitmsg <- getUnitTraits t
+                    return [plainLine ("'''" <> tloc <> "'''") traitmsg]
                     ) traits
                 _ -> return []
-            return $ basemsg ++ traitsmsg
+            return $ underLast basemsg traitsmsg
 createOperativeLeader stmt = preStatement stmt
 
 ------------------------------------------

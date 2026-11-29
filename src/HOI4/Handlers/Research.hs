@@ -32,7 +32,7 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp)
+import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import HOI4.Localization
@@ -40,7 +40,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 import HOI4.WikiTables (doctrineFolderIds, doctrineFolders)
 
-import HOI4.Handlers.Core (constantOrNumber, joinClauses, msgToPP, msgToPP', plainMsg', preMessage, preStatement, sectionLink)
+import HOI4.Handlers.Core (constantOrNumber, joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink)
 
 --------------------
 -- add_tech_boost --
@@ -81,7 +81,7 @@ addTechBonus stmt@[pdx| %_ = @scr |]
             techloc <- getGameL10n tech
             return atb { tb_technology = oldtech ++ [techloc] }
         addLine atb stmt = warn (UnknownSection "add_tech_bonus" stmt) (return atb)
-        pp_atb :: AddTechBonus -> PPT g m IndentedMessages
+        pp_atb :: AddTechBonus -> PPT g m Lines
         pp_atb atb = do
             -- What the bonus goes towards has a page of the wiki to itself,
             -- whether script named a whole category of research or a single
@@ -118,9 +118,7 @@ addBreakthrough headmsg linemsg stmt@[pdx| %_ = @scr |] = do
             specloc <- if spec == "all"
                         then return ""
                         else Doc.oneLine <$> getGameL10n spec
-            headpp <- msgToPP headmsg
-            linepp <- indentUp (msgToPP (linemsg specloc amt))
-            return $ headpp ++ linepp
+            return [Line headmsg [Line (linemsg specloc amt) []]]
         _ -> preStatement stmt
 addBreakthrough _ _ stmt = preStatement stmt
 
@@ -192,7 +190,7 @@ addDoctrineCostReduction stmt@[pdx| %_ = @scr |]
         addLine dcr stmt = warn (UnknownSection "doctrine cost reduction" stmt) (return dcr)
         -- What the reduction covers is said in the same breath as the
         -- reduction itself, however many doctrines that is.
-        pp_dcr :: DoctrineCostReduction -> PPT g m IndentedMessages
+        pp_dcr :: DoctrineCostReduction -> PPT g m Lines
         pp_dcr dcr = msgToPP $ MsgAddDoctrineCostReduction
             (dcr_uses dcr)
             (dcr_cost_reduction dcr)
@@ -206,9 +204,9 @@ setTechnology stmt@[pdx| %_ = @scr |] =
             stmt2@[pdx| $tech = !addrm |] -> do
                 mtechloc <- getGameL10nIfPresent tech
                 case mtechloc of
-                    Just techloc -> msgToPP' $ MsgSetTechnology addrm techloc
-                    _ -> msgToPP' $ MsgSetTechnology addrm (typewriterText tech)
-            unknowntechformat -> msgToPP' $ preMessage unknowntechformat)
+                    Just techloc -> return $ Line (MsgSetTechnology addrm techloc) []
+                    _ -> return $ Line (MsgSetTechnology addrm (typewriterText tech)) []
+            unknowntechformat -> return $ Line (preMessage unknowntechformat) [])
             rest
 setTechnology stmt = preStatement stmt
 
@@ -340,16 +338,15 @@ masteryConditions = ["folder", "grand_doctrine", "sub_doctrine", "track"]
 -- goes. A single one is said in the same breath as the effect, and with none at
 -- all the mastery goes to the whole tree.
 masteryTargets :: (HOI4Info g, Monad m) =>
-    (Text -> ScriptMessage) -> [(Text, Text)] -> PPT g m IndentedMessages
+    (Text -> ScriptMessage) -> [(Text, Text)] -> PPT g m Lines
 masteryTargets msg [] = msgToPP (msg "every doctrine")
 masteryTargets msg [cond] = msgToPP . msg =<< masteryTarget cond
 masteryTargets msg conds = do
-    header <- msgToPP (msg "all tracks that:")
-    said <- indentUp (traverse conditionLine (sortOn order conds))
-    return (header ++ said)
+    said <- traverse conditionLine (sortOn order conds)
+    return [Line (msg "all tracks that:") said]
     where
         order (kind, _) = fromMaybe (length masteryConditions) (elemIndex kind masteryConditions)
-        conditionLine (kind, theid) = plainMsg' . conditionText kind =<< doctrineLink kind theid
+        conditionLine (kind, theid) = (\link -> plainLine (conditionText kind link) []) <$> doctrineLink kind theid
         conditionText "folder" link = "Are in the " <> link <> " folder"
         conditionText "grand_doctrine" link = "Have the " <> link <> " grand doctrine"
         conditionText "sub_doctrine" link = "Have the " <> link <> " subdoctrine"

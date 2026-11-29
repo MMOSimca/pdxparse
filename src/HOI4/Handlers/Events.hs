@@ -31,7 +31,7 @@ import qualified Doc -- everything
 import MessageTools (iquotes, typewriterText, plainPc, reducedNum, formatHours)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, concatMapM, getGameInterface, getGameInterfaceIfPresent, LocArg (..))
+import SettingsTypes (PPT, concatMapM, getGameInterface, getGameInterfaceIfPresent, LocArg (..))
 import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
@@ -343,9 +343,8 @@ reduceFocusCompletionCost :: forall g m. (HOI4Info g, Monad m) => StatementHandl
 reduceFocusCompletionCost stmt@[pdx| %_ = @scr |] = case cost of
     Nothing -> preStatement stmt
     Just days -> do
-        basemsg <- msgToPP (MsgReduceFocusCompletionCost days)
-        links <- indentUp (concatMapM focusLink focuses)
-        return (basemsg ++ links)
+        links <- concatMapM focusLink focuses
+        return [Line (MsgReduceFocusCompletionCost days) links]
     where
         (cost, focuses) = foldl' addLine (Nothing, []) scr
         addLine (c, fs) [pdx| cost = !n |] = (Just n, fs)
@@ -358,7 +357,7 @@ reduceFocusCompletionCost stmt = preStatement stmt
 -- the wiki looks the focuses of its page up under ('focusPageTag') and the focus
 -- itself. A focus on no page of the wiki falls back to its icon and name written
 -- out, which is how focuses are named everywhere else.
-focusLink :: (HOI4Info g, Monad m) => Text -> PPT g m IndentedMessages
+focusLink :: (HOI4Info g, Monad m) => Text -> PPT g m Lines
 focusLink theid = do
     focuses <- getNationalFocus
     case HM.lookup theid focuses of

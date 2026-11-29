@@ -82,7 +82,7 @@ holdsInContext holds = (holds /=) <$> getNegated
 -- | The statement in the game's words, where its entry can be filled in from
 -- the facts, and the handler's own message where it cannot.
 ownOr :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> ScriptMessage -> PPT g m IndentedMessages
+    GenericStatement -> Facts -> ScriptMessage -> PPT g m Lines
 ownOr stmt fc msg = maybe (ownMessage fc msg) return =<< gameSentence stmt fc
 
 -- | As 'ownOr', for a handler that may have no message of its own: one for a
@@ -90,20 +90,20 @@ ownOr stmt fc msg = maybe (ownMessage fc msg) return =<< gameSentence stmt fc
 -- game's words fail it -- its key gone from a mod's localization, which the
 -- startup check reports -- the statement is written as script.
 ownOrScript :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> Maybe ScriptMessage -> PPT g m IndentedMessages
+    GenericStatement -> Facts -> Maybe ScriptMessage -> PPT g m Lines
 ownOrScript stmt fc (Just msg) = ownOr stmt fc msg
 ownOrScript stmt fc Nothing = maybe (preStatement stmt) return =<< gameSentence stmt fc
 
 -- | The handler's own message, which says its condition holds: written as it
 -- stands where that is what is wanted, and denied where the condition is to be
 -- written as not holding.
-ownMessage :: (HOI4Info g, Monad m) => Facts -> ScriptMessage -> PPT g m IndentedMessages
+ownMessage :: (HOI4Info g, Monad m) => Facts -> ScriptMessage -> PPT g m Lines
 ownMessage fc = ownLines fc . msgToPP
 
 -- | As 'ownMessage', for lines a handler writes out its own way: for a form of
 -- the statement the game's wording says less than the handler does about.
 ownLines :: (HOI4Info g, Monad m) =>
-    Facts -> PPT g m IndentedMessages -> PPT g m IndentedMessages
+    Facts -> PPT g m Lines -> PPT g m Lines
 ownLines fc render = do
     holding <- holdsInContext (fcHolds fc)
     written <- withNegated False render
@@ -112,7 +112,7 @@ ownLines fc render = do
 -- | The statement in the game's words, if it has an entry and the facts are
 -- enough to fill that in.
 gameSentence :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> PPT g m (Maybe IndentedMessages)
+    GenericStatement -> Facts -> PPT g m (Maybe Lines)
 gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     Nothing -> return Nothing
     Just e -> do
@@ -155,7 +155,7 @@ gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
 -- | The handler's own message for the statement, with the text the game puts in
 -- front of such a line -- the "Not:" in front of a flag -- put in front of it.
 prefixed :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> ScriptMessage -> PPT g m IndentedMessages
+    GenericStatement -> Facts -> ScriptMessage -> PPT g m Lines
 prefixed stmt fc msg = statementEntry stmt >>= \mentry -> case mentry of
     Just e | Prefix holds fails <- gtWording e -> do
         holding <- holdsInContext (fcHolds fc)

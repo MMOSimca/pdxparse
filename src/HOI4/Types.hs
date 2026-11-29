@@ -151,7 +151,6 @@ data HOI4Data = HOI4Data {
 data HOI4State = HOI4State {
         hoi4scopeStack :: [HOI4Scope]
     ,   hoi4currentFile :: Maybe FilePath
-    ,   hoi4currentIndent :: Maybe Int
     ,   hoi4IsInEffect :: Bool
     -- | Scripted effects and triggers whose bodies are being written out around
     -- the statement in hand, innermost first, so that one that comes round to

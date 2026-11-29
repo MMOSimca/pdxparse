@@ -89,7 +89,7 @@ withLocAtom' = locAtom . Just
 -- | Generic handler for a statement whose RHS is a localizable atom.
 withLocAtom :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
-    -> GenericStatement -> PPT g m IndentedMessages
+    -> GenericStatement -> PPT g m Lines
 withLocAtom msg = withLocAtom' msg id
 
 -- | As 'withLocAtom'', for a statement the game-text table words in every form
@@ -150,7 +150,7 @@ withLocAtomKey' _ _ stmt = preStatement stmt
 -- and need to use the
 withLocAtomKey :: (HOI4Info g, Monad m) =>
     (Text -> Text -> ScriptMessage)
-    -> GenericStatement -> PPT g m IndentedMessages
+    -> GenericStatement -> PPT g m Lines
 withLocAtomKey msg = withLocAtomKey' msg id
 
 -- | Generic handler for a statement whose RHS is a localizable atom, where we
@@ -299,7 +299,7 @@ compareAtom _ _ _ _ stmt = preStatement stmt
 -- where the table has them, and otherwise in the handler's own message if it
 -- has one.
 compared :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Comparison -> Double -> Maybe ScriptMessage -> PPT g m IndentedMessages
+    GenericStatement -> Comparison -> Double -> Maybe ScriptMessage -> PPT g m Lines
 compared stmt comparison n = ownOrScript stmt ((facts [(SlotNumber, LocNum n)]) { fcCompare = Just comparison })
 
 numericCompareCompound :: (HOI4Info g, Monad m) =>
@@ -400,7 +400,7 @@ tabledBool stmt = maybe (preStatement stmt) return =<< boolAtom Nothing stmt
 withBool' :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> GenericStatement
-        -> PPT g m (Maybe IndentedMessages)
+        -> PPT g m (Maybe Lines)
 withBool' = boolAtom . Just
 
 -- A condition written @= no@ is said as not holding, and under a @NOT@ either is
@@ -408,7 +408,7 @@ withBool' = boolAtom . Just
 -- otherwise by the handler's own message, which says either itself. A handler
 -- with no message of its own writes the statement as script there.
 boolAtom :: (HOI4Info g, Monad m) =>
-    Maybe (Bool -> ScriptMessage) -> GenericStatement -> PPT g m (Maybe IndentedMessages)
+    Maybe (Bool -> ScriptMessage) -> GenericStatement -> PPT g m (Maybe Lines)
 boolAtom mmsg stmt@[pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
     = do negated <- getNegated
          let holds = T.toCaseFold yn == "yes"

@@ -4,6 +4,7 @@ Description : Message handler for Europa Hearts of Iron IV
 -}
 module HOI4.Common (
         ppScript
+    ,   ppScriptAt
     ,   ppStatement
     ,   ppMtth
     ,   ppOne
@@ -80,16 +81,19 @@ getResourceNames = do
 -- | Format a script as wiki text.
 ppScript :: (HOI4Info g, Monad m) =>
     GenericScript -> PPT g m Doc
-ppScript [] = return "(Nothing)"
-ppScript script = imsg2doc =<< ppMany script
+ppScript = ppScriptAt 1
+
+-- | As 'ppScript', for a script listed under a line the caller writes for
+-- itself: its outermost lines are written at the level given.
+ppScriptAt :: (HOI4Info g, Monad m) =>
+    Int -> GenericScript -> PPT g m Doc
+ppScriptAt _ [] = return "(Nothing)"
+ppScriptAt level script = imsg2docAt level =<< ppMany script
 
 -- | Format a single statement as wiki text.
 ppStatement :: (HOI4Info g, Monad m) =>
     GenericStatement -> PPT g m Doc
-ppStatement statement = imsg2doc =<< ppIndent statement
-
-ppIndent :: (Monad m, HOI4Info g) => GenericStatement -> PPT g m IndentedMessages
-ppIndent stmt = indentUp $ ppOne stmt
+ppStatement statement = imsg2doc =<< ppOne statement
 
 -- | A flag where an (icon, text) pair is asked for: no icon, just the flag.
 flagNoIcon :: (HOI4Info g, Monad m) => Text -> PPT g m (Text,Text)
@@ -97,24 +101,22 @@ flagNoIcon = fmap (mempty,) . flagText (Just HOI4Country)
 
 -- | Extract the appropriate message(s) from a script. Statements are handled
 -- one at a time, except for the runs of them that only make sense together.
-ppMany :: (HOI4Info g, Monad m) => GenericScript -> PPT g m IndentedMessages
+ppMany :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Lines
 ppMany scr = do
     -- The list joins its items the way the statement heading it said it would,
     -- and a list written inside one of its items joins its own as all holding
     -- unless its own heading says otherwise.
     junction <- getPendingJunction
     withJunction junction $ withPendingJunction AllOf $
-        indentUp (concat <$> (mapM ppChunk =<< chunkScript scr))
+        concat <$> (mapM ppChunk =<< chunkScript scr)
 
 -- | Extract the appropriate message(s) from one chunk of a script.
-ppChunk :: (HOI4Info g, Monad m) => ScriptChunk -> PPT g m IndentedMessages
+ppChunk :: (HOI4Info g, Monad m) => ScriptChunk -> PPT g m Lines
 ppChunk (PlainStmt stmt) = ppOne stmt
 ppChunk (DynModChunk tts dmods isSet mods) = ppDynModChunk tts dmods isSet mods
 ppChunk (IdeaSlotChunk tt ideas) = ppIdeaSlotChunk tt ideas
 ppChunk (TooltipEffectChunk tt scr) = ppTooltipEffectChunk tt scr
-ppChunk (StateChunk states block_pp) = do
-    header <- msgToPP (MsgState states)
-    return (header ++ block_pp)
+ppChunk (StateChunk states block_pp) = return [Line (MsgState states) block_pp]
 
 -- | Write out what a block in a character's scope comes to. Script says who it
 -- is about once and then everything it does to them, and where that comes to a
@@ -124,19 +126,17 @@ ppChunk (StateChunk states block_pp) = do
 -- Anything longer keeps the heading, and so does a line that is not a statement
 -- about the person: a @<pre>@ has to keep a line of its own to be seen, and a
 -- heading of its own would be left hanging.
-foldCharacter :: (HOI4Info g, Monad m) => Text -> IndentedMessages -> PPT g m IndentedMessages
-foldCharacter name msgs@[(_, msg)] = do
+foldCharacter :: (HOI4Info g, Monad m) => Text -> Lines -> PPT g m Lines
+foldCharacter name msgs@[Line msg []] = do
     text <- T.strip <$> messageText msg
-    -- The line stands where the heading would have, not where the message it is
-    -- made from stood, which was a level further in.
     if isClause text && isThirdPerson text
         then plainMsg ("'''" <> name <> "''' " <> lowerFirst text)
-        else heading name msgs
-foldCharacter name msgs = heading name msgs
+        else return (heading name msgs)
+foldCharacter name msgs = return (heading name msgs)
 
 -- | The character's name as a heading, with what happens to them under it.
-heading :: (HOI4Info g, Monad m) => Text -> IndentedMessages -> PPT g m IndentedMessages
-heading name msgs = (: msgs) <$> plainMsg' (name <> ":")
+heading :: Text -> Lines -> Lines
+heading name msgs = [plainLine (name <> ":") msgs]
 
 -- | The number of statements in a script, counting the ones nested inside
 -- compound statements as well.
@@ -157,7 +157,7 @@ scriptSize = sum . map stmtSize
 -- not written out here leaves only the call to be read, and under a @NOT@ that
 -- is denied as it stands.
 ppScriptedBlock :: (HOI4Info g, Monad m) =>
-    Text -> Text -> GenericStatement -> GenericStatement -> PPT g m IndentedMessages
+    Text -> Text -> GenericStatement -> GenericStatement -> PPT g m Lines
 ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
     negated <- getNegated
     expanding <- getExpandedBlocks
@@ -176,21 +176,19 @@ ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
         limit <- gets (inlineScriptLimit . getSettings)
         collapse <- gets (collapseLargeScripts . getSettings)
         if scriptSize scr <= limit then do
-            -- Small enough to read as part of the script around it. 'ppMany'
-            -- indents what it writes, and there is nothing here for it to be
-            -- indented under, so take that step back off. With no heading of
-            -- its own, the body stands among the items of the list the call is
+            -- Small enough to read as part of the script around it. With no
+            -- heading of its own, the body stands among the items of the list
+            -- the call is
             -- written in, so where that list does not ask for all of its items
             -- to hold -- an @OR@, a count -- a body that comes to several lines
             -- is one item of it, and they stand together under a heading asking
             -- for all of them.
             junction <- getJunction
             body <- withNegated (negated /= callSaysNo stmt) $
-                withExpandedBlock name (indentDown (conditionsBody scr))
-            withCurrentIndent $ \i -> return $
-                if junction /= AllOf && length (filter ((== i) . fst) body) > 1
-                    then (i, MsgAnd) : [ (l + 1, m) | (l, m) <- body ]
-                    else body
+                withExpandedBlock name (conditionsBody scr)
+            return $ if junction /= AllOf && length body > 1
+                then [Line MsgAnd body]
+                else body
         else if not collapse then
             -- Too long, and unfolding blocks are not wanted on this wiki. The
             -- call is all there is left to say which block was passed over, so
@@ -208,12 +206,7 @@ ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
             case body of
                 [] -> plainStatement what stmt
                 _ -> do
-                    -- The body starts at whatever level the call happened to be
-                    -- written at, and 'imsg2doc_html' writes a list only for
-                    -- messages above level zero, so stand it on a level of its
-                    -- own.
-                    let base = minimum (map fst body)
-                    bodyDoc <- imsg2doc_html [(i - base + 1, msg) | (i, msg) <- body]
+                    bodyDoc <- imsg2doc_html body
                     plainMsg $ mconcat
                         [ what, typewriterText (Doc.doc2text (genericStatement2doc stmt)), " "
                         , "<div class=\"mw-collapsible mw-collapsed\""
@@ -232,7 +225,7 @@ callSaysNo _ = False
 
 -- | What a statement's handler wrote, denied where it stands under a @NOT@.
 deniedUnderNot :: (HOI4Info g, Monad m) =>
-    Bool -> PPT g m IndentedMessages -> PPT g m IndentedMessages
+    Bool -> PPT g m Lines -> PPT g m Lines
 deniedUnderNot negated action
     | negated = negationFallback =<< withNegated False action
     | otherwise = action
@@ -1197,7 +1190,7 @@ iteratorPairs = HM.fromList (pairs ++ [ (b, a) | (a, b) <- pairs ])
 -- the game's, by its own handler, with the English of its line edited, or under
 -- a heading denying it.
 reportNegation :: (HOI4Info g, Monad m) =>
-    GenericStatement -> NegationSupport -> IndentedMessages -> PPT g m ()
+    GenericStatement -> NegationSupport -> Lines -> PPT g m ()
 reportNegation stmt support msgs = do
     report <- gets (reportGameText . getSettings)
     when report $ withCurrentFile $ \file ->
@@ -1207,7 +1200,7 @@ reportNegation stmt support msgs = do
             Statement (GenericLhs label _) _ _ -> label
             Statement (IntLhs n) _ _ -> T.pack (show n)
             _ -> "?"
-        how = case (support, isBlock, map snd msgs) of
+        how = case (support, isBlock, map snd (levelled 1 msgs)) of
             (Neutral, _, _) -> "neutral"
             (Native, True, _) -> "block"
             (_, _, MsgGameText { scriptMessageKey = key, scriptMessageNegated = True } : _) -> "key\t" <> key
@@ -1227,7 +1220,7 @@ ppOne' :: (HOI4Info g, Monad m) =>
     GenericStatement
     -> Lhs lhs
     -> Rhs Void Void
-    -> PPT g m IndentedMessages
+    -> PPT g m Lines
 ppOne' stmt lhs rhs = case lhs of
     GenericLhs label _ -> case Tr.lookup (TE.encodeUtf8 (T.toLower label)) ppHandlers of
         Just handler -> handler stmt
@@ -1235,22 +1228,22 @@ ppOne' stmt lhs rhs = case lhs of
         Nothing -> if isTag label
              then case rhs of
                 CompoundRhs scr ->
-                    withCurrentIndent $ \_ -> do -- force indent level at least 1
-                        lflag <- plainMsg' . (<>"<!-- " <> label <> " -->" <>":") =<< flagText (Just HOI4Country) label
+                    do
+                        lflag <- (<>"<!-- " <> label <> " -->" <>":") <$> flagText (Just HOI4Country) label
                         scriptMsgs <- scope HOI4Country $
                             withThisIdent (Just (ScopeValTag label)) $ conditionsBody scr
-                        return (lflag : scriptMsgs)
+                        return [plainLine lflag scriptMsgs]
                 _ -> preStatement stmt
              else case rhs of
                 CompoundRhs scr -> do
                     characters <- getCharacters
                     case lookupCharacter label characters of
-                        Just charid -> withCurrentIndent $ \_ -> do  -- force indent level at least 1
+                        Just charid -> do
                             scriptMsgs <- withCurrentCharacter label $
                                             scope HOI4ScopeCharacter $ conditionsBody scr
                             foldCharacter (cha_loc_name charid) scriptMsgs
                         _
-                            | any (`T.isSuffixOf` label) [".owner",".OWNER",".Owner"] -> withCurrentIndent $ \_ -> do -- force indent level at least 1
+                            | any (`T.isSuffixOf` label) [".owner",".OWNER",".Owner"] -> do
                                     let labelstrip
                                             | ".owner" `T.isSuffixOf` label = fromMaybe "<!--CHECK SCRIPT-->" (T.stripSuffix ".owner" label)
                                             | ".Owner" `T.isSuffixOf` label = fromMaybe "<!--CHECK SCRIPT-->" (T.stripSuffix ".Owner" label)
@@ -1262,9 +1255,8 @@ ppOne' stmt lhs rhs = case lhs of
                                         else do
                                             mstate <- eGetState (Left labelstrip)
                                             return $ fromMaybe "<!--CHECK SCRIPT-->" mstate
-                                    lowner <- msgToPP' $ MsgOwnerOfSCOPE stateloc
                                     scriptMsgs <- scope HOI4Country $ conditionsBody scr
-                                    return (lowner : scriptMsgs)
+                                    return [Line (MsgOwnerOfSCOPE stateloc) scriptMsgs]
                             | otherwise -> preStatement stmt
                 GenericRhs t []
                     | T.toLower t == "no"|| T.toLower t == "yes" -> do
@@ -1297,10 +1289,9 @@ ppOne' stmt lhs rhs = case lhs of
         case rhs of
             CompoundRhs scr -> do
                         state_loc <- getStateLoc n
-                        header <- msgToPP (MsgState state_loc)
                         scriptMsgs <- scope HOI4ScopeState $
                             withThisIdent (Just (ScopeValState n)) $ conditionsBody scr
-                        return (header ++ scriptMsgs)
+                        return [Line (MsgState state_loc) scriptMsgs]
             _ -> preStatement stmt
     CustomLhs _ -> preStatement stmt
 

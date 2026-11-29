@@ -12,7 +12,7 @@ module HOI4.Handlers.Ideas (
     ,   handleIdeas
     ,   tabledIdeas
     ,   showIdea
-    ,   showIdeaUnderHeading
+    ,   shownIdea
     ) where
 
 import qualified Data.HashMap.Strict as HM
@@ -27,8 +27,7 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, getCurrentIndent, withCurrentIndent
-                     , withCurrentIndentCustom, concatMapM, getGameInterfaceNamed
+import SettingsTypes (PPT, concatMapM, getGameInterfaceNamed
                      , getGameInterfaceIfPresent, LocArg (..))
 
 import {-# SOURCE #-} HOI4.Common (ppOne)
@@ -37,7 +36,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainMsg', preStatement, thisContext)
+import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainLine, preStatement, thisContext)
 import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOrScript)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..))
 import HOI4.Handlers.Industry (mioTooltip)
@@ -76,7 +75,7 @@ handleSwapIdeas :: forall g m. (HOI4Info g, Monad m) =>
 handleSwapIdeas stmt@[pdx| %_ = @scr |]
     = pp_si (parseTA "add_idea" "remove_idea" scr)
     where
-        pp_si :: TextAtom -> PPT g m IndentedMessages
+        pp_si :: TextAtom -> PPT g m Lines
         pp_si ta = case (ta_what ta, ta_atom ta) of
             (Just what, Just atom) -> do
                 add_loc <- handleIdeaWithEffects True what
@@ -110,8 +109,8 @@ handleSwapIdeas stmt = preStatement stmt
 ppIdeaMsg :: (HOI4Info g, Monad m) =>
     (Text -> Text -> Text -> Text -> ScriptMessage)
     -> GenericStatement
-    -> Maybe (Text, Text, Text, Text, Maybe IndentedMessages)
-    -> PPT g m IndentedMessages
+    -> Maybe (Text, Text, Text, Text, Maybe Lines)
+    -> PPT g m Lines
 ppIdeaMsg _ stmt Nothing = preStatement stmt
 ppIdeaMsg msg _ (Just (category, ideaIcon, ideaKey, idea_loc, meffectbox)) = do
     idmsg <- msgToPP $ msg category ideaIcon ideaKey idea_loc
@@ -196,12 +195,10 @@ ideasAtom addIdea mmsg stmt@[pdx| $lhs = %idea |] = case idea of
         | Just msg <- mmsg -> ownLines (facts []) $ do
             ideashandle <- mapM (handleIdea addIdea . getbareidea) ideas
             let ideashandled = catMaybes ideashandle
-                ideasmsgd :: [(Text, Text, Text, Text, Maybe IndentedMessages)] -> PPT g m [IndentedMessages]
+                ideasmsgd :: [(Text, Text, Text, Text, Maybe Lines)] -> PPT g m [Lines]
                 ideasmsgd ihs = mapM (\ih ->
                         let (category, ideaIcon, ideaKey, idea_loc, effectbox) = ih in
-                        withCurrentIndent $ \i -> case effectbox of
-                                Just boxNS -> return ((i, msg category ideaIcon ideaKey idea_loc):boxNS)
-                                _-> return [(i, msg category ideaIcon ideaKey idea_loc)]
+                        return (Line (msg category ideaIcon ideaKey idea_loc) [] : fromMaybe [] effectbox)
                             ) ihs
             ideasmsgdd <- ideasmsgd ideashandled
             return $ mconcat ideasmsgdd
@@ -211,7 +208,7 @@ ideasAtom addIdea mmsg stmt@[pdx| $lhs = %idea |] = case idea of
     where
         -- The game words an idea by the category it is filed under, and the
         -- wiki names it by its picture and name.
-        ideaLine :: Text -> PPT g m IndentedMessages
+        ideaLine :: Text -> PPT g m Lines
         ideaLine name = do
             mslot <- ideaSlot name
             mfound <- handleIdea addIdea name
@@ -232,7 +229,7 @@ getbareidea _ = "<!-- Check Script -->"
 
 handleIdea :: (HOI4Info g, Monad m) =>
         Bool -> Text ->
-           PPT g m (Maybe (Text, Text, Text, Text, Maybe IndentedMessages))
+           PPT g m (Maybe (Text, Text, Text, Text, Maybe Lines))
 handleIdea = handleIdea' False
 
 -- | As 'handleIdea', for an idea named for what it grants rather than to say
@@ -242,7 +239,7 @@ handleIdea = handleIdea' False
 -- the swap does, so it is written out whatever kind of idea it is.
 handleIdeaWithEffects :: (HOI4Info g, Monad m) =>
         Bool -> Text ->
-           PPT g m (Maybe (Text, Text, Text, Text, Maybe IndentedMessages))
+           PPT g m (Maybe (Text, Text, Text, Text, Maybe Lines))
 handleIdeaWithEffects = handleIdea' True
 
 -- | The category an idea is filed under, or the slot an advisor's idea fills,
@@ -264,7 +261,7 @@ lookupAnyCase name table = HM.lookup name table <|>
 
 handleIdea' :: (HOI4Info g, Monad m) =>
         Bool -> Bool -> Text ->
-           PPT g m (Maybe (Text, Text, Text, Text, Maybe IndentedMessages))
+           PPT g m (Maybe (Text, Text, Text, Text, Maybe Lines))
 handleIdea' always addIdea ide = do
     ides <- getIdeas
     charto <- getCharToken
@@ -321,17 +318,14 @@ getIdeaIcon iidea = do
 -- has no such box, since their entry holds little beyond their name and the
 -- trait that comes with the post.
 showIdea :: (HOI4Info g, Monad m) => StatementHandler g m
-showIdea = showIdeaWith id
+showIdea stmt = either id id <$> shownIdea stmt
 
--- | As 'showIdea', for an idea listed under a heading announcing its slot. An
--- effect box is a block in its own right, so it stays at the heading's level,
--- while everything shown as a list item belongs one level under it.
-showIdeaUnderHeading :: (HOI4Info g, Monad m) => StatementHandler g m
-showIdeaUnderHeading = showIdeaWith indentUp
-
-showIdeaWith :: (HOI4Info g, Monad m) =>
-    (PPT g m IndentedMessages -> PPT g m IndentedMessages) -> StatementHandler g m
-showIdeaWith nest stmt@[pdx| %_ = $idea |] = do
+-- | As 'showIdea', saying which way the idea is shown: on the left as an effect
+-- box, which is a block in its own right, and on the right as lines of a list.
+-- Under a heading announcing the idea's slot the two do not stand alike.
+shownIdea :: (HOI4Info g, Monad m) =>
+    GenericStatement -> PPT g m (Either Lines Lines)
+shownIdea stmt@[pdx| %_ = $idea |] = do
     ides <- getIdeas
     charto <- getCharToken
     case HM.lookup idea ides of
@@ -339,21 +333,21 @@ showIdeaWith nest stmt@[pdx| %_ = $idea |] = do
             -- Drawn for the country whose idea it is: see 'handleIdea''.
             idea_loc <- thisContext $ getGameL10n (id_name iidea)
             ideaIcon <- getIdeaIcon iidea
-            thisContext $ modmessage iidea idea_loc (id_id iidea) ideaIcon
+            Left <$> thisContext (modmessage iidea idea_loc (id_id iidea) ideaIcon)
         Nothing -> case HM.lookup idea charto of
-            Just ccharto -> nest $ showAdvisor idea ccharto
+            Just ccharto -> Right <$> showAdvisor idea ccharto
             -- Script also points this at things that are not ideas at all, a
             -- military industrial organization most often. There is nothing to
             -- list for those, but they are localized, so they can at least be
             -- named rather than left as script.
-            Nothing -> nest $ mioTooltip MsgShowMio stmt
-showIdeaWith _ stmt = preStatement stmt
+            Nothing -> Right <$> mioTooltip MsgShowMio stmt
+shownIdea stmt = Left <$> preStatement stmt
 
 -- | Name an advisor, with the trait their post comes with, and list everything
 -- the post grants under them. Which of the modifiers the trait rather than the
 -- advisor's own entry supplies is of no interest on the wiki, so they are shown
 -- as one list.
-showAdvisor :: (HOI4Info g, Monad m) => Text -> HOI4Advisor -> PPT g m IndentedMessages
+showAdvisor :: (HOI4Info g, Monad m) => Text -> HOI4Advisor -> PPT g m Lines
 showAdvisor token adv = do
     let traits = fromMaybe [] (adv_traits adv)
     mloc <- getGameL10nIfPresent (adv_cha_name adv)
@@ -361,21 +355,15 @@ showAdvisor token adv = do
     -- Some trait names are laid out over two lines ("Armor\n(Expert)"), which
     -- would end the list item they are written into.
     traitlocs <- traverse (fmap Doc.oneLine . getGameL10n) traits
-    basemsg <- msgToPP $ MsgShowAdvisor name_loc token (T.intercalate ", " traitlocs)
-    bonusmsg <- indentUp $ do
-        traitmsg <- concatMapM getLeaderTraits traits
-        modmsg <- maybe (return []) handleModifier (adv_modifier adv)
-        resmsg <- maybe (return []) handleResearchBonus (adv_research_bonus adv)
-        return $ traitmsg ++ modmsg ++ resmsg
-    return $ basemsg ++ bonusmsg
+    traitmsg <- concatMapM getLeaderTraits traits
+    modmsg <- maybe (return []) handleModifier (adv_modifier adv)
+    resmsg <- maybe (return []) handleResearchBonus (adv_research_bonus adv)
+    return [Line (MsgShowAdvisor name_loc token (T.intercalate ", " traitlocs))
+                (traitmsg ++ modmsg ++ resmsg)]
 
-modmessage :: forall g m. (HOI4Info g, Monad m) => HOI4Idea -> Text -> Text -> Text -> PPT g m IndentedMessages
+modmessage :: forall g m. (HOI4Info g, Monad m) => HOI4Idea -> Text -> Text -> Text -> PPT g m Lines
 modmessage iidea idea_loc ideaKey ideaIcon = do
-        curind <- getCurrentIndent
-        curindent <- case curind of
-            Just curindt -> return curindt
-            _ -> return 1
-        withCurrentIndentCustom 1 $ \_ -> do
+        do
             ideaDesc <- case id_desc_loc iidea of
                 Just desc -> return $ Doc.nl2br desc
                 _ -> return ""
@@ -388,16 +376,14 @@ modmessage iidea idea_loc ideaKey ideaIcon = do
                     let traitbare = mapMaybe getbaretraits arr
                     concatMapM (\t-> if not namedTraits then getLeaderTraits t else do
                         traitloc <- Doc.oneLine <$> getGameL10n t
-                        namemsg <- plainMsg' ("'''" <> traitloc <> "'''")
-                        traitmsg <- indentUp $ getLeaderTraits t
-                        return $ namemsg : traitmsg) traitbare
+                        traitmsg <- getLeaderTraits t
+                        return [plainLine ("'''" <> traitloc <> "'''") traitmsg]) traitbare
                 _-> return []
             modifier <- maybe (return []) ppOne (id_modifier iidea)
             targeted_modifier <-
                 maybe (return []) (concatMapM handleTargetedModifier) (id_targeted_modifier iidea)
             research_bonus <- maybe (return []) ppOne (id_research_bonus iidea)
             equipment_bonus <- maybe (return []) ppOne (id_equipment_bonus iidea)
-            let boxend = [(0, MsgEffectBoxEnd curindent)]
-            withCurrentIndentCustom curindent $ \_ -> do
-                let ideamods = traitmsg ++modifier ++ targeted_modifier ++ research_bonus ++ equipment_bonus ++ boxend
-                return $ (0, MsgEffectBox idea_loc ideaKey ideaIcon ideaDesc) : ideamods
+            return [Box (MsgEffectBox idea_loc ideaKey ideaIcon ideaDesc)
+                        (traitmsg ++ modifier ++ targeted_modifier ++ research_bonus ++ equipment_bonus)
+                        []]

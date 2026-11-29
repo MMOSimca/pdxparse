@@ -28,7 +28,7 @@ import Abstract -- everything
 import qualified Doc -- everything
 import MessageTools (typewriterText)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, indentDown, concatMapM, LocArg (..), setIsInEffect)
+import SettingsTypes (PPT, concatMapM, LocArg (..), setIsInEffect)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -36,7 +36,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (compoundMessage, msgToPP, negationFallback, plainMsg', preStatement, tooltipText)
+import HOI4.Handlers.Core (compoundMessage, msgToPP, negationFallback, plainLine, preStatement, tooltipText, underLast)
 import HOI4.Handlers.Modifiers (handleModifier, modifierMSG)
 
 -- | Handler for @effect_tooltip@, which shows the effects inside it without
@@ -45,9 +45,9 @@ effectTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
 effectTooltip [pdx| %_ = @scr |]
     -- The tooltip says what the effects inside it would do without doing them,
     -- so what it holds is written where the tooltip itself stood. A line of its
-    -- own would say nothing, and the indent that comes with one would put its
-    -- contents a step further in than the effects standing beside it.
-    = indentDown (ppMany scr)
+    -- own would say nothing, and would put its contents a step further in than
+    -- the effects standing beside it.
+    = ppMany scr
 effectTooltip stmt = preStatement stmt
 
 --------------
@@ -85,8 +85,12 @@ eventOptionTooltip stmt@[pdx| %_ = ?key |] = do
             mfirer <- getRootIdent >>= \case
                 Just val -> return (Just val)
                 Nothing -> fmap ScopeValTag <$> eventFirerTag eid
-            withRootIdent Nothing $ withFromIdent mfirer $ withThisIdent Nothing $
-                setIsInEffect True (ppMany (fromMaybe [] (hoi4opt_effects opt)))
+            -- Script writes the line announcing these effects just before
+            -- this tooltip, as a tooltip of its own, so they are written a
+            -- level in to read as standing under it.
+            fmap (\effects -> [Shifted 1 effects]) $
+                withRootIdent Nothing $ withFromIdent mfirer $ withThisIdent Nothing $
+                    setIsInEffect True (ppMany (fromMaybe [] (hoi4opt_effects opt)))
         _ -> preStatement stmt
     where isNamedKey opt = hoi4opt_name opt == Just key
 eventOptionTooltip stmt = preStatement stmt
@@ -158,7 +162,9 @@ customOverrideTooltip stmt@[pdx| %_ = @scr |] = do
     let (mtooltip, rest) = extractStmt (matchLhsText "tooltip") scr
     ttmsg <- maybe (return []) (tooltipWith MsgTooltip) mtooltip
     script_pp'd <- ppMany rest
-    return $ ttmsg ++ script_pp'd
+    -- With no sentence to stand under, the effects are still written a level
+    -- in, as they always have been.
+    return $ if null ttmsg then [Shifted 1 script_pp'd] else underLast ttmsg script_pp'd
 customOverrideTooltip stmt = preStatement stmt
 
 -- | The text a tooltip's localization key comes to. A key is usually just a key,
@@ -217,9 +223,10 @@ locFormatter fmt token = case fmt of
 -- single list item, so what would otherwise have been the list's own nesting has
 -- to be spelled out. The game asks for a particular indent with an @INDENT@
 -- argument, which wiki markup has no use for.
-messageLines :: (HOI4Info g, Monad m) => IndentedMessages -> PPT g m Text
-messageLines msgs = T.intercalate "\n" <$> traverse line msgs
+messageLines :: (HOI4Info g, Monad m) => Lines -> PPT g m Text
+messageLines said = T.intercalate "\n" <$> traverse line msgs
     where
+        msgs = levelled 0 said
         base = if null msgs then 0 else minimum (map fst msgs)
         line (i, msg) = (T.replicate (2 * max 0 (i - base)) "&nbsp;" <>) . T.strip
                             <$> messageText msg
@@ -227,7 +234,7 @@ messageLines msgs = T.intercalate "\n" <$> traverse line msgs
 -- | What finishing a technology comes to: whatever it makes available, the
 -- modifiers it gives the country, and the stats it improves for the units it
 -- applies to.
-techEffect :: (HOI4Info g, Monad m) => HOI4Technology -> PPT g m IndentedMessages
+techEffect :: (HOI4Info g, Monad m) => HOI4Technology -> PPT g m Lines
 techEffect tech = do
     units <- getUnit
     unittags <- getUnitTag
@@ -258,9 +265,8 @@ techEffect tech = do
         -- of units they apply to, which the game picks out in yellow.
         statBlock [pdx| $what = @scr |] = do
             whatloc <- Doc.oneLine <$> getGameL10n what
-            headmsg <- plainMsg' ("'''" <> whatloc <> "'''")
-            modmsg <- fold <$> indentUp (traverse (modifierMSG False "") scr)
-            return (headmsg : modmsg)
+            modmsg <- fold <$> traverse (modifierMSG False "") scr
+            return [plainLine ("'''" <> whatloc <> "'''") modmsg]
         statBlock stmt = preStatement stmt
 
 -- | The value a tooltip gives for one of the arguments its text is written with,

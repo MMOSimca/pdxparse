@@ -44,7 +44,7 @@ import qualified Doc -- everything
 import MessageTools (plural, iquotes, typewriterText, colourNumSign)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, withCurrentIndent)
+import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import HOI4.Localization
@@ -52,7 +52,7 @@ import HOI4.Messages -- everything
 import HOI4.Templates
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, statedFrom, tooltipText)
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, statedFrom, tooltipText, underLast)
 import HOI4.Handlers.Generic (textAtom, withFlag)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
@@ -419,7 +419,7 @@ startBorderWar stmt@[pdx| %_ = @scr |]
         addLine' _ sbw [pdx| terrain_factor = %_ |] = return sbw
         addLine' _ sbw [pdx| modifier = %_ |] = return sbw
         addLine' _ sbw stmt = warn (UnknownSection "startBorderWar@attdef" stmt) $ return sbw
-        ppSBW :: StartBorderWar -> PPT g m IndentedMessages
+        ppSBW :: StartBorderWar -> PPT g m Lines
         ppSBW sbw = do
             headMsg <- msgToPP $ MsgStartBorderWar (sbw_state_attacker sbw) (sbw_state_defender sbw) (sbw_change_state_after_war sbw)
             bordEventMsgs <- do
@@ -437,14 +437,14 @@ startBorderWar stmt@[pdx| %_ = @scr |]
                 lossdefevt <- getevntloc (sbw_on_loss_defender sbw)
                 cancattevt <- getevntloc (sbw_on_cancel_attacker sbw)
                 cancdefevt <- getevntloc (sbw_on_cancel_defender sbw)
-                msgwinatt <- indentUp $ msgToPP $ MsgTriggerBorderEvent onwinmsg (sbw_on_win_attacker sbw) winattevt attmsg
-                msgwindeff <- indentUp $ msgToPP $ MsgTriggerBorderEvent onwinmsg (sbw_on_win_defender sbw) windefevt defmsg
-                msglossatt <- indentUp $ msgToPP $ MsgTriggerBorderEvent onlossmsg (sbw_on_loss_attacker sbw) lossattevt attmsg
-                msglossdef <- indentUp $ msgToPP $ MsgTriggerBorderEvent onlossmsg (sbw_on_loss_defender sbw) lossdefevt defmsg
-                msgcancatt <- indentUp $ msgToPP $ MsgTriggerBorderEvent oncancelmsg (sbw_on_cancel_attacker sbw) cancattevt attmsg
-                msgcancdef <- indentUp $ msgToPP $ MsgTriggerBorderEvent oncancelmsg (sbw_on_cancel_defender sbw) cancdefevt defmsg
+                msgwinatt <- msgToPP $ MsgTriggerBorderEvent onwinmsg (sbw_on_win_attacker sbw) winattevt attmsg
+                msgwindeff <- msgToPP $ MsgTriggerBorderEvent onwinmsg (sbw_on_win_defender sbw) windefevt defmsg
+                msglossatt <- msgToPP $ MsgTriggerBorderEvent onlossmsg (sbw_on_loss_attacker sbw) lossattevt attmsg
+                msglossdef <- msgToPP $ MsgTriggerBorderEvent onlossmsg (sbw_on_loss_defender sbw) lossdefevt defmsg
+                msgcancatt <- msgToPP $ MsgTriggerBorderEvent oncancelmsg (sbw_on_cancel_attacker sbw) cancattevt attmsg
+                msgcancdef <- msgToPP $ MsgTriggerBorderEvent oncancelmsg (sbw_on_cancel_defender sbw) cancdefevt defmsg
                 return $ msgwinatt ++ msgwindeff ++ msglossatt ++ msglossdef ++ msgcancatt ++ msgcancdef
-            return $ headMsg ++ bordEventMsgs
+            return $ underLast headMsg bordEventMsgs
 startBorderWar stmt = preStatement stmt
 
 -- | The two states a border war is fought between, as every effect that works
@@ -480,12 +480,12 @@ finalizeBorderWar stmt = preStatement stmt
 -- | Changes the terms an ongoing border war is fought on. What it changes is
 -- listed under the two states, the way the game's own tooltip lists it.
 setBorderWarData :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
-setBorderWarData [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
+setBorderWarData [pdx| %_ = @scr |] = do
     (att, def, rest) <- borderWarSides scr
-    changes <- indentUp (concat <$> traverse change rest)
-    return ((i, MsgSetBorderWarData att def) : changes)
+    changes <- concat <$> traverse change rest
+    return [Line (MsgSetBorderWarData att def) changes]
     where
-        change :: GenericStatement -> PPT g m IndentedMessages
+        change :: GenericStatement -> PPT g m Lines
         change [pdx| combat_width = !num |] = msgToPP $ MsgBorderWarCombatWidth num
         change [pdx| attacker_modifier = !num |] = msgToPP $ MsgBorderWarSideModifier "Attacker" num
         change [pdx| defender_modifier = !num |] = msgToPP $ MsgBorderWarSideModifier "Defender" num
@@ -603,14 +603,14 @@ relationModifier msg witheffects stmt@[pdx| %_ = @scr |] =
             let whomflag = fromMaybe "<!-- check script -->" mwhomflag
             mmod <- HM.lookup modid <$> getModifiers
             case mmod of
-                Just mod -> withCurrentIndent $ \i -> do
+                Just mod -> do
                     -- Taking the modifier away, or asking whether it is there,
                     -- says nothing new about what it grants.
                     effect <- if witheffects
-                        then fold <$> indentUp (traverse (modifierMSG False "") (modEffects mod))
+                        then fold <$> traverse (modifierMSG False "") (modEffects mod)
                         else return []
                     let locName = maybe (typewriterText modid) (Doc.doc2text . iquotes) (modLocName mod)
-                    return ((i, msg locName whomflag) : effect)
+                    return [Line (msg locName whomflag) effect]
                 Nothing -> trace ("relation modifier not found: " ++ T.unpack modid) $ preStatement stmt
         _ -> warn (BadValue "relation modifier" stmt) $ preStatement stmt
     where

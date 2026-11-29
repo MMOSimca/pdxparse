@@ -40,8 +40,7 @@ import Abstract -- everything
 import MessageTools (formatDays)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, getCurrentIndent, withCurrentIndent
-                     , withCurrentIndentCustom, getGameInterfaceNamed, LocArg (..)
+import SettingsTypes (PPT, getGameInterfaceNamed, LocArg (..)
                      , getCurrentScope)
 import StatementUtils -- everything
 
@@ -52,7 +51,7 @@ import HOI4.GameTextTable (Slot (..))
 import HOI4.ModifierTable (modifiersTable)
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (compoundMessage, msgToPP, plainMsg', preStatement, tooltipText)
+import HOI4.Handlers.Core (compoundMessage, msgToPP, plainLine, preStatement, tooltipText, underLast)
 import HOI4.Handlers.GameText (facts, ownLines, ownOr)
 import HOI4.Handlers.Generic (numericLoc, textAtom, withLocAtom, withLocAtom')
 import HOI4.Handlers.Research (masteryGainModifier)
@@ -65,16 +64,15 @@ plainmodifiermsg :: forall g m. (HOI4Info g, Monad m) =>
 plainmodifiermsg msg stmt@[pdx| %_ = @scr |] = do
     let (mmod, _) = extractStmt (matchLhsText "modifier") scr
     modmsg <- case mmod of
-        Just stmt@[pdx| modifier = @_ |] -> indentUp $ handleModifier stmt
+        Just stmt@[pdx| modifier = @_ |] -> handleModifier stmt
         _ -> preStatement stmt
-    basemsg <- msgToPP msg
-    return $ basemsg ++ modmsg
+    return [Line msg modmsg]
 plainmodifiermsg _ stmt = preStatement stmt
 
 -- | Write out a block of modifiers: sort them the way the game lists them, then
 -- word each one.
 ppModifiers :: forall g m. (HOI4Info g, Monad m) =>
-    Bool -> Text -> GenericScript -> PPT g m IndentedMessages
+    Bool -> Text -> GenericScript -> PPT g m Lines
 ppModifiers hidden targ scr = do
     keys <- getModKeys
     sm <- sortmods scr keys
@@ -145,9 +143,8 @@ modifierMSG _ targ stmt@[pdx| $specmod = @scr|]
         if specmod `elem` terrain || specmod `elem` ["fort", "river", "night"]
         then do
             ter <- getGameL10n specmod
-            termsg <- plainMsg' ("'''" <> ter <> "''':")
-            modmsg <- fold <$> indentUp (traverse (modifierMSG False targ) scr)
-            return $ termsg : modmsg
+            modmsg <- fold <$> traverse (modifierMSG False targ) scr
+            return [plainLine ("'''" <> ter <> "''':") modmsg]
         else warn (UnknownSection "modifier block" stmt) $ preStatement stmt
 modifierMSG hidden targ stmt@[pdx| $mod = !(_ :: Double) |] = let lmod = T.toLower mod in case HM.lookup lmod modifiersTable of
     Just (key, msg, dec) -> do
@@ -335,9 +332,8 @@ handleEquipmentBonus stmt@[pdx| %_ = @scr |] = fold <$> traverse modifierEquipMS
                 techloc <- getGameL10n tech
                 -- The game picks the equipment out of the tooltip in yellow;
                 -- the wiki writes that emphasis as bold.
-                techmsg <- plainMsg' ("'''" <> techloc <> "'''")
-                modmsg <- indentUp $ ppModifiers False "" rest
-                return $ techmsg : modmsg
+                modmsg <- ppModifiers False "" rest
+                return [plainLine ("'''" <> techloc <> "'''") modmsg]
             modifierEquipMSG stmt = preStatement stmt
 handleEquipmentBonus stmt = preStatement stmt
 
@@ -351,9 +347,8 @@ addEquipmentBonus stmt@[pdx| %_ = @scr |] = case extractStmt (matchLhsText "bonu
         header <- case mname of
             Just [pdx| %_ = $key |] -> MsgAddEquipmentBonus <$> getGameL10n key
             _ -> return MsgAddEquipmentBonusUnnamed
-        headmsg <- msgToPP header
-        bonusmsg <- indentUp $ handleEquipmentBonus bonus
-        return $ headmsg ++ bonusmsg
+        bonusmsg <- handleEquipmentBonus bonus
+        return [Line header bonusmsg]
     _ -> preStatement stmt
 addEquipmentBonus stmt = preStatement stmt
 
@@ -401,9 +396,10 @@ addDynamicModifier stmt@[pdx| %_ = @scr |] =
                     -- which is a placeholder standing in for no condition at all.
                     trigger <- if all isAlways (dmodEnable dmod)
                         then return []
-                        else indentUp $ ppMany (dmodEnable dmod)
-                    limit <- withCurrentIndent $ \i ->
-                        return $ if null trigger then [] else (i+1, MsgLimit) : trigger
+                        else ppMany (dmodEnable dmod)
+                    -- The limit is listed under the modifier: under its box
+                    -- where it has one, and under its name where it has not.
+                    let limit = [Line MsgLimit trigger | not (null trigger)]
                     body <- if null effects
                         -- Every value it grants is zero at this point, so an
                         -- effect box would come out empty. Name it and leave it.
@@ -415,7 +411,7 @@ addDynamicModifier stmt@[pdx| %_ = @scr |] =
                             header <- msgToPP $ MsgAddDynamicModifier who days
                             box <- ppDynModBox dmod effects
                             return (header ++ box)
-                    return (body ++ limit)
+                    return (underLast body limit)
                 Nothing -> trace ("add_dynamic_modifier: Modifier " ++ T.unpack (adm_modifier adm) ++ " not found") $ preStatement stmt
         isAlways [pdx| always = yes |] = True
         isAlways _ = False
@@ -452,16 +448,12 @@ dynModIcon dmod = maybe (return "") getGameInterfaceNamed (dmodIcon dmod)
 -- | Present a dynamic modifier as an effect box: its name and image as the
 -- heading, and what it grants listed under that.
 ppDynModBox :: (HOI4Info g, Monad m) =>
-    HOI4DynamicModifier -> GenericScript -> PPT g m IndentedMessages
+    HOI4DynamicModifier -> GenericScript -> PPT g m Lines
 ppDynModBox dmod effects = do
-    curind <- getCurrentIndent
-    let curindent = fromMaybe 1 curind
-        name = fromMaybe (dmodName dmod) (dmodLocName dmod)
+    let name = fromMaybe (dmodName dmod) (dmodLocName dmod)
     modicon <- dynModIcon dmod
-    modmsg <- withCurrentIndentCustom 1 $ \_ ->
-        fold <$> traverse (modifierMSG False "") effects
-    return $ ((0, MsgEffectBox name (dmodName dmod) modicon "") : modmsg)
-        ++ [(0, MsgEffectBoxEnd curindent)]
+    modmsg <- fold <$> traverse (modifierMSG False "") effects
+    return [Box (MsgEffectBox name (dmodName dmod) modicon "") modmsg []]
 
 removeDynamicModifier :: (HOI4Info g, Monad m) => StatementHandler g m
 removeDynamicModifier stmt@[pdx| %_ = $txt |] = withLocAtom MsgRemoveDynamicMod stmt
@@ -515,7 +507,7 @@ hasDynamicModifier stmt = preStatement stmt
 -- | Having the dynamic modifier a statement names, in the game's words where
 -- they can be filled in.
 dynamicModifierNamed :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Text -> PPT g m IndentedMessages
+    GenericStatement -> Text -> PPT g m Lines
 dynamicModifierNamed stmt key = do
     loc <- getGameL10n key
     ownOr stmt (facts [(SlotName, LocText loc)]) (MsgHasDynamicMod loc)

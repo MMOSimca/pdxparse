@@ -31,7 +31,7 @@ import qualified Doc -- everything
 import MessageTools (plainNumMin)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, indentUp, indentDown, withCurrentIndent, withCurrentFile)
+import SettingsTypes (PPT, withCurrentFile)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -39,7 +39,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (compoundMessage, headed, msgToPP, preStatement)
+import HOI4.Handlers.Core (compoundMessage, headed, preStatement)
 
 -- Random
 
@@ -106,18 +106,18 @@ randomList stmt@[pdx| %_ = @scr |] =
         entryv [pdx| $_:$var = @scr |] = (var, scr)
         entryv [pdx| !weight = @scr |] = (T.pack (show weight), scr)
         entryv _ = trace ("DEBUG: random_list " ++ show scr) (error "Bad clause in random_list, possibly ints?")
-        fmtRandomList entries = withCurrentIndent $ \i ->
+        fmtRandomList entries =
             let total = sum (map fst entries)
-            in (:) (i, MsgRandom) <$> (concat <$> indentUp (mapM (fmtRandomList' total) entries))
+            in (\said -> [Line MsgRandom (concat said)]) <$> mapM (fmtRandomList' total) entries
         fmtRandomList' total (wt, what) = do
             -- TODO: Could probably be simplified.
             let (mtrigger, rest) = extractStmt (matchLhsText "trigger") what
             rm <- foldM foldModifiers newRM rest
             trig <- (case mtrigger of
-                Just s -> indentUp (compoundMessage MsgRandomListTrigger s)
+                Just s -> compoundMessage MsgRandomListTrigger s
                 _ -> return [])
             mod <- ppMods rm
-            body <- ppMany (rm_rest rm) -- has integral indentUp
+            body <- ppMany (rm_rest rm)
             -- The share a weight comes to is worked out from the weights as
             -- script writes them. Where an entry carries modifiers, the game
             -- changes its weight before drawing, by however much the state of
@@ -126,26 +126,22 @@ randomList stmt@[pdx| %_ = @scr |] =
             let chance = if null (rm_mod rm)
                     then MsgRandomChanceHOI4 (toPct (wt / total)) wt
                     else MsgRandomChanceHOI4Base (toPct (wt / total)) wt
-            liftA2 (++)
-                (msgToPP chance)
-                (pure (trig ++ mod ++ body))
+            return [Line chance (trig ++ mod ++ body)]
         -- Ugly solution for vars in random list
-        fmtRandomVarList entries = withCurrentIndent $ \i ->
-            (:) (i, MsgRandom) <$> (concat <$> indentUp (mapM fmtRandomVarList' entries))
+        fmtRandomVarList entries =
+            (\said -> [Line MsgRandom (concat said)]) <$> mapM fmtRandomVarList' entries
         fmtRandomVarList' (wt, what) = do
             -- TODO: Could probably be simplified.
             let (mtrigger, rest) = extractStmt (matchLhsText "trigger") what
             rm <- foldM foldModifiers newRM rest
             trig <- (case mtrigger of
-                Just s -> indentUp (compoundMessage MsgRandomListTrigger s)
+                Just s -> compoundMessage MsgRandomListTrigger s
                 _ -> return [])
             mod <- ppMods rm
-            body <- ppMany (rm_rest rm) -- has integral indentUp
-            liftA2 (++)
-                (msgToPP $ MsgRandomVarChance wt)
-                (pure (trig ++ mod ++ body))
+            body <- ppMany (rm_rest rm)
+            return [Line (MsgRandomVarChance wt) (trig ++ mod ++ body)]
 
-        ppMods rm = concat <$> indentUp (mapM (\case
+        ppMods rm = concat <$> (mapM (\case
                 s@[pdx| %_ = @scr |] ->
                     let
                         (mfactor, s') = extractStmt (matchLhsText "factor") scr
@@ -154,27 +150,27 @@ randomList stmt@[pdx| %_ = @scr |] =
                         case mfactor of
                             Just [pdx| %_ = !factor |] -> do
                                 cond <- ppMany s'
-                                liftA2 (++) (msgToPP $ MsgRandomListModifier factor) (pure cond)
+                                return [Line (MsgRandomListModifier factor) cond]
                             -- The weight may be scaled by something the game
                             -- works out as it runs, such as a party's
                             -- popularity, where the script has only the name
                             -- to say it by.
                             Just [pdx| %_ = $vartag:$var |] -> do
                                 cond <- ppMany s'
-                                liftA2 (++) (msgToPP $ MsgRandomListModifierVar (vartag <> ":" <> var)) (pure cond)
+                                return [Line (MsgRandomListModifierVar (vartag <> ":" <> var)) cond]
                             Just [pdx| %_ = $var |] -> do
                                 cond <- ppMany s'
-                                liftA2 (++) (msgToPP $ MsgRandomListModifierVar var) (pure cond)
+                                return [Line (MsgRandomListModifierVar var) cond]
                             _ -> case madd of
                                     Just [pdx| %_ = !add |] -> do
                                         cond <- ppMany sa'
-                                        liftA2 (++) (msgToPP $ MsgRandomListAddModifier add) (pure cond)
+                                        return [Line (MsgRandomListAddModifier add) cond]
                                     Just [pdx| %_ = $vartag:$var |] -> do
                                         cond <- ppMany sa'
-                                        liftA2 (++) (msgToPP $ MsgRandomListAddModifierVar (vartag <> ":" <> var)) (pure cond)
+                                        return [Line (MsgRandomListAddModifierVar (vartag <> ":" <> var)) cond]
                                     Just [pdx| %_ = $var |] -> do
                                         cond <- ppMany sa'
-                                        liftA2 (++) (msgToPP $ MsgRandomListAddModifierVar var) (pure cond)
+                                        return [Line (MsgRandomListAddModifierVar var) cond]
                                     _ -> preStatement s
                 s -> preStatement s) (rm_mod rm))
 
@@ -192,7 +188,7 @@ randomList _ = withCurrentFile $ \file ->
 -- the reader is not already under: what is inside it stands where it stood,
 -- without a heading and without the step in that a heading would bring.
 thisScope :: (HOI4Info g, Monad m) => StatementHandler g m
-thisScope [pdx| %_ = @scr |] = indentDown (ppMany scr)
+thisScope [pdx| %_ = @scr |] = ppMany scr
 thisScope stmt = preStatement stmt
 
 ------------------------------------------------------
@@ -207,7 +203,7 @@ listedScope :: forall g m. (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage) -- ^ Message to use as the block header
         -> (Text -> PPT g m Text) -- ^ How to name one of the things listed
         -> StatementHandler g m
-listedScope header nameOf [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
+listedScope header nameOf [pdx| %_ = @scr |] = do
     let (mtarget, rest) = extractStmt (matchLhsText "target") scr
     names <- case mtarget of
         Just [pdx| %_ = @tgts |] -> traverse nameOf (mapMaybe bareTarget tgts)
@@ -215,7 +211,7 @@ listedScope header nameOf [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
         _ -> return []
     let listed = if null names then "the ones named" else T.intercalate ", " names
     script_pp'd <- ppMany rest
-    return ((i, header listed) : script_pp'd)
+    return [Line (header listed) script_pp'd]
     where
         bareTarget (StatementBare (IntLhs n)) = Just (T.pack (show n))
         bareTarget (StatementBare (GenericLhs t [])) = Just t
@@ -242,12 +238,12 @@ listedState t
 -- counted are written as they stand, each being counted as it holds or not.
 countTriggers :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
 countTriggers stmt@[pdx| %_ = @scr |] =
-    withCurrentIndent $ \i -> do
+    do
         negated <- getNegated
         let (mamount, rest) = extractStmt (matchLhsText "amount") scr
             withAmount num comp denied = do
                 script_pp'd <- withNegated False $ withPendingJunction CountOf (ppMany rest)
-                return (headed i (MsgCountTriggers num (if negated then denied else comp)) script_pp'd)
+                return (headed (MsgCountTriggers num (if negated then denied else comp)) script_pp'd)
         case mamount of
             Just [pdx| %_ = !num |] -> withAmount num "At least" "Fewer than"
             Just [pdx| %_ > !num |] -> withAmount num "More than" "At most"
@@ -263,7 +259,7 @@ countTriggers stmt = preStatement stmt
 -- counter are fields of the block rather than effects of their own, so they are
 -- read off into the heading and only the body is listed.
 forLoopEffect :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
-forLoopEffect [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
+forLoopEffect [pdx| %_ = @scr |] = do
     let (mstart, s1) = extractStmt (matchLhsText "start") scr
         (mend,   s2) = extractStmt (matchLhsText "end") s1
         (madd,   s3) = extractStmt (matchLhsText "add") s2
@@ -282,7 +278,7 @@ forLoopEffect [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
             Just [pdx| %_ = $var |] -> var
             _ -> "v"
     script_pp'd <- ppMany rest
-    return (headed i (MsgForLoop loopvar (bound "0" mstart) (bound "0" mend) (bound "1" madd))
+    return (headed (MsgForLoop loopvar (bound "0" mstart) (bound "0" mend) (bound "1" madd))
             script_pp'd)
 forLoopEffect stmt = preStatement stmt
 
@@ -293,7 +289,7 @@ forLoopEffect stmt = preStatement stmt
 -- | The states of a strategic region, a continent, or an array, with a
 -- condition asked of each.
 anyStateIn :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
-anyStateIn [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
+anyStateIn [pdx| %_ = @scr |] = do
     let isWhere st = any (`matchLhsText` st)
             ["strategic_region", "array", "continent", "ai_area"]
         (mwhere, rest) = extractStmt isWhere scr
@@ -304,5 +300,5 @@ anyStateIn [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
         Just [pdx| %_ = $arr |] -> return $ MsgAnyStateInArray arr
         _ -> return $ MsgAnyStateInArray "<!-- Check Script -->"
     script_pp'd <- ppMany rest
-    return ((i, header) : script_pp'd)
+    return [Line header script_pp'd]
 anyStateIn stmt = preStatement stmt

@@ -12,10 +12,6 @@ module SettingsTypes (
     ,   setGameL10n
     ,   PP, PPT
     ,   hoistErrors, hoistExceptions
-    ,   indentUp, indentDown
-    ,   getCurrentIndent
-    ,   withCurrentIndent, withCurrentIndentZero, withCurrentIndentCustom
-    ,   alsoIndent, alsoIndent'
     ,   LocArg (..)
     ,   LocColours (..)
     ,   handleLocFormatArgs
@@ -89,8 +85,6 @@ data CLArgs
 class IsGameState s where
     currentFile :: s -> Maybe FilePath
     modifyCurrentFile :: Maybe FilePath -> s -> s
-    currentIndent :: s -> Maybe Int
-    modifyCurrentIndent :: Maybe Int -> s -> s
 
 -- | Type for the State. This should include fields for all the raw (AST)
 -- scripts and processed data needed by the feature handlers.
@@ -246,68 +240,6 @@ hoistExceptions (StateT rd) =
             case result of
                 Left e -> return (Left e, settings)
                 Right (r, settings') -> return (Right r, settings')
-
--- | Increase current indentation by 1 for the given action. If there is no
--- current indentation, set it to 1.
-indentUp :: (IsGameState (GameState g), Monad m) => PPT g m a -> PPT g m a
-indentUp go = do
-    mindent <- asks currentIndent
-    let mindent' = Just (maybe 1 succ mindent)
-    local (modifyCurrentIndent mindent') go
-
--- | Decrease current indent level by 1 for the given action. Ordinarily,
--- indentation is decreased simply by popping up the call stack (increasing it
--- is done via the 'Control.Monad.Reader.MonadReader' method 'local'); use this
--- where a level of indentation should be skipped.
-indentDown :: (IsGameState (GameState g), Monad m) => PPT g m a -> PPT g m a
-indentDown go = do
-    mindent <- asks currentIndent
-    let mindent' = Just (maybe 0 pred mindent)
-    local (modifyCurrentIndent mindent') go
-
-getCurrentIndent :: (IsGameState (GameState g), Monad m) => PPT g m (Maybe Int)
-getCurrentIndent = asks currentIndent
-
--- | Pass the current indent level to the action. If there is no current indent
--- level, set it to 1.
-withCurrentIndent ::
-    (IsGameState (GameState g), Monad m) => (Int -> PPT g m a) -> PPT g m a
-withCurrentIndent = withCurrentIndentBaseline 1
-
--- | Pass the current indent level to the action. If there is no current indent
--- level, set it to 0.
-withCurrentIndentZero ::
-    (IsGameState (GameState g), Monad m) => (Int -> PPT g m a) -> PPT g m a
-withCurrentIndentZero = withCurrentIndentBaseline 0
-
--- | Common implementation for 'withCurrentIndent' and 'withCurrentIndentZero'.
-withCurrentIndentBaseline ::
-    (IsGameState (GameState g), Monad m) =>
-        Int -> (Int -> PPT g m a) -> PPT g m a
-withCurrentIndentBaseline base go =
-    local (\s ->
-            if isNothing (currentIndent s)
-            then modifyCurrentIndent (Just base) s
-            else s)
-          -- fromJust guaranteed to succeed
-          (go . fromJust =<< asks currentIndent)
-
--- | Common implementation for 'withCurrentIndent' and 'withCurrentIndentZero'.
-withCurrentIndentCustom ::
-    (IsGameState (GameState g), Monad m) =>
-        Int -> (Int -> PPT g m a) -> PPT g m a
-withCurrentIndentCustom base go =
-    local (modifyCurrentIndent (Just base))
-          -- fromJust guaranteed to succeed
-          (go . fromJust =<< asks currentIndent)
-
--- | Bundle the result of an action with the current indentation level.
-alsoIndent ::
-    (IsGameState (GameState g), Monad m) => PPT g m a -> PPT g m (Int, a)
-alsoIndent mx = withCurrentIndent $ \i -> mx >>= \x -> return (i,x)
--- | Bundle a value with the current indentation level.
-alsoIndent' :: (IsGameState (GameState g), Monad m) => a -> PPT g m (Int, a)
-alsoIndent' x = withCurrentIndent $ \i -> return (i,x)
 
 -- | Get the current game language.
 getCurrentLang :: (IsGameData (GameData g), Monad m) => PPT g m L10nLang

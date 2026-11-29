@@ -27,7 +27,7 @@ import qualified Doc -- everything
 import MessageTools (typewriterText, plainNum, plainNumMin)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, withCurrentIndent, LocArg (..))
+import SettingsTypes (PPT, LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -104,7 +104,7 @@ setVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
             (Just val, _) -> HM.singleton "RIGHT" (LocNum val)
             (_, Just var) -> HM.singleton "RIGHT" (LocText (toTT var))
             _ -> HM.empty
-        pp_sv :: SetVariable -> PPT g m IndentedMessages
+        pp_sv :: SetVariable -> PPT g m Lines
         pp_sv sv = case (sv_which sv, sv_which2 sv, sv_value sv) of
             (Just v1, Just v2, Nothing) -> withTooltip sv (msgWW (toTT v1) (toTT v2)) (msgWW v1 v2)
             (Just v,  Nothing, Just val) -> withTooltip sv (msgWV (toTT v) val) (msgWV v val)
@@ -115,7 +115,7 @@ setVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
         -- literal reading goes behind a hover after it, for whoever wants the
         -- variable itself -- written without markup, like every other hover,
         -- since it ends up in a title attribute where tags don't render.
-        withTooltip :: SetVariable -> ScriptMessage -> ScriptMessage -> PPT g m IndentedMessages
+        withTooltip :: SetVariable -> ScriptMessage -> ScriptMessage -> PPT g m Lines
         withTooltip sv marked plain = case sv_tooltip sv of
             Nothing -> msgToPP marked
             Just tt -> do
@@ -350,7 +350,7 @@ setVariableToRandom stmt = preStatement stmt
 arrayLoop :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage) -- ^ Message to use as the block header
         -> StatementHandler g m
-arrayLoop header [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
+arrayLoop header [pdx| %_ = @scr |] = do
     let (marray, s1) = extractStmt (matchLhsText "array") scr
         (_, s2) = extractStmt (matchLhsText "value") s1
         (_, rest) = extractStmt (matchLhsText "index") s2
@@ -358,7 +358,7 @@ arrayLoop header [pdx| %_ = @scr |] = withCurrentIndent $ \i -> do
             Just [pdx| %_ = ?a |] -> a
             _ -> "<!-- Check Script -->"
     script_pp'd <- ppMany rest
-    return (headed i (header arr) script_pp'd)
+    return (headed (header arr) script_pp'd)
 arrayLoop _ stmt = preStatement stmt
 
 -------------------------------

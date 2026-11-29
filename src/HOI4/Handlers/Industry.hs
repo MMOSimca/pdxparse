@@ -36,7 +36,7 @@ import Abstract -- everything
 import qualified Doc -- everything
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, withCurrentIndent)
+import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -45,7 +45,7 @@ import HOI4.Messages -- everything
 import HOI4.Templates
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainMsg', preMessage, preStatement, statedFrom)
+import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom)
 import HOI4.Handlers.Generic (numericCompare)
 
 -- | Handler for a resource's own name used as a trigger, which compares how
@@ -521,7 +521,7 @@ mioTooltip msg stmt@[pdx| %_ = ?token |] = mioNamed msg stmt token
 mioTooltip _ stmt = preStatement stmt
 
 mioNamed :: (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> GenericStatement -> Text -> PPT g m IndentedMessages
+    (Text -> Text -> ScriptMessage) -> GenericStatement -> Text -> PPT g m Lines
 mioNamed msg stmt token
     | "var:" `T.isPrefixOf` token = preStatement stmt
     | otherwise = do
@@ -547,11 +547,10 @@ mioNamed msg stmt token
 -- says.
 mioScope :: (HOI4Info g, Monad m) => StatementHandler g m
 mioScope stmt = case stmt of
-    Statement (GenericLhs _ [token]) _ (CompoundRhs scr) -> withCurrentIndent $ \_ -> do
+    Statement (GenericLhs _ [token]) _ (CompoundRhs scr) -> do
         name <- mioName token
         kind <- mioKind token
         let named = maybe name (\k -> name <> " ('''" <> k <> "''')") kind
-        header <- plainMsg' (named <> ":")
         scriptMsgs <- ppMany scr
-        return (header : scriptMsgs)
+        return [plainLine (named <> ":") scriptMsgs]
     _ -> preStatement stmt

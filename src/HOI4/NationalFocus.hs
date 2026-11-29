@@ -38,11 +38,10 @@ import SettingsTypes ( PPT, Settings (..)
                      , IsGame (..), IsGameData (..), IsGameState (..)
                      , setCurrentFile, withCurrentFile
                      , hoistErrors
-                     , indentUp
                      , getGameInterface, getGameInterfaceIfPresent)
 import HOI4.Common -- everything
 import HOI4.Localization
-import HOI4.Messages (wikifyLocColours, messageText)
+import HOI4.Messages (wikifyLocColours, messageText, levelled)
 import HOI4.WikiTables (focusAnchor)
 import ParseWarnings
 
@@ -485,7 +484,7 @@ ppAlternatives names icons = do
 -- | A trigger written as a single line, for a label with no room for a list.
 ppOneLine :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Doc
 ppOneLine scr = do
-    msgs <- ppMany scr
+    msgs <- levelled 1 <$> ppMany scr
     texts <- mapM (\(i, msg) -> (,) i . T.strip <$> messageText msg) msgs
     return . Doc.strictText . joined $ filter (not . T.null . snd) texts
     where
@@ -512,7 +511,7 @@ ppPrereq prereqs = mapM ppTitle prereqs
                 else
                     [Doc.strictText "* Requires ''one'' of the following:", PP.line]
             reqs <- sequenceA
-                [indentUp (ppScript prereq), pure PP.line
+                [ppScriptAt 2 prereq, pure PP.line
                 ]
             return . mconcat $ reqfol ++ reqs
 
@@ -522,7 +521,7 @@ ppMutuallyExclusive (Just mex) = ppTitle mex
     where
         ppTitle mexc = do
             let mexfol = mconcat [Doc.strictText "* {{icon|ExclusiveM}} Mutually exclusive with:", PP.line]
-            mexcpp <- indentUp (ppScript mexc)
+            mexcpp <- ppScriptAt 2 mexc
             let excl = [mexfol, mexcpp, PP.line]
             return excl
 
@@ -618,6 +617,6 @@ ppAllowBranch (Just abr) =
     where
         ppTitle awbr = do
             let awbrfol = mconcat [Doc.strictText "* Allow Branch if:", PP.line]
-            awbrpp <- indentUp (ppScript awbr)
+            awbrpp <- ppScriptAt 2 awbr
             let allwbr = [awbrfol, awbrpp, PP.line]
             return allwbr

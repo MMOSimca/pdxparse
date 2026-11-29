@@ -174,7 +174,6 @@ instance IsGame HOI4 where
                 }))
                 (HOI4S $ HOI4State {
                     hoi4currentFile = Nothing
-                ,   hoi4currentIndent = Nothing
                 ,   hoi4scopeStack = []
                 ,   hoi4IsInEffect = False
                 ,   hoi4expandedBlocks = []
@@ -249,10 +248,6 @@ instance IsGameState (GameState HOI4) where
     currentFile (HOI4S es) = hoi4currentFile es
     modifyCurrentFile cf (HOI4S es) = HOI4S $ es {
             hoi4currentFile = cf
-        }
-    currentIndent (HOI4S es) = hoi4currentIndent es
-    modifyCurrentIndent ci (HOI4S es) = HOI4S $ es {
-            hoi4currentIndent = ci
         }
 
 -- | Read all scripts in a directory.
