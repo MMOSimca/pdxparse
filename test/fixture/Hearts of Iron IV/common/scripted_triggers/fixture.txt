@@ -1,0 +1,4 @@
+fixture_can_build = {
+	has_war = no
+	has_stability > 0.3
+}

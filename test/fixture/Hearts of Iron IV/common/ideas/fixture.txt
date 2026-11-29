@@ -1,0 +1,22 @@
+ideas = {
+	country = {
+		fixture_spirit = {
+			picture = generic_goods_red_bonus
+			allowed = { always = no }
+			removal_cost = -1
+			modifier = {
+				stability_factor = 0.05
+				consumer_goods_factor = -0.02
+			}
+		}
+		fixture_spirit_two = {
+			allowed = { always = no }
+			removal_cost = -1
+			on_add = { country_event = { id = fixture.3 } }
+			modifier = {
+				political_power_factor = -0.1
+				production_speed_buildings_factor = -0.05
+			}
+		}
+	}
+}

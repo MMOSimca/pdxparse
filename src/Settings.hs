@@ -104,6 +104,7 @@ programOpts =
     , Option ['v'] ["version"]       (NoArg Version) "show version information"
     , Option ['h'] ["help"]          (NoArg Help) "show this message"
     , Option ['n'] ["nowait"]        (NoArg Nowait) "don't wait for the user to press a key before exiting"
+    , Option ['s'] ["settings"]      (ReqArg SettingsFile "FILE") "read settings from FILE instead of the usual settings.yml"
     ]
 
 readCommandLineOptions :: IO ([CLArgs], [String], [String])
@@ -119,6 +120,7 @@ readSettings = do
         putStrLn $ usageInfo "pdxparse" programOpts
         exitFailure
 
+    -- a settings file named on the command line wins; failing that,
     -- if there is a settings.yml in the same folder as the executable, we use it
     -- otherwise we use the one which cabal installed
     globalSettingsPath <- getDataFileName "settings.yml"
@@ -126,7 +128,10 @@ readSettings = do
     let settingsPathInExePath = replaceFileName exePath "settings.yml"
     settingsExistsInExePath <- doesFileExist settingsPathInExePath
 
-    let settingsFilePath = if settingsExistsInExePath then settingsPathInExePath else globalSettingsPath
+    let settingsFilePath = case [path | SettingsFile path <- opts] of
+            path:_ -> path
+            [] | settingsExistsInExePath -> settingsPathInExePath
+               | otherwise -> globalSettingsPath
 
     -- Check if info args were specified. If so, honour them, then exit.
     when (Paths `elem` opts || Version `elem` opts || Help `elem` opts) $ do

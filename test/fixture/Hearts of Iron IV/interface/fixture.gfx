@@ -1,0 +1,10 @@
+spriteTypes = {
+	spriteType = {
+		name = "GFX_goal_generic_construction"
+		texturefile = "gfx/interface/goals/goal_generic_construction.dds"
+	}
+	spriteType = {
+		name = "GFX_idea_generic_goods_red_bonus"
+		texturefile = "gfx/interface/ideas/idea_generic_goods_red_bonus.dds"
+	}
+}

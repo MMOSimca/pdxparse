@@ -1,0 +1,28 @@
+<section begin=fixture.3/>
+{{Event
+| version = fixture
+| event_id = fixture.3
+| event_name = Harvest Report
+| event_text = The granaries are '''full''' this year.
+| fire_only_once = yes
+| major = yes
+| triggered only = 
+* Finishing the decision <!-- fixture_build_bridge -->''“Build the Bridge”''
+* <!-- on_startup -->On startup
+* When the country [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”'' is added
+| options = 
+{{Option
+| option_text = Good news.
+| effect =
+* Gets the dynamic modifier:
+{{effectbox|Marsh Drainage <!-- fixture_dynamic -->|file=idea_generic_production_bonus|
+|modifiers=
+* Local Building Slots: {{green|+10%}}
+* Stability: {{green|+2.00%}}
+|indent = 1}}
+
+* <pre>this_statement_is_not_known = 3</pre>
+}}
+| collapse = no
+}}
+<section end=fixture.3/>

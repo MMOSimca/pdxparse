@@ -1,0 +1,63 @@
+{{Version|fixture}}
+{| class="mildtable" {{buffer}}
+! style="width: 30%;" | Focus
+! style="width: 30%;" | Prerequisites
+! style="width: 40%;" | Effects
+|- id = "A New Course"
+| {{iconbox|image=goal_generic_construction.png 
+| A New Course<!-- fixture_focus_start -->
+| Set out the plan.
+}}
+| 
+German Reich:
+* Is at peace
+| 
+German Reich:
+* {{icon|Political Power|1}}: {{green|+50}}
+* Gets the National Spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+|- id = "Riverside Industry"
+| {{iconbox|image=goal_unknown.png 
+| Riverside Industry<!-- fixture_focus_industry -->
+| Mills and yards.
+}}
+| 
+German Reich:
+* Requires the following:
+:* [[File:goal_generic_construction.png|x36px|alt=A New Course|link=#A New Course]] <!-- fixture_focus_start -->''“A New Course”''
+* {{icon|ExclusiveM}} Mutually exclusive with:
+:* [[File:goal_unknown.png|x36px|alt=Border Guard|link=#Border Guard]] <!-- fixture_focus_army -->''“Border Guard”''
+{{bypass|
+* More {{icon|Cics|1}} than '''50'''}}
+| 
+German Reich:
+* One random owned and controlled state that is a core state of our country<!-- ROOT -->:
+:* Add {{green|1}} {{icon|building slot|1}}
+:* Add {{green|1}} {{icon|cic|1}}
+* Unlock the '''Build the Bridge'''<!--fixture_build_bridge--> decision
+|- id = "Border Guard"
+| {{iconbox|image=goal_unknown.png 
+| Border Guard<!-- fixture_focus_army -->
+| Watch the crossing.
+}}
+| 
+German Reich:
+* Requires the following:
+:* [[File:goal_generic_construction.png|x36px|alt=A New Course|link=#A New Course]] <!-- fixture_focus_start -->''“A New Course”''
+* {{icon|ExclusiveM}} Mutually exclusive with:
+:* [[File:goal_unknown.png|x36px|alt=Riverside Industry|link=#Riverside Industry]] <!-- fixture_focus_industry -->''“Riverside Industry”''
+* Is ''not'' at war with {{flag|France}}<!-- FRA -->
+* Any neighbouring country: Current ruling party is {{icon|Democratic|1}}
+| 
+German Reich:
+* {{icon|Army Exp|1}}: {{green|+25}}
+* Gain Base {{icon|War Support|1}}: {{green|+5.00%}}
+* Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 6 hours to 12 hours
+Effects on selecting the focus:
+* Set country flag <tt>fixture_<wbr>army_<wbr>chosen</tt>
+|}

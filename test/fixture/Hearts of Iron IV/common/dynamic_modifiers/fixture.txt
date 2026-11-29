@@ -1,0 +1,6 @@
+fixture_dynamic = {
+	icon = GFX_idea_generic_production_bonus
+	enable = { always = yes }
+	local_building_slots_factor = fixture_drain_progress
+	stability_factor = 0.02
+}

@@ -35,8 +35,15 @@ The following command line options are supported:
     -p, --paths     show location of configuration files and exit
     -v, --version   show version information and exit
     -n, --nowait    don't wait for the user to press a key before exiting
+    -s, --settings FILE  read settings from FILE instead of the usual settings.yml
 
 Without command line options, pdxparse just processes everything it finds and puts the results in the directory `output`.
+
+## Testing
+
+`cabal test` (or `stack test`) runs `pdxparse` over the small hand-written game tree in `test/fixture` and compares every file it writes with the copy in `test/golden/expected`. No installed game is needed.
+
+When a change to the output is intended, record it with `cabal test --test-options=--accept` (or `stack test --test-arguments=--accept`) and review the diff of `test/golden/expected` before committing it. To put a new statement or feature under test, add script that uses it to the fixture and record the output the same way.
 
 ## Known Issues
 

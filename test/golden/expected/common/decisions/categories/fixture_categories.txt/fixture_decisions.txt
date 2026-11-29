@@ -1,0 +1,7 @@
+== [[File:decision_category_generic.png|22px]]<!-- fixture_decisions --> River Works ==
+''Projects along the river.''
+
+| allowed = 
+* Is {{flag|German Reich}}<!-- GER -->
+| visible = 
+* Is at peace

@@ -1,0 +1,71 @@
+{{Version|fixture}}
+This is a list of [[decisions]] (from {{path|common/decisions/fixture_decisions.txt}}).
+
+== River Works ==
+<!-- fixture_decisions -->
+{{Box wrapper}}
+<section begin=fixture_build_bridge/>
+{{Decision
+| version = fixture
+| collapse = no
+| decision_id = fixture_build_bridge
+| decision_name = Build the Bridge
+| decision_text = A crossing at Riverland.
+| cost = 50
+| days_remove = 60
+| fire_only_once = yes
+| visible =
+<!-- visible -->* Has completed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+| available = 
+* More {{icon|Cics|1}} than '''5'''
+* Controls {{state|1}}
+* Is at peace
+* Has more than '''30%''' {{icon|stability|1}}
+| select_effect = 
+* Gain Base {{icon|Stability|1}}: {{red|−1.00%}}
+| remove_effect = 
+* {{state|1}}: Add {{green|2}} {{icon|building slot|1}}
+* Gets event ''“Harvest Report”'' <!-- fixture.3 -->
+* Gets the National Spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+| comment = 
+<!-- AI decision factors:
+* Base weight: 5
+-->
+}}
+<section end=fixture_build_bridge/>
+
+<section begin=fixture_drain_marsh/>
+{{Decision
+| version = fixture
+| collapse = no
+| decision_id = fixture_drain_marsh
+| decision_name = Drain the Marsh
+| decision_text = Dry land is useful land.
+| cost = 25
+| days_mission_timeout = 90
+| visible =
+<!-- activation -->* {{icon|no}} Never
+| available = 
+* {{state|3}}: Is controlled by our country<!-- ROOT -->
+| activated_by = 
+The event <!-- fixture.2 -->''“A Reply Arrives”'' option ''“So be it.”''
+| select_effect = 
+* Modify the Dynamic Modifier by:
+{{effectbox|Marsh Drainage <!-- fixture_dynamic -->|file=idea_generic_production_bonus|
+|modifiers=
+* Local Building Slots: {{green|+10%}}
+|indent = 1}}
+
+* Remove the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
+| timeout_effect = 
+* Gain Base {{icon|War Support|1}}: {{red|−5.00%}}
+* {{flag|France}}<!-- FRA -->: Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of our country {{opinion|fixture_opinion|1}}.)
+}}
+<section end=fixture_drain_marsh/>
+{{End box wrapper}}

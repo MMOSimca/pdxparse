@@ -1,0 +1,6 @@
+ideologies = {
+	democratic = { types = { liberalism = { } } }
+	communism = { types = { marxism = { } } }
+	fascism = { types = { nazism = { } } }
+	neutrality = { types = { despotism = { } } }
+}

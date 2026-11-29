@@ -1,0 +1,16 @@
+{{Version|fixture}}
+{| class="mildtable"
+! 
+! style="min-width:260px; text-align:center" | Name
+! style="text-align:center" | Requirements
+! style="min-width:260px; text-align:center" | Effects
+|- style="vertical-align:top;"
+| [[File:idea_generic_production_bonus.png|22px]]
+| 
+==== Marsh Drainage ==== <!-- fixture_dynamic -->
+| 
+* {{icon|yes}} Always
+|
+* Local Building Slots: <tt>fixture_<wbr>drain_<wbr>progress</tt>
+* Stability: {{green|+2.00%}}
+|}

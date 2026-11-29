@@ -1,0 +1,35 @@
+<section begin=fixture_build_bridge/>
+{{Decision
+| version = fixture
+| collapse = no
+| decision_id = fixture_build_bridge
+| decision_name = Build the Bridge
+| decision_text = A crossing at Riverland.
+| cost = 50
+| days_remove = 60
+| fire_only_once = yes
+| visible =
+<!-- visible -->* Has completed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+| available = 
+* More {{icon|Cics|1}} than '''5'''
+* Controls {{state|1}}
+* Is at peace
+* Has more than '''30%''' {{icon|stability|1}}
+| select_effect = 
+* Gain Base {{icon|Stability|1}}: {{red|−1.00%}}
+| remove_effect = 
+* {{state|1}}: Add {{green|2}} {{icon|building slot|1}}
+* Gets event ''“Harvest Report”'' <!-- fixture.3 -->
+* Gets the National Spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+| comment = 
+<!-- AI decision factors:
+* Base weight: 5
+-->
+}}
+<section end=fixture_build_bridge/>

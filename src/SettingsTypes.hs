@@ -70,6 +70,7 @@ data CLArgs
     | Version
     | Help
     | Nowait
+    | SettingsFile FilePath -- ^ Read this settings file instead of the usual one.
     deriving (Show, Eq)
 
 ----------------------------

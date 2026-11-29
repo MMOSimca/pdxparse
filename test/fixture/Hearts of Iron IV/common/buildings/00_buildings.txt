@@ -1,0 +1,5 @@
+buildings = {
+	infrastructure = { base_cost = 6000 max_level = 5 }
+	industrial_complex = { base_cost = 10800 shares_slots = yes max_level = 20 }
+	arms_factory = { base_cost = 7200 shares_slots = yes max_level = 20 }
+}

@@ -1,0 +1,8 @@
+capital = 1
+set_politics = {
+	ruling_party = fascism
+	last_election = "1933.3.5"
+	election_frequency = 48
+	elections_allowed = no
+}
+set_variable = { fixture_drain_progress = 0.1 }

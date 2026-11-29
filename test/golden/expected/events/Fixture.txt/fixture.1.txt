@@ -1,0 +1,59 @@
+<section begin=fixture.1/>
+{{Event
+| version = fixture
+| event_id = fixture.1
+| event_name = The Border Question
+| event_text = Surveyors from both sides have met at the river.
+| trigger = 
+* Is {{flag|German Reich}}<!-- GER -->
+* Is at peace
+* None of: Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set
+* One of the following must be true:
+:* Has more than '''50%''' {{icon|stability|1}}
+:* Has more than '''100''' {{icon|political power|1}}
+* {{flag|France}}<!-- FRA -->: Exists
+* Owns {{state|1}}
+| mtth = 
+30 days
+<br/>'''Modifiers'''
+* Has more than '''60%''' {{icon|war support|1}}: '''×0.5'''
+| option conditions = yes
+| options = 
+{{Option
+| option_text = Send the engineers.
+| effect =
+* Set country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt>
+* {{icon|Political Power|1}}: {{red|−25}}
+* Gain Base {{icon|Stability|1}}: {{green|+5.00%}}
+* {{state|1}}: Add {{green|1}} {{icon|infrastructure|1}}
+* {{flag|France}}<!-- FRA -->:
+:* Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 3 days
+:* Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
+* The bridge will stand for a century.
+| trigger = always
+| aichance = 
+* Base weight: 10
+* Base weight * '''2''' if the following is true: Is a Major country
+}}
+{{Option
+| option_text = Let them wait.
+| effect =
+* Gain Base {{icon|War Support|1}}: {{red|−2.00%}}
+* If has completed national focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
+* Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
+* One of the following at random: 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
+{{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
+|modifiers=
+* Political Power Gain: {{red|−10%}}
+* Construction Speed: {{red|−5.00%}}
+|indent = 3}}
+
+:* 40% (40) chance of:
+::* {{icon|Political Power|1}}: {{green|+15}}
+::* {{icon|Navy Exp|1}}: {{green|+5}}
+| trigger = 
+* Has the National Spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
+}}
+| collapse = no
+}}
+<section end=fixture.1/>

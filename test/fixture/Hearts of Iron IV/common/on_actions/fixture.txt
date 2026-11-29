@@ -1,0 +1,7 @@
+on_actions = {
+	on_startup = {
+		effect = {
+			GER = { news_event = { id = fixture.3 days = 10 } }
+		}
+	}
+}

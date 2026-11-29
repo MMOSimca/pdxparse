@@ -1,0 +1,24 @@
+<section begin=fixture.2/>
+{{Event
+| version = fixture
+| event_id = fixture.2
+| event_name = A Reply Arrives
+| event_text = The answer from across the river is short.
+| triggered only = 
+* The event <!-- fixture.1 -->''“The Border Question”'' option ''“Send the engineers.”''
+* Completing the national focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”''
+| immediate = 
+* Hidden effect: Set global flag <tt>fixture_<wbr>reply_<wbr>seen</tt>
+| options = 
+{{Option
+| option_text = So be it.
+| effect =
+* Every owned state that is a coastal state and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
+* One random owned state: {{icon|Manpower|1}}: {{green|+1000}}
+* FROM<!-- check game script for where it points to -->
+:* {{icon|Political Power|1}}: {{green|+10}}
+* Activate Decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
+}}
+| collapse = no
+}}
+<section end=fixture.2/>

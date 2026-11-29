@@ -158,7 +158,7 @@ ppOpinionModifiers modifiers = do
         , PP.line
         ,"Automatically generated for ", Doc.strictText version
         ," from the file(s): "
-        , Doc.strictText $ T.pack $ intercalate ", " ((toList . fromList) (map omodPath modifiers))
+        , Doc.strictText $ T.pack $ intercalate ", " ((toList . fromList) (map (map slash . omodPath) modifiers))
         , PP.line
         ,"--]]", PP.line
         , PP.line
@@ -168,6 +168,11 @@ ppOpinionModifiers modifiers = do
         , PP.line
         ,"return p", PP.line
         ]
+    where
+        -- The files are named the way the game's own paths are written, so
+        -- that the module reads the same whichever platform it was made on.
+        slash '\\' = '/'
+        slash c = c
 
 ppOpinionModifier :: (HOI4Info g, Monad m) => HOI4OpinionModifier -> PPT g m Doc
 ppOpinionModifier mod = do

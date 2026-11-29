@@ -1,0 +1,4 @@
+fixture_scripted_reward = {
+	add_political_power = 15
+	navy_experience = 5
+}

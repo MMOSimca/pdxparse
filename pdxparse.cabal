@@ -159,6 +159,21 @@ executable pdxparse
   if impl(ghc >= 9.8)
     ghc-options:       -Wno-x-partial
 
+test-suite golden
+  type:                exitcode-stdio-1.0
+  main-is:             Golden.hs
+  hs-source-dirs:      test
+  -- Runs the executable over test/fixture and compares what it writes with
+  -- test/golden/expected. See test/Golden.hs for how to record a change.
+  build-tools:         pdxparse
+  build-depends:       base >=4.14,
+                       bytestring >=0.10,
+                       directory >=1.3,
+                       filepath >=1.3,
+                       process >=1.6.3
+  default-language:    Haskell2010
+  ghc-options:         -Wall
+
 source-repository head
   type:            git
   location:        https://github.com/HairyDude/pdxparse

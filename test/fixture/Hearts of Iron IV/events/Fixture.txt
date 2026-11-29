@@ -1,0 +1,116 @@
+add_namespace = fixture
+
+# A choice with conditions, scopes and a follow-up event.
+country_event = {
+	id = fixture.1
+	title = fixture.1.t
+	desc = fixture.1.d
+	picture = GFX_report_event_generic
+
+	trigger = {
+		tag = GER
+		has_war = no
+		NOT = { has_country_flag = fixture_engineers_sent }
+		OR = {
+			has_stability > 0.5
+			has_political_power > 100
+		}
+		FRA = { exists = yes }
+		owns_state = 1
+	}
+
+	mean_time_to_happen = {
+		days = 30
+		modifier = {
+			factor = 0.5
+			has_war_support > 0.6
+		}
+	}
+
+	option = {
+		name = fixture.1.a
+		ai_chance = {
+			base = 10
+			modifier = {
+				factor = 2
+				is_major = yes
+			}
+		}
+		set_country_flag = fixture_engineers_sent
+		add_political_power = -25
+		add_stability = 0.05
+		1 = {
+			add_building_construction = {
+				type = infrastructure
+				level = 1
+				instant_build = yes
+			}
+		}
+		FRA = {
+			country_event = { id = fixture.2 days = 3 }
+			add_opinion_modifier = { target = GER modifier = fixture_opinion }
+		}
+		custom_effect_tooltip = fixture_custom_tt
+	}
+	option = {
+		name = fixture.1.b
+		trigger = { has_idea = fixture_spirit }
+		add_war_support = -0.02
+		if = {
+			limit = { has_completed_focus = fixture_focus_army }
+			add_manpower = 5000
+		}
+		else = {
+			army_experience = 10
+		}
+		random_list = {
+			60 = { add_ideas = fixture_spirit_two }
+			40 = { fixture_scripted_reward = yes }
+		}
+	}
+}
+
+# Fired by the first event and by a focus.
+country_event = {
+	id = fixture.2
+	title = fixture.2.t
+	desc = fixture.2.d
+	is_triggered_only = yes
+
+	immediate = {
+		hidden_effect = { set_global_flag = fixture_reply_seen }
+	}
+
+	option = {
+		name = fixture.2.a
+		every_owned_state = {
+			limit = {
+				is_coastal = yes
+				infrastructure < 3
+			}
+			add_extra_state_shared_building_slots = 1
+		}
+		random_owned_state = {
+			add_manpower = 1000
+		}
+		FROM = { add_political_power = 10 }
+		activate_decision = fixture_drain_marsh
+	}
+}
+
+# Fired from on_actions. The last statement is one no handler knows, so the
+# fallback for unread script stays under test as well.
+news_event = {
+	id = fixture.3
+	title = fixture.3.t
+	desc = fixture.3.d
+	major = yes
+	is_triggered_only = yes
+	fire_only_once = yes
+
+	option = {
+		name = fixture.3.a
+		add_dynamic_modifier = { modifier = fixture_dynamic }
+		this_statement_is_not_known = 3
+	}
+}

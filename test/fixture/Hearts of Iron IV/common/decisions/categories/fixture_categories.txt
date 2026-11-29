@@ -1,0 +1,5 @@
+fixture_decisions = {
+	icon = generic_construction
+	allowed = { tag = GER }
+	visible = { has_war = no }
+}
