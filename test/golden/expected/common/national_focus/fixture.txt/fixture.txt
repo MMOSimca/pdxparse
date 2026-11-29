@@ -56,7 +56,7 @@ German Reich:
 | 
 German Reich:
 * {{icon|Army Exp|1}}: {{green|+25}}
-* Gain Base {{icon|War Support|1}}: {{green|+5%}}
+* Gain Base {{icon|War Support|1}}: {{green|+5.00%}}
 * Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 6 hours to 12 hours
 Effects on selecting the focus:
 * Set country flag <tt>fixture_<wbr>army_<wbr>chosen</tt>

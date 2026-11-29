@@ -16,7 +16,7 @@
 * At peace
 * More than '''30%''' {{icon|stability|1}}
 | select_effect = 
-* Gain Base {{icon|Stability|1}}: {{red|−1%}}
+* Gain Base {{icon|Stability|1}}: {{red|−1.00%}}
 | remove_effect = 
 * {{state|1}}: Add {{green|2}} {{icon|building slot|1}}
 * Gets event ''“Harvest Report”'' <!-- fixture.3 -->

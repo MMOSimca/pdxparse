@@ -211,7 +211,7 @@ scopeName mroot depth inner
     | Just asked <- T.stripPrefix "?" inner
     , (value, fmt) <- T.breakOn "|" asked
     , Just n <- readNumber value
-    = return . Just . S.formatLocNumber (T.drop 1 fmt) $ n
+    = return . Just . S.formatOwnNumber (T.drop 1 fmt) $ n
 scopeName mroot depth inner = case T.stripPrefix "." cmdrest of
     -- Nothing is being asked of a scope, so the brackets may instead name a
     -- scripted localization: the game picking between several texts as it draws

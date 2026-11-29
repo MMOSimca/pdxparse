@@ -224,7 +224,7 @@ renderSentence fc s = do
         slotValue slot = lookup slot (fcValues fc)
         -- The number goes in already written, leaving the placeholder only its
         -- colour to give it.
-        numberAs format (LocNum n) = LocText (S.formatLocNumber format n)
+        numberAs format (LocNum n) = LocText (S.formatOwnNumber format n)
         numberAs _ value = value
 
 -- | How a line of the game's reads, told from its words: as something its

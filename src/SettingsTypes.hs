@@ -30,6 +30,7 @@ module SettingsTypes (
     ,   getGameInterfaceIfPresent
     ,   formatLocValue
     ,   formatLocNumber
+    ,   formatOwnNumber
     ,   locColourCodes
     ,   setCurrentFile, withCurrentFile
     ,   getLangs
@@ -513,14 +514,34 @@ getGameL10nRaw key = fmap content . HM.lookup key <$> getCurrentLang
 -- A @*@ or @^@ asks for a large number to be shortened, the way the game shows
 -- manpower in thousands. The wiki writes such a number out in full, so the
 -- decimal places a digit asks for alongside it are not wanted either.
+--
+-- A percentage whose format names no number of places is written to two, which
+-- is what the game does with one: it shows a gain of 0.05 stability, written
+-- with @$VAL|+=%$@, as @+5.00%@. Any other number with no digit in its format
+-- is written to as many places as it has, since the game hands most of those
+-- over as whole numbers -- a skill level, written with @$VAL|+$@, is @+1@.
 formatLocNumber :: Text -> Double -> Text
-formatLocNumber fmt n = sign <> written <> pcSign
+formatLocNumber = formatNumberWith (Just 2)
+
+-- | As 'formatLocNumber', for a format of our own rather than one of the
+-- game's: a percentage with no digit in its format is written to as many
+-- places as it has, as every other number is.
+formatOwnNumber :: Text -> Double -> Text
+formatOwnNumber = formatNumberWith Nothing
+
+-- | Write a number the way a format asks for it, given the number of places a
+-- percentage is written to where the format does not say.
+formatNumberWith :: Maybe Int -> Text -> Double -> Text
+formatNumberWith percentPlaces fmt n = sign <> written <> pcSign
     where
         percents = T.count "%" fmt
         pcSign = if percents > 0 then "%" else ""
         scaled = if percents == 1 then n * 100 else n
-        written = case T.find isDigit fmt of
-            Just d | not (T.any (`elem` ("*^" :: String)) fmt) -> fixedNumText (digitToInt d) scaled
+        shortened = T.any (`elem` ("*^" :: String)) fmt
+        written = case (T.find isDigit fmt, percentPlaces) of
+            _ | shortened -> doc2text (ppNumSep scaled)
+            (Just d, _) -> fixedNumText (digitToInt d) scaled
+            (Nothing, Just places) | percents > 0 -> fixedNumText places scaled
             _ -> doc2text (ppNumSep scaled)
         sign = if scaled > 0 && T.any ('=' ==) fmt then "+" else ""
 

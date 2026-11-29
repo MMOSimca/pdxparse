@@ -22,7 +22,7 @@ This is a list of [[decisions]] (from {{path|common/decisions/fixture_decisions.
 * At peace
 * More than '''30%''' {{icon|stability|1}}
 | select_effect = 
-* Gain Base {{icon|Stability|1}}: {{red|−1%}}
+* Gain Base {{icon|Stability|1}}: {{red|−1.00%}}
 | remove_effect = 
 * {{state|1}}: Add {{green|2}} {{icon|building slot|1}}
 * Gets event ''“Harvest Report”'' <!-- fixture.3 -->
@@ -64,7 +64,7 @@ The event <!-- fixture.2 -->''“A Reply Arrives”'' option ''“So be it.”''
 
 * Remove the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
 | timeout_effect = 
-* Gain Base {{icon|War Support|1}}: {{red|−5%}}
+* Gain Base {{icon|War Support|1}}: {{red|−5.00%}}
 * {{flag|France}}<!-- FRA -->: Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of our country {{opinion|fixture_opinion|1}}.)
 }}
 <section end=fixture_drain_marsh/>
