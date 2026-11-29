@@ -62,7 +62,7 @@ jobs:
 #        key: ${{ steps.cache.outputs.cache-primary-key }}
     - name: Build
       run: |
-        cp settings_example_${{ vars.GAME }}.yml settings.yml
+        cp settings_example.yml settings.yml
         cabal install --install-method=copy --installdir=dist
     - name: store windows build errors
       if: failure() && ( matrix.os == 'windows' )
