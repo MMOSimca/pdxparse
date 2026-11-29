@@ -1125,32 +1125,32 @@ instance RenderMessage Script ScriptMessage where
             -> "One random employed unit leader:"
         -- dual scope messages
         MsgROOTSCOPECountry
-            -> "Our country"
+            -> "Our country:"
         MsgROOTCountry
             -> "our country"
 
         MsgPREVPREV
-            -> "PREV.PREV<!-- manually check scope -->"
+            -> "PREV.PREV<!-- manually check scope -->:"
         MsgPREVPREVPREV
-            -> "PREV.PREV.PREV<!-- manually check scope -->"
+            -> "PREV.PREV.PREV<!-- manually check scope -->:"
         MsgPREVSCOPECharacter
-            -> "The previously mentioned character"
+            -> "The previously mentioned character:"
         MsgPREVSCOPECountry
-            -> "Previously mentioned country"
+            -> "Previously mentioned country:"
         MsgPREVSCOPEOperative
-            -> "The previously mentioned operative"
+            -> "The previously mentioned operative:"
         MsgPREVSCOPEState
-            -> "The previously mentioned state"
+            -> "The previously mentioned state:"
         MsgPREVSCOPEUnitLeader
-            -> "The previously mentioned unit leader"
+            -> "The previously mentioned unit leader:"
         MsgPREVSCOPEFROM
-            -> "The previously mentioned FROM scope"
+            -> "The previously mentioned FROM scope:"
         MsgPREVSCOPEMisc
-            -> "The previously mentioned var, event_target, array"
+            -> "The previously mentioned var, event_target, array:"
         MsgPREVSCOPECustom
-            -> "Previously mentioned Custom Scope<!-- check game script for where it points to -->"
+            -> "Previously mentioned Custom Scope<!-- check game script for where it points to -->:"
         MsgPREVSCOPECustom2
-            -> "Custom Scope<!-- check game script for where it points to -->"
+            -> "Custom Scope<!-- check game script for where it points to -->:"
         MsgPREVCharacter
             -> "the previously mentioned character"
         MsgPREVCountry
@@ -1184,11 +1184,11 @@ instance RenderMessage Script ScriptMessage where
         MsgFROM
             -> "FROM<!-- check game script for where it points to -->"
         MsgFROMSCOPE
-            -> "FROM<!-- check game script for where it points to -->"
+            -> "FROM<!-- check game script for where it points to -->:"
         MsgFROMFROMSCOPE
-            -> "FROM.FROM<!-- check game script for where it points to -->"
+            -> "FROM.FROM<!-- check game script for where it points to -->:"
         MsgFROMFROMFROMSCOPE
-            -> "FROM.FROM.FROM<!-- check game script for where it points to -->"
+            -> "FROM.FROM.FROM<!-- check game script for where it points to -->:"
 
         MsgMISC
             -> "MISC (scope of variable, event_target, array)"
@@ -6310,8 +6310,9 @@ rollUpHeaders = map fold
 -- headings. A heading this program writes ends in a colon for the same reason
 -- theirs do, so the one test serves both.
 --
--- A scope named by a pronoun ("Our country", "FROM") is written without the
--- colon and so is not joined to a lone line under it.
+-- A comment for the wiki's editors may stand before the colon, as in a scope
+-- whose pronoun could not be resolved; the reader sees the colon last all
+-- the same.
 readsAsHeading :: Text -> Bool
 readsAsHeading = (":" `T.isSuffixOf`)
 
