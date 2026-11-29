@@ -44,6 +44,7 @@ import HOI4.WikiTables (tagAliases, buildingIconTable)
 import Yaml (LocEntry (..))
 
 -- Handlers
+import HOI4.Common (checkHandlerTables)
 import HOI4.Decisions (parseHOI4Decisioncats, writeHOI4DecisionCats
                       ,parseHOI4Decisions, writeHOI4Decisions)
 import HOI4.EventSources -- everything
@@ -721,6 +722,7 @@ parseHOI4Scripts = do
     let extra cat = concat (HM.elems (HM.lookupDefault HM.empty cat extraScripts))
     checkTagAliases (extra "country_tag_aliases")
     checkGameText ideas chartoken
+    checkHandlerTables
     let te1 = findTriggeredEventsInEvents HM.empty (HM.elems events)
         te2 = findTriggeredEventsInDecisions te1 (HM.elems decisions)
         te3 = findTriggeredEventsInOnActions te2 (concat (HM.elems on_actions))

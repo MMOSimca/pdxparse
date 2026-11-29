@@ -13,6 +13,7 @@ module HOI4.Common (
     ,   ppAiWillDo, ppAiMod
     ,   ppEventLoc, iquotes't
     ,   fileVars
+    ,   checkHandlerTables
     ,   module HOI4.Types
     ) where
 
@@ -44,12 +45,13 @@ import Text.PrettyPrint.Leijen.Text (Doc)
 import Abstract -- everything
 import qualified Doc -- everything
 import HOI4.Messages -- everything
+import ParseWarnings (ParseWarning (..), warnM)
 import QQ (pdx)
 import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import StatementUtils -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), Slot (..), Wording (Compare), deniable, gameTextTable)
+import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare), deniable, gameTextTable)
 import HOI4.Localization (buildingIcon, flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
                          , tryLoc, tryLocAndIcon, tryLocAndIconTitle, tryLocMaybe, flagMaybeText
                          , advisorName, mioName)
@@ -234,7 +236,51 @@ deniedUnderNot negated action
 -- alphabetical order if possible, and use one of the generic functions for it
 -- if applicable.
 ppHandlers :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
-ppHandlers = foldl' Tr.unionL Tr.empty
+ppHandlers = foldl' Tr.unionL Tr.empty (handlersGameText : ownHandlers)
+
+-- | Handlers for the statements the game-text table says how to read. Such a
+-- statement is named there and nowhere else: its entry gives both the game's
+-- words for it and the way its script is read to fill them in.
+handlersGameText :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersGameText = Tr.fromList
+    [ (TE.encodeUtf8 name, handler)
+    | (name, e) <- HM.toList gameTextTable
+    , Just handler <- [readerHandler (gtReader e)] ]
+
+-- | The handler that reads a statement the way its entry says.
+readerHandler :: (HOI4Info g, Monad m) => Reader -> Maybe (StatementHandler g m)
+readerHandler reader = case reader of
+    ReadYesNo -> Just tabledBool
+    ReadCountry -> Just tabledFlag
+    ReadState -> Just tabledState
+    ReadName -> Just tabledLocAtom
+    ReadNumber -> Just tabledNumeric
+    ReadNumberOrVar msgvar -> Just (tabledNumericOrVar msgvar)
+    ReadComparison gt lt msgvar -> Just (tabledCompare gt lt msgvar)
+    ReadStat icon key msgvar -> Just (tabledIconLoc icon key msgvar)
+    ReadFocus -> Just tabledFocus
+    ReadIdea -> Just tabledIdeas
+    ReadHandler -> Nothing
+
+-- | Check that the game-text table and the handler tables here name each
+-- statement once between them. An entry that leaves its reading to a handler
+-- here needs one, or the statement is never read at all; and a statement the
+-- entry already says how to read must not have a second handler here, where
+-- the two could come to disagree.
+checkHandlerTables :: forall g m. (HOI4Info g, Monad m) => PPT g m ()
+checkHandlerTables = do
+    let own = foldl' Tr.unionL Tr.empty (ownHandlers :: [Trie (StatementHandler g m)])
+        has name = Tr.member (TE.encodeUtf8 name) own
+    mapM_ warnM $
+        [ MissingEntry "handler tables (HOI4.Common), for an entry of gameTextTable read ReadHandler" name
+        | (name, e) <- HM.toList gameTextTable, ReadHandler <- [gtReader e], not (has name) ]
+        ++ [ StaleEntry "handler tables (HOI4.Common): gameTextTable already says how to read" name
+           | (name, e) <- HM.toList gameTextTable, Just _ <- [readerHandler (gtReader e) :: Maybe (StatementHandler g m)], has name ]
+
+-- | The tables of handlers written out here, for every statement the
+-- game-text table does not say how to read.
+ownHandlers :: (HOI4Info g, Monad m) => [Trie (StatementHandler g m)]
+ownHandlers =
     [ handlersRhsIrrelevant
     , handlersNumeric
     , handlersNumericCompare
@@ -286,128 +332,50 @@ handlersNumeric = Tr.fromList
         ,("add_threat"                       , numeric MsgAddThreat)
         ,("reset_province_name"              , withProvince MsgResetProvinceName)
         ,("set_compliance"                   , numeric MsgSetCompliance)
-        ,("set_political_power"              , tabledNumeric)
         ,("set_resistance"                   , numeric MsgSetResistance)
-        ,("set_stability"                    , tabledNumeric)
-        ,("set_war_support"                  , tabledNumeric)
-        ,("add_logistics"                    , tabledNumeric)
-        ,("add_planning"                     , tabledNumeric)
-        ,("add_defense"                      , tabledNumeric)
-        ,("add_attack"                       , tabledNumeric)
-        ,("add_coordination"                 , tabledNumeric)
-        ,("add_maneuver"                     , tabledNumeric)
-        ,("add_skill_level"                  , tabledNumeric)
         ,("add_faction_initiative"           , numeric MsgAddFactionInitiative)
         ,("add_faction_influence_ratio"      , numericOrVar MsgAddFactionInfluenceRatio MsgAddFactionInfluenceRatioVar)
-        ,("add_mio_research_bonus"           , tabledNumeric)
         ,("add_mio_size"                     , numeric MsgAddMioSize)
-        ,("add_mio_funds"                    , tabledNumeric)
-        ,("add_mio_funds_gain_factor"        , tabledNumeric)
-        ,("add_cic"                          , tabledNumericOrVar MsgAddCicVar)
         ,("controls_province"                , withProvince MsgControlsProvince)
         ,("random_select_amount"             , numeric MsgRandomSelectAmount)
-        ,("add_legitimacy"                   , tabledNumericOrVar MsgAddLegitimacyVar)
-        ,("has_id"                           , tabledNumeric)
-        ,("has_unit_leader"                  , tabledNumeric)
         ,("harm_operative_leader"            , numeric MsgHarmOperativeLeader)
-        ,("set_equipment_fraction"           , tabledNumeric)
-        ,("add_divisional_commander_xp"      , tabledNumeric)
-        ,("set_research_slots"               , tabledNumeric)
         ,("set_unit_organization"            , numeric MsgSetUnitOrganization)
         ,("add_project_progress_ratio"       , numeric MsgAddProjectProgressRatio)
-        ,("add_mio_design_team_assign_cost"  , tabledNumeric)
         ]
 
 -- | Handlers for numeric statements that compare
 handlersNumericCompare :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersNumericCompare = Tr.fromList
-        [("faction_manifest_fulfillment"     , tabledCompare "more than" "less than" MsgFactionManifestFulfillmentVar)
-        ,("faction_influence_rank"           , tabledCompare "lower than" "higher than" MsgFactionInfluenceRankVar)
-        ,("days_since_last_strategic_bombing" , tabledCompare "more than" "fewer than" MsgDaysSinceLastStrategicBombingVar)
         -- A state names each of its resources as a trigger of its own.
-        ,("aluminium"                        , stateResource "aluminium")
+        [("aluminium"                        , stateResource "aluminium")
         ,("chromium"                         , stateResource "chromium")
         ,("coal"                             , stateResource "coal")
         ,("oil"                              , stateResource "oil")
         ,("rubber"                           , stateResource "rubber")
         ,("steel"                            , stateResource "steel")
         ,("tungsten"                         , stateResource "tungsten")
-        ,("num_divisions"                    , tabledCompare "more than" "fewer than" MsgNumDivisionsVar)
-        ,("num_of_owned_factories"           , tabledCompare "more than" "fewer than" MsgNumOfOwnedFactoriesVar)
-        ,("has_mio_size"                     , tabledCompare "more than" "less than" MsgHasMioSizeVar)
-        ,("fuel_ratio"                       , tabledCompare "more than" "less than" MsgFuelRatioVar)
-        ,("num_researched_technologies"      , tabledCompare "more than" "fewer than" MsgNumResearchedTechnologiesVar)
-        ,("num_tech_sharing_groups"          , tabledCompare "more than" "fewer than" MsgNumTechSharingGroupsVar)
-        ,("casualties"                       , tabledCompare "more than" "fewer than" MsgCasualtiesVar)
         ,("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
-        ,("unit_organization"                , tabledCompare "more than" "less than" MsgUnitOrganizationVar)
-        ,("skill"                            , tabledCompare "more than" "less than" MsgSkillVar)
-        ,("longest_war_length"               , tabledCompare "more than" "less than" MsgLongestWarLengthVar)
-        ,("has_fuel"                         , tabledCompare "more than" "less than" MsgHasFuelVar)
-        ,("num_occupied_states"              , tabledCompare "more than" "fewer than" MsgNumOccupiedStatesVar)
-        ,("manpower_per_military_factory"    , tabledCompare "more than" "less than" MsgManpowerPerMilitaryFactoryVar)
         ,("difficulty"                       , numericCompare "higher than" "lower than" MsgDifficulty MsgDifficultyVar)
         ,("alliance_strength_ratio"          , numericCompare "more than" "less than" MsgAllianceStrengthRatio MsgAllianceStrengthRatioVar)
-        ,("amount_research_slots"            , tabledCompare "more than" "less than" MsgAmountResearchSlotsVar)
         ,("any_war_score"                    , numericCompare "over" "under" MsgAnyWarScore MsgAnyWarScoreVar)
-        ,("command_power"                    , tabledCompare "more than" "less than" MsgCommandPowerVar)
-        ,("compare_autonomy_progress_ratio"  , tabledCompare "over" "under" MsgCompareAutonomyProgressRatioVar)
-        ,("compliance"                       , tabledCompare "more than" "less than" MsgComplianceVar)
-        ,("resistance"                       , tabledCompare "more than" "less than" MsgResistanceVar)
         ,("enemies_strength_ratio"           , numericCompare "over" "under" MsgEnemiesStrengthRatio MsgEnemiesStrengthRatioVar)
         ,("has_added_tension_amount"         , numericCompare "more than" "less than" MsgHasAddedTensionAmount MsgHasAddedTensionAmountVar)
-        ,("has_air_experience"               , tabledCompare "more than" "less than" MsgHasAirExperienceVar)
-        ,("has_army_experience"              , tabledCompare "more than" "less than" MsgHasArmyExperienceVar)
-        ,("has_bombing_war_support"          , tabledCompare "more than" "less than" MsgHasBombingWarSupportVar)
-        ,("has_casualties_war_support"       , tabledCompare "more than" "less than" MsgHasCasualtiesWarSupportVar)
-        ,("has_convoys_war_support"          , tabledCompare "more than" "less than" MsgHasConvoysWarSupportVar)
         ,("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
-        ,("has_navy_experience"              , tabledCompare "more than" "less than" MsgHasNavyExperienceVar)
         ,("has_army_manpower"                , numericCompareCompound "At least" "At most" MsgHasArmyManpower MsgHasArmyManpowerVar)
-        ,("has_legitimacy"                   , tabledCompare "more than" "less than" MsgHasLegitimacyVar)
-        ,("has_manpower"                     , tabledCompare "more than" "less than" MsgHasManpowerVar)
-        ,("has_political_power"              , tabledCompare "more than" "less than" MsgHasPoliticalPowerVar)
-        ,("political_power_daily"            , tabledCompare "more than" "less than" MsgPoliticalPowerDailyVar)
-        ,("has_stability"                    , tabledCompare "more than" "less than" MsgHasStabilityVar)
-        ,("has_war_support"                  , tabledCompare "more than" "less than" MsgHasWarSupportVar)
-        ,("num_of_controlled_factories"      , tabledCompare "more than" "fewer than" MsgNumOfControlledFactoriesVar)
-        ,("num_of_controlled_states"         , tabledCompare "more than" "fewer than" MsgNumOfControlledStatesVar)
-        ,("num_of_civilian_factories"        , tabledCompare "More" "Fewer" MsgNumOfCivilianFactoriesVar)
-        ,("num_of_available_civilian_factories" , tabledCompare "more than" "fewer than" MsgNumOfAvailableCivilianFactoriesVar)
         ,("num_of_civilian_factories_available_for_projects" , numericCompare "more than" "less than" MsgNumOfProjectFactories MsgNumOfProjectFactoriesVar)
-        ,("num_of_factories"                 , tabledCompare "More" "Fewer" MsgNumOfFactoriesVar)
-        ,("num_of_military_factories"        , tabledCompare "More" "Fewer" MsgNumOfMilitaryFactoriesVar)
-        ,("num_of_nukes"                     , tabledCompare "more than" "fewer than" MsgNumOfNukesVar)
-        ,("num_of_naval_factories"           , tabledCompare "More" "Fewer" MsgNumOfNavalFactoriesVar)
-        ,("num_of_operatives"                , tabledCompare "more than" "fewer than" MsgNumOfOperativesVar)
-        ,("num_subjects"                     , tabledCompare "more than" "fewer than" MsgNumSubjectsVar)
         ,("original_research_slots"          , numericCompare "more than" "fewer than" MsgOriginalResearchSlots MsgOriginalResearchSlotsVar)
-        ,("state_population"                 , tabledCompare "more than" "less than" MsgStatePopulationVar)
-        ,("surrender_progress"               , tabledCompare "more than" "less than" MsgSurrenderProgressVar)
-        ,("threat"                           , tabledCompare "more than" "less than" MsgThreatVar)
         ,("fascism"                          , numericCompare "more than" "less than" MsgFascismCompare MsgFascismCompareVar)
         ,("democratic"                       , numericCompare "more than" "less than" MsgDemocraticCompare MsgDemocraticCompareVar)
         ,("communism"                        , numericCompare "more than" "less than" MsgCommunismCompare MsgCommunismCompareVar)
         ,("neutrality"                       , numericCompare "more than" "less than" MsgNeutralityCompare MsgNeutralityCompareVar)
         ,("num_faction_members"              , numericCompare "more than" "fewer than" MsgNumFactionMembers MsgNumFactionMembersVar)
         ,("faction_influence_ratio"          , numericCompare "more than" "less than" MsgFactionInfluenceRatio MsgFactionInfluenceRatioVar)
-        ,("average_stats"                    , tabledCompare "more than" "less than" MsgAverageStatsVar)
-        ,("political_power_growth"           , tabledCompare "more than" "less than" MsgPoliticalPowerGrowthVar)
-        ,("agency_upgrade_number"            , tabledCompare "more than" "fewer than" MsgAgencyUpgradesVar)
         ]
 
 -- | Handlers for numeric statements with icons
 handlersNumericIcons :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersNumericIcons = Tr.fromList
-        [("add_manpower"             , tabledIconLoc "Manpower" "MANPOWER" MsgGainLoseLocIconVar)
-        ,("add_extra_state_shared_building_slots", numericIcon "building slot" MsgAddExtraStateSharedBuildingSlots MsgAddExtraStateSharedBuildingSlotsVar)
-        ,("add_political_power"      , tabledIconLoc "Political Power" "POLITICAL_POWER" MsgGainLoseLocIconVar)
-        ,("add_command_power"        , tabledIconLoc "Command Power" "COMMAND_POWER" MsgGainLoseLocIconVar)
-        ,("add_stability"            , tabledIconLoc "Stability" "STABILITY" MsgGainLoseLocIconVar)
-        ,("add_war_support"          , tabledIconLoc "War Support" "WAR_SUPPORT" MsgGainLoseLocIconVar)
-        ,("air_experience"           , tabledIconLoc "Air Exp" "AIR_EXPERIENCE" MsgGainLoseLocIconVar)
-        ,("army_experience"          , tabledIconLoc "Army Exp" "ARMY_EXPERIENCE" MsgGainLoseLocIconVar)
-        ,("navy_experience"          , tabledIconLoc "Navy Exp" "NAVY_EXPERIENCE" MsgGainLoseLocIconVar)
+        [("add_extra_state_shared_building_slots", numericIcon "building slot" MsgAddExtraStateSharedBuildingSlots MsgAddExtraStateSharedBuildingSlotsVar)
         ]
 
 -- | Handlers for statements pertaining to modifiers
@@ -596,40 +564,26 @@ handlersCompound = Tr.fromList
 -- | Handlers for simple statements where RHS is a localizable atom
 handlersLocRhs :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersLocRhs = Tr.fromList
-        [("create_faction"        , tabledLocAtom)
-        ,("set_state_name"        , tabledLocAtom)
-        ,("set_state_category"    , tabledLocAtom)
-        ,("has_country_leader_with_trait" , withLocAtom MsgHasCountryLeaderWithTrait)
+        [("has_country_leader_with_trait" , withLocAtom MsgHasCountryLeaderWithTrait)
         ,("has_decision"          , withLocAtomKey MsgHasDecision)
         ,("has_power_balance"     , withLocAtomCompound MsgHasPowerBalance)
-        ,("has_tech"              , tabledLocAtom)
-        ,("has_template"          , tabledLocAtom)
         ,("occupation_law"        , withLocAtom MsgOccupationLaw)
         ,("is_character"          , withLocAtom MsgIsCharacter)
-        ,("is_on_continent"       , tabledLocAtom)
         ,("is_in_tech_sharing_group" , withLocAtomName MsgIsInTechSharingGroup)
-        ,("has_template_containing_unit" , tabledLocAtom)
         ,("has_template_majority_unit" , withLocAtom MsgHasTemplateMajorityUnit)
-        ,("division_has_battalion_in_template" , tabledLocAtom)
         ,("has_completed_faction_goal" , withLocAtom MsgHasCompletedFactionGoal)
-        ,("has_mio_trait"         , tabledLocAtom)
         ,("remove_ideas_with_trait" , withLocAtom MsgRemoveIdeasWithTrait)
         ,("remove_from_tech_sharing_group" , withLocAtomName MsgRemoveFromTechSharingGroup)
         ,("add_to_tech_sharing_group" , withLocAtomName MsgAddToTechSharingGroup)
         ,("remove_power_balance"  , withLocAtomCompound MsgRemovePowerBalance)
-        ,("has_idea_with_trait"   , tabledLocAtom)
-        ,("has_state_category"    , tabledLocAtom)
         ,("has_country_leader_ideology" , withLocAtom MsgHasCountryLeaderIdeology)
         -- The rules are localized under their name in capitals, the same way
         -- 'HOI4.Handlers.Politics.setRule' looks them up.
         ,("has_rule"              , tabledLocAtom' T.toUpper)
-        ,("is_researching_technology" , tabledLocAtom)
         ,("set_faction_name"      , withLocAtom MsgSetFactionName)
         ,("retire_ideology_leader" , withLocAtom MsgRetireIdeologyLeader)
         ,("kill_ideology_leader"  , withLocAtom MsgKillIdeologyLeader)
         ,("has_ideology"          , withLocAtom MsgHasIdeology)
-        ,("has_trait"             , tabledLocAtom)
-        ,("activate_mission_tooltip" , tabledLocAtom)
         -- The project is named with a @sp:@ in front of it, which is not part of
         -- the key its name is localized under.
         ,("is_special_project_completed" , tabledLocAtom' stripProjectPrefix)
@@ -639,9 +593,7 @@ handlersLocRhs = Tr.fromList
         ,("has_advisor_role"      , withLocAtom MsgIsCharacterSlot)
         ,("set_grand_doctrine"    , withLocAtom MsgSetGrandDoctrine)
         ,("division_has_majority_template" , withLocAtom MsgDivisionHasMajorityTemplate)
-        ,("set_mio_name_key"      , tabledLocAtom)
         ,("has_ideology_group"    , withLocAtom MsgHasIdeologyGroup)
-        ,("has_facility_specialization" , tabledLocAtom)
         ,("has_design_based_on"   , withLocAtom MsgHasDesignBasedOn)
         ,("set_occupation_law"    , withLocAtom MsgSetOccupationLaw)
         ,("set_sub_doctrine"      , withLocAtom MsgSetSubDoctrine)
@@ -652,8 +604,6 @@ handlersLocRhs = Tr.fromList
         ,("set_occupation_law_where_available" , withLocAtom MsgSetOccupationLawWhereAvailable)
         -- The tactic is named by a localization key of its own, kept apart from
         -- the rest in tactics_l_english.yml.
-        ,("unlock_tactic"         , tabledLocAtom)
-        ,("unlock_decision_category_tooltip" , tabledLocAtom)
         ,("tooltip"               , tooltipWith MsgTooltip)
         ,("custom_effect_tooltip" , tooltipWith MsgCustomEffectTooltip)
         ]
@@ -661,19 +611,7 @@ handlersLocRhs = Tr.fromList
 -- | Handlers for statements whose RHS is a state ID
 handlersState :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersState = Tr.fromList
-        [("add_state_claim"      , tabledState)
-        ,("is_on_same_continent_as" , withState MsgIsOnSameContinentAs)
-        ,("add_state_core"       , tabledState)
-        ,("controls_state"       , tabledState)
-        ,("has_full_control_of_state" , tabledState)
-        ,("owns_state"           , tabledState)
-        ,("remove_state_claim"   , tabledState)
-        ,("remove_state_core"    , tabledState)
-        ,("set_state_controller" , tabledState)
-        ,("set_state_owner"      , tabledState)
-        ,("state"                , tabledState)
-        ,("remove_resource_rights" , tabledState)
-        ,("transfer_state"       , tabledState)
+        [("is_on_same_continent_as" , withState MsgIsOnSameContinentAs)
         ]
 
 -- | Simple statements whose RHS should be presented as is, in typewriter face
@@ -717,74 +655,17 @@ handlersSimpleIcon = Tr.fromList
 -- | Handlers for simple statements with a flag or pronoun
 handlersSimpleFlag :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersSimpleFlag = Tr.fromList
-        [("add_claim_by"            , tabledFlag)
-        ,("add_core_of"             , tabledFlag)
-        ,("add_nationality"         , withFlag MsgAddNationality)
+        [("add_nationality"         , withFlag MsgAddNationality)
         ,("add_to_faction"          , withFlag MsgAddToFaction)
         ,("change_tag_from"         , withFlag MsgChangeTagFrom)
-        ,("country_exists"          , tabledFlag)
-        ,("has_defensive_war_with"  , tabledFlag)
-        ,("give_guarantee"          , tabledFlag)
-        ,("give_military_access"    , tabledFlag)
-        ,("has_attache_from"        , tabledFlag)
         ,("has_border_war_with"     , withFlag MsgHasBorderWarWith)
-        ,("has_guaranteed"          , tabledFlag)
-        ,("has_military_access_to" , tabledFlag)
-        ,("gives_military_access_to" , tabledFlag)
-        ,("has_non_aggression_pact_with" , tabledFlag)
-        ,("has_offensive_war_with"  , tabledFlag)
-        ,("has_subject"             , tabledFlag)
-        ,("occupied_country_tag"    , tabledFlag)
-        ,("inherit_technology"      , tabledFlag)
-        ,("is_ally_with"            , tabledFlag)
-        ,("is_controlled_by"        , tabledFlag)
-        ,("is_exiled_in"            , tabledFlag)
-        ,("is_fully_controlled_by"  , tabledFlag)
-        ,("is_guaranteed_by"        , tabledFlag)
-        ,("is_hosting_exile"        , tabledFlag)
-        ,("is_in_faction_with"      , tabledFlag)
-        ,("is_justifying_wargoal_against" , tabledFlag)
-        ,("is_neighbor_of"          , tabledFlag)
-        ,("is_owned_and_controlled_by" , tabledFlag)
-        ,("is_puppet_of"            , tabledFlag)
-        ,("is_claimed_by"           , tabledFlag)
-        ,("is_core_of"              , tabledFlag)
-        ,("is_subject_of"           , tabledFlag)
-        ,("is_owned_by"             , tabledFlag)
-        ,("recall_volunteers_from"  , tabledFlag)
-        ,("release"                 , tabledFlag)
-        ,("release_puppet"          , tabledFlag)
-        ,("release_puppet_on_controlled" , tabledFlag)
-        ,("remove_claim_by"         , tabledFlag)
-        ,("remove_core_of"          , tabledFlag)
         ,("remove_from_faction"     , withFlag MsgRemoveFromFaction)
-        ,("set_state_controller_to" , tabledFlag)
         ,("tag"                     , withFlag MsgCountryIs)
-        ,("transfer_state_to"       , tabledFlag)
-        ,("has_war_with"            , tabledFlag)
-        ,("has_war_together_with"   , tabledFlag)
-        ,("release_on_controlled"   , tabledFlag)
         ,("end_puppet"              , withFlag MsgEndPuppet)
-        ,("send_embargo"            , tabledFlag)
-        ,("is_embargoed_by"         , tabledFlag)
-        ,("is_embargoing"           , tabledFlag)
-        ,("has_market_access_with"  , tabledFlag)
-        ,("give_market_access"      , tabledFlag)
         ,("has_annex_war_goal"      , withFlag MsgHasAnnexWarGoal)
-        ,("has_truce_with"          , tabledFlag)
-        ,("recall_attache"          , tabledFlag)
-        ,("hold_election"           , tabledFlag)
-        ,("end_exile"               , tabledFlag)
         ,("copy_tag"                , withFlag MsgCopyTag)
-        ,("can_declare_war_on"      , tabledFlag)
-        ,("capture_by"              , tabledFlag)
         ,("captured_by"             , withFlag MsgCapturedBy)
-        ,("civilwar_target"         , tabledFlag)
         ,("is_lend_leasing"         , withFlag MsgIsLendLeasing)
-        ,("break_embargo"           , tabledFlag)
-        ,("add_civil_war_target"    , tabledFlag)
-        ,("set_state_owner_to"      , tabledFlag)
-        ,("original_tag"            , tabledFlag)
         ]
 
 -- | Handlers for simple generic statements with a flag or "yes"/"no"
@@ -798,65 +679,26 @@ handlersYesNo :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersYesNo = Tr.fromList
         [("is_ai"                       , withBool MsgIsAIControlled)
         ,("advisor_can_be_fired"        , withBool MsgAdvisorCanBeFired)
-        ,("is_advisor"                  , tabledBool)
-        ,("is_army_leader"              , tabledBool)
-        ,("is_navy_leader"              , tabledBool)
         ,("is_leading_army"             , withBool MsgIsLeadingArmy)
         ,("is_political_advisor"        , withBool MsgIsPoliticalAdvisor)
-        ,("is_assigned"                 , tabledBool)
-        ,("has_active_resistance"       , tabledBool)
         ,("is_dynamic_country"          , withBool MsgIsDynamicCountry)
         ,("is_border_conflict"          , withBool MsgIsBorderConflict)
         ,("is_army_chief"               , withBool MsgIsArmyChief)
         ,("is_air_chief"                , withBool MsgIsAirChief)
         ,("is_tutorial"                 , withBool MsgIsTutorial)
-        ,("is_general_captured"         , tabledBool)
-        ,("is_ironman"                  , tabledBool)
-        ,("is_operative"                , tabledBool)
-        ,("is_mio_available"            , tabledBool)
         ,("set_faction_military_unlocked" , withBool MsgSetFactionMilitaryUnlocked)
         ,("is_locked"                   , withBool MsgIsTemplateLocked)
-        ,("has_army_ledger"             , tabledBool)
-        ,("has_navy_ledger"             , tabledBool)
-        ,("has_air_ledger"              , tabledBool)
-        ,("is_hired_as_advisor"         , tabledBool)
-        ,("always"                      , tabledBool)
-        ,("exists"                      , tabledBool)
-        ,("has_attache"                 , tabledBool)
         ,("has_border_war"              , withBool MsgHasBorderWar)
-        ,("has_capitulated"             , tabledBool)
-        ,("has_civil_war"               , tabledBool)
-        ,("has_defensive_war"           , tabledBool)
-        ,("has_intelligence_agency"     , tabledBool)
-        ,("is_field_marshal"            , tabledBool)
-        ,("is_corps_commander"          , tabledBool)
         ,("has_done_agency_upgrade"     , tabledLookupAtom agencyUpgradeLink)
         ,("create_intelligence_agency"  , createIntelligenceAgency)
         ,("upgrade_intelligence_agency" , tabledLookupAtom agencyUpgradeLink)
-        ,("has_offensive_war"           , tabledBool)
-        ,("has_war"                     , tabledBool)
-        ,("has_war_with_major"          , tabledBool)
-        ,("is_capital"                  , tabledBool)
-        ,("is_coastal"                  , tabledBool)
         ,("is_country_leader"           , withBool MsgIsCountryLeader)
         ,("is_demilitarized_zone"       , withBool MsgIsDemilitarizedZone)
-        ,("is_faction_leader"           , tabledBool)
-        ,("is_female"                   , tabledBool)
-        ,("is_government_in_exile"      , tabledBool)
         ,("is_historical_focus_on"      , withBool MsgIsHistoricalFocusOn)
-        ,("is_operative_captured"       , tabledBool)
-        ,("is_in_faction"               , tabledBool)
         ,("is_in_home_area"             , withBool MsgIsInHomeArea)
         ,("is_island_state"             , withBool MsgIsIslandState)
-        ,("is_major"                    , tabledBool)
         ,("is_puppet"                   , withBool MsgIsPuppet)
-        ,("is_subject"                  , tabledBool)
-        ,("is_unit_leader"              , tabledBool)
-        ,("has_elections"               , tabledBool)
-        ,("has_resistance"              , tabledBool)
         ,("is_debug"                    , withBool MsgIsDebug)
-        ,("impassable"                  , tabledBool)
-        ,("has_any_power_balance"       , tabledBool)
         ,("set_demilitarized_zone"      , withBool MsgSetDemilitarizedZone)
         ,("set_border_war"              , withBool MsgSetBorderWarState)
         ,("set_major"                   , withBool MsgSetMajor)
@@ -1037,13 +879,9 @@ handlersSpecialComplex = Tr.fromList
         ,("remove_from_array"            , arrayValue MsgRemoveFromArray)
 
         -- Focuses
-        ,("has_completed_focus"          , tabledFocus)
         ,("complete_national_focus"      , handleFocus MsgCompleteNationalFocus)
         ,("unlock_national_focus"        , handleFocus MsgUnlockNationalFocus)
         ,("focus"                        , handleFocusAnchor MsgFocus) -- used in pre-requisite for focuses
-        ,("activate_shine_on_focus"      , tabledFocus)
-        ,("deactivate_shine_on_focus"    , tabledFocus)
-        ,("has_shine_effect_on_focus"    , tabledFocus)
         ,("focus_progress"               , focusProgress MsgFocusProgress)
         ,("uncomplete_national_focus"    , focusUncomplete MsgUncompleteNationalFocus)
         ,("reduce_focus_completion_cost" , reduceFocusCompletionCost)
@@ -1120,8 +958,7 @@ handlersSpecialComplex = Tr.fromList
 -- | Handlers for "ideas", which include character traits, national spirits, laws, and more
 handlersIdeas :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersIdeas = Tr.fromList
-        [("has_idea"                    , tabledIdeas)
-        ,("add_ideas"                   , handleIdeas True MsgAddIdea)
+        [("add_ideas"                   , handleIdeas True MsgAddIdea)
         ,("remove_ideas"                , handleIdeas False MsgRemoveIdea)
         ,("add_timed_idea"              , handleTimedIdeas MsgAddTimedIdea MsgAddTimedIdeaMonths MsgAddTimedIdeaVar)
         ,("modify_timed_idea"           , handleTimedIdeas MsgModifyTimedIdea MsgModifyTimedIdeaMonths MsgModifyTimedIdeaVar)

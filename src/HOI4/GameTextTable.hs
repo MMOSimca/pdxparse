@@ -21,12 +21,14 @@ module HOI4.GameTextTable (
     ,   Pick (..)
     ,   Wording (..)
     ,   deniable
+    ,   Reader (..)
     ,   GameTextEntry (..)
     ,   gameTextTable
     ,   ideaSlots
     ,   statIcons
     ,   sentence
     ,   entry
+    ,   readAs
     ,   pickSentences
     ,   wordingSentences
     ,   composedText
@@ -46,6 +48,7 @@ import qualified Data.Text as T
 
 import MessageTools (ClauseShape (..))
 import SettingsTypes (locColourCodes)
+import HOI4.Messages (ScriptMessage (..))
 import HOI4.Types (HOI4Scope (..))
 
 -- | A value a handler works out for a statement, which goes into one of the
@@ -136,22 +139,57 @@ data Wording
         -- ^ The heading over a block, e.g. "Any owned state".
     deriving (Show)
 
--- | A statement's entry: how the game words it, and how the line reads where
--- that cannot be told from its words.
+-- | How a statement's script is read to find the values its wording is filled
+-- in with. This is what makes an entry here the whole of what there is to say
+-- about a statement: "HOI4.Common" builds the statement's handler from it, so
+-- the statement is named nowhere else.
+data Reader
+    = ReadYesNo
+        -- ^ Written @= yes@ or @= no@.
+    | ReadCountry
+        -- ^ Names a country, by tag or by what a scope stands for.
+    | ReadState
+        -- ^ Names a state.
+    | ReadName
+        -- ^ Names something by a key with a localized name.
+    | ReadNumber
+        -- ^ Gives a number.
+    | ReadNumberOrVar (Text -> ScriptMessage)
+        -- ^ Gives a number, or a variable holding one, which the game has no
+        -- words for and the message says.
+    | ReadComparison Text Text (Text -> Text -> ScriptMessage)
+        -- ^ Compares a number: our words for @>@ and @<@ and the message that
+        -- takes them, for the comparison with a variable the game has no
+        -- words for.
+    | ReadStat Text Text (Text -> Text -> Text -> ScriptMessage)
+        -- ^ Adds to one of a country's stats: its icon, its localization key
+        -- and the message for the amount given as a variable.
+    | ReadFocus
+        -- ^ Names a national focus.
+    | ReadIdea
+        -- ^ Names an idea, or several.
+    | ReadHandler
+        -- ^ Read by a handler of its own, named for the statement in the
+        -- handler table in "HOI4.Common", because reading it takes something
+        -- only code can say.
+
+-- | A statement's entry: how its script is read, how the game words it, and
+-- how the line reads where that cannot be told from its words.
 data GameTextEntry = GameTextEntry
-    {   gtWording :: Wording
+    {   gtReader :: Reader
+    ,   gtWording :: Wording
     ,   gtShape :: Maybe ClauseShape
-    } deriving (Show)
+    }
 
 -- | Every statement written in the game's words, keyed on its name in lower
 -- case.
 gameTextTable :: HashMap Text GameTextEntry
 gameTextTable = HM.fromList
     [ -- Countries
-      ("country_exists", entry $ polar
+      ("country_exists", readAs ReadCountry $ polar
             (sentence "TRIGGER_COUNTRY_EXISTS" country)
             (sentence "TRIGGER_COUNTRY_DOES_NOT_EXIST" country))
-    , ("original_tag", entry $ polar
+    , ("original_tag", readAs ReadCountry $ polar
             (sentence "ORIGINAL_TAG_IS" country)
             (sentence "ORIGINAL_TAG_IS_NOT" country))
     , ("tag", entry $ Polar
@@ -164,52 +202,52 @@ gameTextTable = HM.fromList
             (sentence "DLC_IS_ENABLED" [("DLC", SlotDlc)])
             (sentence "DLC_IS_NOT_ENABLED" [("DLC", SlotDlc)]))
       -- Relations
-    , ("has_war_with", entry $ polar
+    , ("has_war_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_WAR_WITH" country)
             (sentence "TRIGGER_HAS_NOT_WAR_WITH" country))
-    , ("is_ally_with", entry $ polar
+    , ("is_ally_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_FRIEND" [("OTHER", SlotCountry)])
             (sentence "TRIGGER_IS_NOT_FRIEND" [("OTHER", SlotCountry)]))
-    , ("is_in_faction_with", entry $ polar
+    , ("is_in_faction_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_IN_FACTION_WITH" country)
             (sentence "TRIGGER_IS_NOT_IN_FACTION_WITH" country))
-    , ("is_subject_of", entry $ polar
+    , ("is_subject_of", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_SUBJECT_OF" [("MASTER", SlotCountry)])
             (sentence "TRIGGER_IS_NOT_SUBJECT_OF" [("MASTER", SlotCountry)]))
       -- Ideas, focuses, research and modifiers
-    , ("has_idea", entry $ Polar
+    , ("has_idea", readAs ReadIdea $ Polar
             (Just (byIdeaSlot "TRIGGER_HAS_IDEA_"))
             (Just (byIdeaSlot "TRIGGER_HAS_NOT_IDEA_")))
-    , ("has_completed_focus", entry $ polar
+    , ("has_completed_focus", readAs ReadFocus $ polar
             (sentence "TRIGGER_HAS_COMPLETED_FOCUS" [("FOCUS", SlotFocus)])
             (sentence "TRIGGER_HAS_NOT_COMPLETED_FOCUS" [("FOCUS", SlotFocus)]))
-    , ("has_tech", entry $ polar
+    , ("has_tech", readAs ReadName $ polar
             (sentence "TRIGGER_HAS_TECH" [("TECH", SlotName)])
             (sentence "TRIGGER_HAS_NOT_TECH" [("TECH", SlotName)]))
     , ("has_dynamic_modifier", entry $ polar
             (sentence "TRIGGER_HAS_DYMAMIC_MODIFIER" named)
             (sentence "TRIGGER_HAS_NOT_DYMAMIC_MODIFIER" named))
       -- Characters
-    , ("has_trait", entry $ polar
+    , ("has_trait", readAs ReadName $ polar
             (sentence "TRIGGER_HAS_TRAIT" named)
             (sentence "TRIGGER_HAS_NOT_TRAIT" named))
       -- States
-    , ("state", entry $ polar
+    , ("state", readAs ReadState $ polar
             (sentence "TRIGGER_STATE_ID" [("NAME", SlotState)])
             (sentence "TRIGGER_STATE_ID_NOT" [("NAME", SlotState)]))
-    , ("owns_state", entry $ polar
+    , ("owns_state", readAs ReadState $ polar
             (sentence "TRIGGER_OWNS_STATE" state)
             (sentence "TRIGGER_NOT_OWNS_STATE" state))
-    , ("controls_state", entry $ polar
+    , ("controls_state", readAs ReadState $ polar
             (sentence "TRIGGER_CONTROLS_STATE" state)
             (sentence "TRIGGER_NOT_CONTROLS_STATE" state))
-    , ("is_owned_by", entry $ polar
+    , ("is_owned_by", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_OWNED_BY" country)
             (sentence "TRIGGER_IS_NOT_OWNED_BY" country))
-    , ("is_controlled_by", entry $ polar
+    , ("is_controlled_by", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_CONTROLLED_BY" country)
             (sentence "TRIGGER_IS_NOT_CONTROLLED_BY" country))
-    , ("is_core_of", entry $ polar
+    , ("is_core_of", readAs ReadCountry $ polar
             (sentence "TRIGGER_STATE_CORE_OF_COUNTRY" country)
             (sentence "TRIGGER_STATE_NOT_CORE_OF_COUNTRY" country))
       -- Flags. The game writes nothing in front of a flag that is set and
@@ -226,53 +264,53 @@ gameTextTable = HM.fromList
       -- leaves out that the army is a single one; is_in_home_area, which has no
       -- words for not holding; and is_island_state, which the game writes as
       -- "Always true".
-    , ("always", (entry $ yesNo "TRIGGER_ALWAYS_TRUE" "TRIGGER_ALWAYS_FALSE") { gtShape = Just Standalone })
-    , ("exists", entry $ yesNo "TRIGGER_EXISTS" "TRIGGER_DOES_NOT_EXIST")
-    , ("is_subject", entry $ yesNo "TRIGGER_IS_SUBJECT" "TRIGGER_IS_NOT_SUBJECT")
-    , ("is_major", entry $ yesNo "TRIGGER_IS_MAJOR" "TRIGGER_IS_NOT_MAJOR")
-    , ("is_faction_leader", entry $ yesNo "TRIGGER_IS_FACTION_LEADER" "TRIGGER_IS_NOT_FACTION_LEADER")
-    , ("is_in_faction", entry $ yesNo "TRIGGER_IS_IN_FACTION" "TRIGGER_IS_NOT_IN_FACTION")
-    , ("is_government_in_exile", entry $ yesNo "TRIGGER_IS_GOVERNMENT_IN_EXILE" "TRIGGER_NOT_IS_GOVERNMENT_IN_EXILE")
-    , ("has_elections", entry $ yesNo "TRIGGER_HAS_ELECTIONS" "TRIGGER_HAS_NOT_ELECTIONS")
-    , ("has_any_power_balance", entry $ yesNo "TRIGGER_HAS_ANY_POWER_BALANCE" "TRIGGER_HAS_NOT_ANY_POWER_BALANCE")
-    , ("has_intelligence_agency", entry $ yesNo "TRIGGER_HAS_CREATED_AGENCY" "TRIGGER_HAS_NOT_CREATED_AGENCY")
-    , ("has_attache", entry $ yesNo "TRIGGER_HAS_ATTACHE" "TRIGGER_HAS_NOT_ATTACHE")
-    , ("has_army_ledger", entry $ yesNo "TRIGGER_HAS_ARMY_LEDGER" "TRIGGER_HAS_NOT_ARMY_LEDGER")
-    , ("has_navy_ledger", entry $ yesNo "TRIGGER_HAS_NAVY_LEDGER" "TRIGGER_HAS_NOT_NAVY_LEDGER")
-    , ("has_air_ledger", entry $ yesNo "TRIGGER_HAS_AIR_LEDGER" "TRIGGER_HAS_NOT_AIR_LEDGER")
-    , ("is_ironman", entry $ yesNo "TRIGGER_IS_IRONMAN" "TRIGGER_IS_NOT_IRONMAN")
-    , ("has_war", entry $ yesNo "TRIGGER_HAS_WAR" "TRIGGER_HAS_NOT_WAR")
-    , ("has_war_with_major", entry $ yesNo "TRIGGER_HAS_WAR_WITH_MAJOR" "TRIGGER_HAS_NOT_WAR_WITH_MAJOR")
-    , ("has_defensive_war", entry $ yesNo "TRIGGER_HAS_DEFENSIVE_WAR" "TRIGGER_HAS_NOT_DEFENSIVE_WAR")
-    , ("has_offensive_war", entry $ yesNo "TRIGGER_HAS_OFFENSIVE_WAR" "TRIGGER_HAS_NOT_OFFENSIVE_WAR")
-    , ("has_capitulated", entry $ yesNo "TRIGGER_HAS_CAPITULATED" "TRIGGER_HAS_NOT_CAPITULATED")
-    , ("has_civil_war", entry $ yesNo "TRIGGER_IS_IN_CIVIL_WAR" "TRIGGER_IS_NOT_IN_CIVIL_WAR")
-    , ("is_capital", entry $ yesNo "TRIGGER_IS_CAPITAL" "TRIGGER_IS_NOT_CAPITAL")
-    , ("is_coastal", entry $ yesNo "TRIGGER_IS_COASTAL" "TRIGGER_IS_NOT_COASTAL")
-    , ("impassable", entry $ yesNo "TRIGGER_IS_IMPASSABLE" "TRIGGER_IS_NOT_IMPASSABLE")
-    , ("has_resistance", entry $ yesNo "TRIGGER_HAS_RESISTANCE" "TRIGGER_HAS_NOT_RESISTANCE")
-    , ("has_active_resistance", entry $ yesNo "TRIGGER_HAS_ACTIVE_RESISTANCE" "TRIGGER_HAS_NOT_ACTIVE_RESISTANCE")
-    , ("is_mio_available", entry $ yesNo "TRIGGER_MIO_IS_AVAILABLE" "TRIGGER_MIO_IS_NOT_AVAILABLE")
-    , ("is_advisor", entry $ yesNo "TRIGGER_IS_ADVISOR" "TRIGGER_IS_NOT_ADVISOR")
-    , ("is_hired_as_advisor", entry $ yesNo "TRIGGER_IS_HIRED_AS_ADVISOR" "TRIGGER_IS_NOT_HIRED_AS_ADVISOR")
-    , ("is_unit_leader", entry $ yesNo "TRIGGER_IS_UNIT_LEADER" "TRIGGER_IS_NOT_UNIT_LEADER")
-    , ("is_army_leader", entry $ yesNo "TRIGGER_IS_ARMY_LEADER" "TRIGGER_IS_NOT_ARMY_LEADER")
-    , ("is_navy_leader", entry $ yesNo "TRIGGER_IS_NAVY_LEADER" "TRIGGER_IS_NOT_NAVY_LEADER")
-    , ("is_corps_commander", entry $ yesNo "TRIGGER_IS_CORPS_COMMANDER" "TRIGGER_IS_NOT_CORPS_COMMANDER")
-    , ("is_field_marshal", entry $ polar
+    , ("always", (readAs ReadYesNo $ yesNo "TRIGGER_ALWAYS_TRUE" "TRIGGER_ALWAYS_FALSE") { gtShape = Just Standalone })
+    , ("exists", readAs ReadYesNo $ yesNo "TRIGGER_EXISTS" "TRIGGER_DOES_NOT_EXIST")
+    , ("is_subject", readAs ReadYesNo $ yesNo "TRIGGER_IS_SUBJECT" "TRIGGER_IS_NOT_SUBJECT")
+    , ("is_major", readAs ReadYesNo $ yesNo "TRIGGER_IS_MAJOR" "TRIGGER_IS_NOT_MAJOR")
+    , ("is_faction_leader", readAs ReadYesNo $ yesNo "TRIGGER_IS_FACTION_LEADER" "TRIGGER_IS_NOT_FACTION_LEADER")
+    , ("is_in_faction", readAs ReadYesNo $ yesNo "TRIGGER_IS_IN_FACTION" "TRIGGER_IS_NOT_IN_FACTION")
+    , ("is_government_in_exile", readAs ReadYesNo $ yesNo "TRIGGER_IS_GOVERNMENT_IN_EXILE" "TRIGGER_NOT_IS_GOVERNMENT_IN_EXILE")
+    , ("has_elections", readAs ReadYesNo $ yesNo "TRIGGER_HAS_ELECTIONS" "TRIGGER_HAS_NOT_ELECTIONS")
+    , ("has_any_power_balance", readAs ReadYesNo $ yesNo "TRIGGER_HAS_ANY_POWER_BALANCE" "TRIGGER_HAS_NOT_ANY_POWER_BALANCE")
+    , ("has_intelligence_agency", readAs ReadYesNo $ yesNo "TRIGGER_HAS_CREATED_AGENCY" "TRIGGER_HAS_NOT_CREATED_AGENCY")
+    , ("has_attache", readAs ReadYesNo $ yesNo "TRIGGER_HAS_ATTACHE" "TRIGGER_HAS_NOT_ATTACHE")
+    , ("has_army_ledger", readAs ReadYesNo $ yesNo "TRIGGER_HAS_ARMY_LEDGER" "TRIGGER_HAS_NOT_ARMY_LEDGER")
+    , ("has_navy_ledger", readAs ReadYesNo $ yesNo "TRIGGER_HAS_NAVY_LEDGER" "TRIGGER_HAS_NOT_NAVY_LEDGER")
+    , ("has_air_ledger", readAs ReadYesNo $ yesNo "TRIGGER_HAS_AIR_LEDGER" "TRIGGER_HAS_NOT_AIR_LEDGER")
+    , ("is_ironman", readAs ReadYesNo $ yesNo "TRIGGER_IS_IRONMAN" "TRIGGER_IS_NOT_IRONMAN")
+    , ("has_war", readAs ReadYesNo $ yesNo "TRIGGER_HAS_WAR" "TRIGGER_HAS_NOT_WAR")
+    , ("has_war_with_major", readAs ReadYesNo $ yesNo "TRIGGER_HAS_WAR_WITH_MAJOR" "TRIGGER_HAS_NOT_WAR_WITH_MAJOR")
+    , ("has_defensive_war", readAs ReadYesNo $ yesNo "TRIGGER_HAS_DEFENSIVE_WAR" "TRIGGER_HAS_NOT_DEFENSIVE_WAR")
+    , ("has_offensive_war", readAs ReadYesNo $ yesNo "TRIGGER_HAS_OFFENSIVE_WAR" "TRIGGER_HAS_NOT_OFFENSIVE_WAR")
+    , ("has_capitulated", readAs ReadYesNo $ yesNo "TRIGGER_HAS_CAPITULATED" "TRIGGER_HAS_NOT_CAPITULATED")
+    , ("has_civil_war", readAs ReadYesNo $ yesNo "TRIGGER_IS_IN_CIVIL_WAR" "TRIGGER_IS_NOT_IN_CIVIL_WAR")
+    , ("is_capital", readAs ReadYesNo $ yesNo "TRIGGER_IS_CAPITAL" "TRIGGER_IS_NOT_CAPITAL")
+    , ("is_coastal", readAs ReadYesNo $ yesNo "TRIGGER_IS_COASTAL" "TRIGGER_IS_NOT_COASTAL")
+    , ("impassable", readAs ReadYesNo $ yesNo "TRIGGER_IS_IMPASSABLE" "TRIGGER_IS_NOT_IMPASSABLE")
+    , ("has_resistance", readAs ReadYesNo $ yesNo "TRIGGER_HAS_RESISTANCE" "TRIGGER_HAS_NOT_RESISTANCE")
+    , ("has_active_resistance", readAs ReadYesNo $ yesNo "TRIGGER_HAS_ACTIVE_RESISTANCE" "TRIGGER_HAS_NOT_ACTIVE_RESISTANCE")
+    , ("is_mio_available", readAs ReadYesNo $ yesNo "TRIGGER_MIO_IS_AVAILABLE" "TRIGGER_MIO_IS_NOT_AVAILABLE")
+    , ("is_advisor", readAs ReadYesNo $ yesNo "TRIGGER_IS_ADVISOR" "TRIGGER_IS_NOT_ADVISOR")
+    , ("is_hired_as_advisor", readAs ReadYesNo $ yesNo "TRIGGER_IS_HIRED_AS_ADVISOR" "TRIGGER_IS_NOT_HIRED_AS_ADVISOR")
+    , ("is_unit_leader", readAs ReadYesNo $ yesNo "TRIGGER_IS_UNIT_LEADER" "TRIGGER_IS_NOT_UNIT_LEADER")
+    , ("is_army_leader", readAs ReadYesNo $ yesNo "TRIGGER_IS_ARMY_LEADER" "TRIGGER_IS_NOT_ARMY_LEADER")
+    , ("is_navy_leader", readAs ReadYesNo $ yesNo "TRIGGER_IS_NAVY_LEADER" "TRIGGER_IS_NOT_NAVY_LEADER")
+    , ("is_corps_commander", readAs ReadYesNo $ yesNo "TRIGGER_IS_CORPS_COMMANDER" "TRIGGER_IS_NOT_CORPS_COMMANDER")
+    , ("is_field_marshal", readAs ReadYesNo $ polar
             (misspelt "TRIGGER_IS_FIELD_MARSHALL" "Is a §HField Marshall§!" "Is a §HField Marshal§!")
             (misspelt "TRIGGER_IS_NOT_FIELD_MARSHALL" "Is not a §HField Marshall§!" "Is not a §HField Marshal§!"))
-    , ("is_operative", entry $ yesNo "TRIGGER_IS_OPERATIVE" "TRIGGER_IS_NOT_OPERATIVE")
-    , ("is_general_captured", entry $ yesNo "TRIGGER_GENERAL_CAPTURED" "TRIGGER_GENERAL_NOT_CAPTURED")
-    , ("is_operative_captured", entry $ yesNo "TRIGGER_IS_OPERATIVE_CAPTURED" "TRIGGER_IS_OPERATIVE_NOT_CAPTURED")
+    , ("is_operative", readAs ReadYesNo $ yesNo "TRIGGER_IS_OPERATIVE" "TRIGGER_IS_NOT_OPERATIVE")
+    , ("is_general_captured", readAs ReadYesNo $ yesNo "TRIGGER_GENERAL_CAPTURED" "TRIGGER_GENERAL_NOT_CAPTURED")
+    , ("is_operative_captured", readAs ReadYesNo $ yesNo "TRIGGER_IS_OPERATIVE_CAPTURED" "TRIGGER_IS_OPERATIVE_NOT_CAPTURED")
       -- The game words these by what the scope is. Where no one leader stands
       -- behind the scope, as on the wiki, the game names no kind of command.
-    , ("is_assigned", entry $ Polar
+    , ("is_assigned", readAs ReadYesNo $ Polar
             (Just (ByScope [(HOI4Operative, sentence "TRIGGER_IS_ASSIGNED_OPERATIVE" [])]
                            (Just (sentence "TRIGGER_IS_ASSIGNED_ARMY_OR_NAVY" []))))
             (Just (ByScope [(HOI4Operative, sentence "TRIGGER_NOT_IS_ASSIGNED_OPERATIVE" [])]
                            (Just (sentence "TRIGGER_NOT_IS_ASSIGNED_ARMY_OR_NAVY" [])))))
-    , ("is_female", entry $ Polar
+    , ("is_female", readAs ReadYesNo $ Polar
             (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_FEMALE_LEADER_COUNTRY" [])]
                            (Just (sentence "TRIGGER_IS_FEMALE_LEADER_ARMY" []))))
             (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_NOT_FEMALE_LEADER_COUNTRY" [])]
@@ -287,29 +325,29 @@ gameTextTable = HM.fromList
       -- and has_design_based_on, whose game text says less than ours; and the
       -- doctrine and faction goal statements, whose names come from their
       -- definitions rather than their own keys.
-    , ("has_template", entry $ namedBy "TEMPLATE" "TRIGGER_HAS_TEMPLATE" "TRIGGER_HAS_NOT_TEMPLATE")
-    , ("has_template_containing_unit", entry $ namedBy "UNIT" "TRIGGER_HAS_TEMPLATE_CONTAINING_UNIT" "TRIGGER_HAS_NOT_TEMPLATE_CONTAINING_UNIT")
-    , ("division_has_battalion_in_template", entry $ namedBy "TYPE" "TRIGGER_UNIT_HAS_BATTALION_TEMPLATE" "TRIGGER_UNIT_HAS_NOT_BATTALION_TEMPLATE")
-    , ("is_on_continent", entry $ namedBy "CONTINENT" "TRIGGER_IS_ON_CONTINENT" "TRIGGER_IS_NOT_ON_CONTINENT")
-    , ("has_idea_with_trait", entry $ namedBy "TRAIT" "TRIGGER_HAS_IDEA_WITH_TRAIT" "TRIGGER_HAS_NOT_IDEA_WITH_TRAIT")
-    , ("has_state_category", entry $ namedBy "CATEGORY" "TRIGGER_HAS_STATE_CATEGORY" "TRIGGER_HAS_NOT_STATE_CATEGORY")
-    , ("is_researching_technology", entry $ namedBy "TECHNOLOGY" "TRIGGER_IS_RESEARCHING_TECHNOLOGY" "TRIGGER_IS_NOT_RESEARCHING_TECHNOLOGY")
+    , ("has_template", readAs ReadName $ namedBy "TEMPLATE" "TRIGGER_HAS_TEMPLATE" "TRIGGER_HAS_NOT_TEMPLATE")
+    , ("has_template_containing_unit", readAs ReadName $ namedBy "UNIT" "TRIGGER_HAS_TEMPLATE_CONTAINING_UNIT" "TRIGGER_HAS_NOT_TEMPLATE_CONTAINING_UNIT")
+    , ("division_has_battalion_in_template", readAs ReadName $ namedBy "TYPE" "TRIGGER_UNIT_HAS_BATTALION_TEMPLATE" "TRIGGER_UNIT_HAS_NOT_BATTALION_TEMPLATE")
+    , ("is_on_continent", readAs ReadName $ namedBy "CONTINENT" "TRIGGER_IS_ON_CONTINENT" "TRIGGER_IS_NOT_ON_CONTINENT")
+    , ("has_idea_with_trait", readAs ReadName $ namedBy "TRAIT" "TRIGGER_HAS_IDEA_WITH_TRAIT" "TRIGGER_HAS_NOT_IDEA_WITH_TRAIT")
+    , ("has_state_category", readAs ReadName $ namedBy "CATEGORY" "TRIGGER_HAS_STATE_CATEGORY" "TRIGGER_HAS_NOT_STATE_CATEGORY")
+    , ("is_researching_technology", readAs ReadName $ namedBy "TECHNOLOGY" "TRIGGER_IS_RESEARCHING_TECHNOLOGY" "TRIGGER_IS_NOT_RESEARCHING_TECHNOLOGY")
     , ("is_special_project_completed", entry $ namedBy "PROJECT" "TRIGGER_IS_SPECIAL_PROJECT_COMPLETED" "TRIGGER_IS_NOT_SPECIAL_PROJECT_COMPLETED")
     , ("is_special_project_being_researched", entry $ namedBy "PROJECT" "TRIGGER_IS_SPECIAL_PROJECT_BEING_RESEARCHED" "TRIGGER_IS_NOT_SPECIAL_PROJECT_BEING_RESEARCHED")
     , ("has_rule", entry $ namedBy "RULE" "TRIGGER_HAS_RULE" "TRIGGER_HAS_NOT_RULE")
-    , ("has_facility_specialization", entry $ namedBy "SPECIALIZATION" "HAS_FACILITY_WITH_SPECIALIZATION" "NOT_HAS_FACILITY_WITH_SPECIALIZATION")
-    , ("has_mio_trait", entry $ namedBy "TRAIT" "TRIGGER_MIO_HAS_TRAIT" "TRIGGER_MIO_NOT_HAS_TRAIT")
+    , ("has_facility_specialization", readAs ReadName $ namedBy "SPECIALIZATION" "HAS_FACILITY_WITH_SPECIALIZATION" "NOT_HAS_FACILITY_WITH_SPECIALIZATION")
+    , ("has_mio_trait", readAs ReadName $ namedBy "TRAIT" "TRIGGER_MIO_HAS_TRAIT" "TRIGGER_MIO_NOT_HAS_TRAIT")
       -- Amounts of a stat added. The game names the stat in words where the
       -- wiki draws its icon.
-    , ("add_political_power", entry $ Plain (Fixed (statAmount "POLITICS_ADD_POLITICAL_POWER" "Political Power" "Political Power")))
-    , ("add_command_power", entry $ Plain (Fixed (statAmount "EFFECT_ADD_COMMAND_POWER" "Command Power" "Command Power")))
-    , ("add_stability", entry $ Plain (Fixed (statAmount "EFFECT_ADD_STABILITY" "Stability" "Stability")))
-    , ("add_war_support", entry $ Plain (Fixed (statAmount "EFFECT_ADD_WAR_SUPPORT" "War Support" "War Support")))
-    , ("air_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_AIR_EXPERIENCE" "Air Experience" "Air Exp")))
-    , ("army_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_ARMY_EXPERIENCE" "Army Experience" "Army Exp")))
-    , ("navy_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_NAVY_EXPERIENCE" "Navy Experience" "Navy Exp")))
+    , ("add_political_power", readAs (ReadStat "Political Power" "POLITICAL_POWER" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "POLITICS_ADD_POLITICAL_POWER" "Political Power" "Political Power")))
+    , ("add_command_power", readAs (ReadStat "Command Power" "COMMAND_POWER" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "EFFECT_ADD_COMMAND_POWER" "Command Power" "Command Power")))
+    , ("add_stability", readAs (ReadStat "Stability" "STABILITY" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "EFFECT_ADD_STABILITY" "Stability" "Stability")))
+    , ("add_war_support", readAs (ReadStat "War Support" "WAR_SUPPORT" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "EFFECT_ADD_WAR_SUPPORT" "War Support" "War Support")))
+    , ("air_experience", readAs (ReadStat "Air Exp" "AIR_EXPERIENCE" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "EFFECT_ADD_AIR_EXPERIENCE" "Air Experience" "Air Exp")))
+    , ("army_experience", readAs (ReadStat "Army Exp" "ARMY_EXPERIENCE" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "EFFECT_ADD_ARMY_EXPERIENCE" "Army Experience" "Army Exp")))
+    , ("navy_experience", readAs (ReadStat "Navy Exp" "NAVY_EXPERIENCE" MsgGainLoseLocIconVar) $ Plain (Fixed (statAmount "EFFECT_ADD_NAVY_EXPERIENCE" "Navy Experience" "Navy Exp")))
       -- A state's manpower is its population, which the wiki has no icon for.
-    , ("add_manpower", entry $ Plain (ByScope
+    , ("add_manpower", readAs (ReadStat "Manpower" "MANPOWER" MsgGainLoseLocIconVar) $ Plain (ByScope
             [(HOI4ScopeState, sentence "EFFECT_MANPOWER_ADD_STATE" amount)]
             (Just (statAmount "EFFECT_MANPOWER_ADD_COUNTRY" "Manpower" "Manpower"))))
       -- Conditions on a country or state named in them. Left to our own
@@ -317,98 +355,98 @@ gameTextTable = HM.fromList
       -- names the scope; is_on_same_continent_as, whose game text never says
       -- what the scope is on the same continent as; and is_lend_leasing, which
       -- the game has no text for.
-    , ("has_full_control_of_state", entry $ polar
+    , ("has_full_control_of_state", readAs ReadState $ polar
             (sentence "TRIGGER_FULL_CONTROLS_STATE" state)
             (sentence "TRIGGER_NOT_FULL_CONTROLS_STATE" state))
-    , ("is_fully_controlled_by", entry $ countryBy "COUNTRY" "TRIGGER_FULLY_CONTROLLED_BY" "TRIGGER_NOT_FULLY_CONTROLLED_BY")
-    , ("is_owned_and_controlled_by", entry $ polar
+    , ("is_fully_controlled_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_FULLY_CONTROLLED_BY" "TRIGGER_NOT_FULLY_CONTROLLED_BY")
+    , ("is_owned_and_controlled_by", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_OWNED_AND_CONTROLLED_BY" country)
             (corrected "TRIGGER_IS_NOT_OWNED_AND_CONTROLLED_BY" country
                 "Not owned and controlled by $COUNTRY|H$"
                 "Not both owned and controlled by $COUNTRY|H$"
                 "The game's sentence reads as neither, but being only one of the two fails the condition too."))
-    , ("is_claimed_by", entry $ countryBy "COUNTRY" "TRIGGER_STATE_CLAIMED_BY_COUNTRY" "TRIGGER_STATE_NOT_CLAIMED_BY_COUNTRY")
-    , ("occupied_country_tag", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_OCCUPIED_TAG_IS" "TRIGGER_HAS_NOT_OCCUPIED_TAG_IS_NOT")
-    , ("has_defensive_war_with", entry $ polar
+    , ("is_claimed_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_STATE_CLAIMED_BY_COUNTRY" "TRIGGER_STATE_NOT_CLAIMED_BY_COUNTRY")
+    , ("occupied_country_tag", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_OCCUPIED_TAG_IS" "TRIGGER_HAS_NOT_OCCUPIED_TAG_IS_NOT")
+    , ("has_defensive_war_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_DEFENSIVE_WAR_WITH" country)
             (corrected "TRIGGER_HAS_NOT_DEFENSIVE_WAR_WITH" country
                 "At peace with @$TAG$§Y$COUNTRY$§!"
                 "Is not at defensive war with @$TAG$§Y$COUNTRY$§!"
                 "An offensive war with the country fails the condition too, so it is not the same as peace."))
-    , ("has_offensive_war_with", entry $ polar
+    , ("has_offensive_war_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_OFFENSIVE_WAR_WITH" country)
             (corrected "TRIGGER_HAS_NOT_OFFENSIVE_WAR_WITH" country
                 ""
                 "Is not at offensive war with @$TAG$§Y$COUNTRY$§!"
                 "The game has no text for this key in any language."))
-    , ("has_war_together_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_TOGETHER_WITH" "TRIGGER_HAS_NOT_WAR_TOGETHER_WITH")
-    , ("has_truce_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_TRUCE_WITH" "TRIGGER_HAS_NOT_TRUCE_WITH")
-    , ("can_declare_war_on", entry $ countryBy "COUNTRY" "TRIGGER_CAN_DECLARE_WAR_ON" "TRIGGER_NOT_CAN_DECLARE_WAR_ON")
-    , ("is_justifying_wargoal_against", entry $ polar
+    , ("has_war_together_with", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_TOGETHER_WITH" "TRIGGER_HAS_NOT_WAR_TOGETHER_WITH")
+    , ("has_truce_with", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_TRUCE_WITH" "TRIGGER_HAS_NOT_TRUCE_WITH")
+    , ("can_declare_war_on", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_CAN_DECLARE_WAR_ON" "TRIGGER_NOT_CAN_DECLARE_WAR_ON")
+    , ("is_justifying_wargoal_against", readAs ReadCountry $ polar
             ((sentence "TRIGGER_IS_JUSTIFYING_WARGOAL_AGAINST" country) { sIcons = [("war goal", "war goal")] })
             ((sentence "TRIGGER_IS_NOT_JUSTIFYING_WARGOAL_AGAINST" country) { sIcons = [("war goal", "war goal")] }))
-    , ("civilwar_target", entry $ countryBy "COUNTRY" "CIVILWAR_TARGET_IS" "CIVILWAR_TARGET_IS_NOT")
-    , ("has_guaranteed", entry $ countryBy "COUNTRY" "TRIGGER_HAS_GUARANTEED" "TRIGGER_HAS_NOT_GUARANTEED")
-    , ("is_guaranteed_by", entry $ countryBy "COUNTRY" "TRIGGER_IS_GUARANTEED_BY" "TRIGGER_IS_NOT_GUARANTEED_BY")
-    , ("has_military_access_to", entry $ polar
+    , ("civilwar_target", readAs ReadCountry $ countryBy "COUNTRY" "CIVILWAR_TARGET_IS" "CIVILWAR_TARGET_IS_NOT")
+    , ("has_guaranteed", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_GUARANTEED" "TRIGGER_HAS_NOT_GUARANTEED")
+    , ("is_guaranteed_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_IS_GUARANTEED_BY" "TRIGGER_IS_NOT_GUARANTEED_BY")
+    , ("has_military_access_to", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_MILITARY_ACCESS_TO" country)
             (corrected "TRIGGER_HAS_NOT_MILITARY_ACCESS_TO" country
                 "Has not military access to $COUNTRY|H$"
                 "Does not have military access to $COUNTRY|H$"
                 "The game's sentence is not English."))
-    , ("gives_military_access_to", entry $ countryBy "COUNTRY" "TRIGGER_GIVES_MILITARY_ACCESS_TO" "TRIGGER_GIVES_NOT_MILITARY_ACCESS_TO")
-    , ("has_non_aggression_pact_with", entry $ polar
+    , ("gives_military_access_to", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_GIVES_MILITARY_ACCESS_TO" "TRIGGER_GIVES_NOT_MILITARY_ACCESS_TO")
+    , ("has_non_aggression_pact_with", readAs ReadCountry $ polar
             ((sentence "TRIGGER_HAS_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] })
             ((sentence "TRIGGER_HAS_NOT_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] }))
-    , ("has_subject", entry $ countryBy "SUBJECT" "TRIGGER_HAS_SUBJECT" "TRIGGER_HAS_NOT_SUBJECT")
-    , ("is_puppet_of", entry $ countryBy "MASTER" "TRIGGER_IS_PUPPET_OF" "TRIGGER_IS_NOT_PUPPET_OF")
-    , ("is_neighbor_of", entry $ countryBy "COUNTRY" "TRIGGER_IS_NEIGHBOR_OF" "TRIGGER_IS_NOT_NEIGHBOR_OF")
-    , ("is_exiled_in", entry $ countryBy "HOST" "TRIGGER_IS_EXILED_IN" "TRIGGER_IS_NOT_EXILED_IN")
-    , ("is_hosting_exile", entry $ countryBy "EXILE" "TRIGGER_IS_HOSTING_EXILE" "TRIGGER_NOT_IS_HOSTING_EXILE")
-    , ("has_attache_from", entry $ countryBy "COUNTRY" "TRIGGER_HAS_ATTACHE_FROM" "TRIGGER_HAS_NOT_ATTACHE_FROM")
-    , ("is_embargoed_by", entry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOED_BY" "TRIGGER_IS_NOT_EMBARGOED_BY")
-    , ("is_embargoing", entry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOING" "TRIGGER_IS_NOT_EMBARGOING")
-    , ("has_market_access_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_MARKET_ACCESS_WITH" "TRIGGER_HAS_NOT_MARKET_ACCESS_WITH")
+    , ("has_subject", readAs ReadCountry $ countryBy "SUBJECT" "TRIGGER_HAS_SUBJECT" "TRIGGER_HAS_NOT_SUBJECT")
+    , ("is_puppet_of", readAs ReadCountry $ countryBy "MASTER" "TRIGGER_IS_PUPPET_OF" "TRIGGER_IS_NOT_PUPPET_OF")
+    , ("is_neighbor_of", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_IS_NEIGHBOR_OF" "TRIGGER_IS_NOT_NEIGHBOR_OF")
+    , ("is_exiled_in", readAs ReadCountry $ countryBy "HOST" "TRIGGER_IS_EXILED_IN" "TRIGGER_IS_NOT_EXILED_IN")
+    , ("is_hosting_exile", readAs ReadCountry $ countryBy "EXILE" "TRIGGER_IS_HOSTING_EXILE" "TRIGGER_NOT_IS_HOSTING_EXILE")
+    , ("has_attache_from", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_ATTACHE_FROM" "TRIGGER_HAS_NOT_ATTACHE_FROM")
+    , ("is_embargoed_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOED_BY" "TRIGGER_IS_NOT_EMBARGOED_BY")
+    , ("is_embargoing", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOING" "TRIGGER_IS_NOT_EMBARGOING")
+    , ("has_market_access_with", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_MARKET_ACCESS_WITH" "TRIGGER_HAS_NOT_MARKET_ACCESS_WITH")
       -- Effects on a state, a country or a thing named in them.
-    , ("add_state_claim", entry $ effect "EFFECT_ADD_STATE_CLAIM" state)
-    , ("remove_state_claim", entry $ effect "EFFECT_REMOVE_STATE_CLAIM" state)
-    , ("add_state_core", entry $ effect "EFFECT_ADD_STATE_CORE" state)
-    , ("remove_state_core", entry $ effect "EFFECT_REMOVE_STATE_CORE" state)
-    , ("set_state_controller", entry $ effect "EFFECT_SET_STATE_CONTROLLER" state)
-    , ("set_state_owner", entry $ effect "EFFECT_SET_STATE_OWNER" state)
-    , ("transfer_state", entry $ effect "EFFECT_TRANSFER_STATE" state)
-    , ("remove_resource_rights", entry $ effect "EFFECT_REMOVE_RESOURCE_RIGHTS" state)
-    , ("add_claim_by", entry $ effect "EFFECT_ADD_CLAIM_BY" country)
-    , ("remove_claim_by", entry $ effect "EFFECT_REMOVE_CLAIM_BY" country)
-    , ("add_core_of", entry $ effect "EFFECT_ADD_CORE_OF" country)
-    , ("remove_core_of", entry $ effect "EFFECT_REMOVE_CORE_OF" country)
-    , ("set_state_controller_to", entry $ effect "EFFECT_SET_STATE_CONTROLLER_TO" country)
-    , ("set_state_owner_to", entry $ effect "EFFECT_SET_STATE_OWNER_TO" country)
-    , ("transfer_state_to", entry $ effect "EFFECT_TRANSFER_STATE_TO" country)
-    , ("give_guarantee", entry $ effect "EFFECT_GIVE_GUARANTEE" country)
-    , ("give_military_access", entry $ effect "EFFECT_GIVE_MILITARY_ACCESS" country)
-    , ("give_market_access", entry $ effect "EFFECT_MARKET_GIVE_MARKET_ACCESS" country)
-    , ("send_embargo", entry $ effect "EFFECT_SEND_EMBARGO" country)
-    , ("break_embargo", entry $ effect "EFFECT_BREAK_EMBARGO" country)
-    , ("inherit_technology", entry $ effect "EFFECT_INHERIT_TECHNOLOGY" country)
-    , ("recall_volunteers_from", entry $ effect "EFFECT_RECALL_VOLUNTEERS_FROM" country)
-    , ("recall_attache", entry $ effect "EFFECT_RECALL_ATTACHE" country)
-    , ("end_exile", entry $ effect "EFFECT_END_EXILE" country)
-    , ("add_civil_war_target", entry $ effect "EFFECT_ADD_CIVIL_WAR_TARGET" country)
-    , ("create_faction", entry $ effect "EFFECT_CREATE_FACTION" named)
-    , ("set_state_name", entry $ effect "EFFECT_SET_STATE_NAME" named)
-    , ("set_state_category", entry $ effect "EFFECT_SET_STATE_CATEGORY" [("CATEGORY", SlotName)])
-    , ("activate_mission_tooltip", entry $ effect "EFFECT_ACTIVATES_MISSION" named)
-    , ("unlock_tactic", entry $ effect "UNLOCK_TACTIC_EFFECT" named)
-    , ("unlock_decision_category_tooltip", entry $ effect "EFFECT_UNLOCK_DECISION_CATEGORY" named)
-    , ("set_mio_name_key", entry $ effect "EFFECT_MIO_SET_NAME_KEY" named)
+    , ("add_state_claim", readAs ReadState $ effect "EFFECT_ADD_STATE_CLAIM" state)
+    , ("remove_state_claim", readAs ReadState $ effect "EFFECT_REMOVE_STATE_CLAIM" state)
+    , ("add_state_core", readAs ReadState $ effect "EFFECT_ADD_STATE_CORE" state)
+    , ("remove_state_core", readAs ReadState $ effect "EFFECT_REMOVE_STATE_CORE" state)
+    , ("set_state_controller", readAs ReadState $ effect "EFFECT_SET_STATE_CONTROLLER" state)
+    , ("set_state_owner", readAs ReadState $ effect "EFFECT_SET_STATE_OWNER" state)
+    , ("transfer_state", readAs ReadState $ effect "EFFECT_TRANSFER_STATE" state)
+    , ("remove_resource_rights", readAs ReadState $ effect "EFFECT_REMOVE_RESOURCE_RIGHTS" state)
+    , ("add_claim_by", readAs ReadCountry $ effect "EFFECT_ADD_CLAIM_BY" country)
+    , ("remove_claim_by", readAs ReadCountry $ effect "EFFECT_REMOVE_CLAIM_BY" country)
+    , ("add_core_of", readAs ReadCountry $ effect "EFFECT_ADD_CORE_OF" country)
+    , ("remove_core_of", readAs ReadCountry $ effect "EFFECT_REMOVE_CORE_OF" country)
+    , ("set_state_controller_to", readAs ReadCountry $ effect "EFFECT_SET_STATE_CONTROLLER_TO" country)
+    , ("set_state_owner_to", readAs ReadCountry $ effect "EFFECT_SET_STATE_OWNER_TO" country)
+    , ("transfer_state_to", readAs ReadCountry $ effect "EFFECT_TRANSFER_STATE_TO" country)
+    , ("give_guarantee", readAs ReadCountry $ effect "EFFECT_GIVE_GUARANTEE" country)
+    , ("give_military_access", readAs ReadCountry $ effect "EFFECT_GIVE_MILITARY_ACCESS" country)
+    , ("give_market_access", readAs ReadCountry $ effect "EFFECT_MARKET_GIVE_MARKET_ACCESS" country)
+    , ("send_embargo", readAs ReadCountry $ effect "EFFECT_SEND_EMBARGO" country)
+    , ("break_embargo", readAs ReadCountry $ effect "EFFECT_BREAK_EMBARGO" country)
+    , ("inherit_technology", readAs ReadCountry $ effect "EFFECT_INHERIT_TECHNOLOGY" country)
+    , ("recall_volunteers_from", readAs ReadCountry $ effect "EFFECT_RECALL_VOLUNTEERS_FROM" country)
+    , ("recall_attache", readAs ReadCountry $ effect "EFFECT_RECALL_ATTACHE" country)
+    , ("end_exile", readAs ReadCountry $ effect "EFFECT_END_EXILE" country)
+    , ("add_civil_war_target", readAs ReadCountry $ effect "EFFECT_ADD_CIVIL_WAR_TARGET" country)
+    , ("create_faction", readAs ReadName $ effect "EFFECT_CREATE_FACTION" named)
+    , ("set_state_name", readAs ReadName $ effect "EFFECT_SET_STATE_NAME" named)
+    , ("set_state_category", readAs ReadName $ effect "EFFECT_SET_STATE_CATEGORY" [("CATEGORY", SlotName)])
+    , ("activate_mission_tooltip", readAs ReadName $ effect "EFFECT_ACTIVATES_MISSION" named)
+    , ("unlock_tactic", readAs ReadName $ effect "UNLOCK_TACTIC_EFFECT" named)
+    , ("unlock_decision_category_tooltip", readAs ReadName $ effect "EFFECT_UNLOCK_DECISION_CATEGORY" named)
+    , ("set_mio_name_key", readAs ReadName $ effect "EFFECT_MIO_SET_NAME_KEY" named)
       -- Releasing a country from the states we own or control frees it, the
       -- same as a plain release; it is not released as a puppet.
-    , ("release", entry $ effect "EFFECT_RELEASE_NATION" country)
-    , ("release_on_controlled", entry $ effect "EFFECT_RELEASE_NATION" country)
-    , ("release_puppet", entry $ effect "EFFECT_RELEASE_PUPPET" country)
-    , ("release_puppet_on_controlled", entry $ effect "EFFECT_RELEASE_PUPPET" country)
-    , ("hold_election", entry $ effect "POLITICS_HOLD_ELECTION" country)
+    , ("release", readAs ReadCountry $ effect "EFFECT_RELEASE_NATION" country)
+    , ("release_on_controlled", readAs ReadCountry $ effect "EFFECT_RELEASE_NATION" country)
+    , ("release_puppet", readAs ReadCountry $ effect "EFFECT_RELEASE_PUPPET" country)
+    , ("release_puppet_on_controlled", readAs ReadCountry $ effect "EFFECT_RELEASE_PUPPET" country)
+    , ("hold_election", readAs ReadCountry $ effect "POLITICS_HOLD_ELECTION" country)
       -- Numbers compared with > or <. The game's words for these are exact for
       -- the two strict comparisons. Under a NOT the game swaps to the other key,
       -- which is wrong at the number itself, so a denied comparison is in our
@@ -424,81 +462,81 @@ gameTextTable = HM.fromList
       -- whole points; the strength ratios, whose game text says "or more" of a
       -- strict test; and the comparisons the engine words by shifting the
       -- number by one.
-    , ("num_of_owned_factories", entry $ comparedBy "NUMBER" []
+    , ("num_of_owned_factories", readAs (ReadComparison "more than" "fewer than" MsgNumOfOwnedFactoriesVar) $ comparedBy "NUMBER" []
             ("TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_MORE_THAN", "More owned Factories than $NUMBER|H$", "At most $NUMBER|H$ owned Factories")
             ("TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_LESS_THAN", "Fewer owned Factories than $NUMBER|H$", "At least $NUMBER|H$ owned Factories"))
-    , ("num_of_controlled_factories", entry $ comparedBy "NUMBER" []
+    , ("num_of_controlled_factories", readAs (ReadComparison "more than" "fewer than" MsgNumOfControlledFactoriesVar) $ comparedBy "NUMBER" []
             ("TRIGGER_NUM_OF_TOTAL_CONTROLLED_FACTORIES_MORE_THAN", "More controlled Factories than $NUMBER|H$", "At most $NUMBER|H$ controlled Factories")
             ("TRIGGER_NUM_OF_TOTAL_CONTROLLED_FACTORIES_LESS_THAN", "Fewer controlled Factories than $NUMBER|H$", "At least $NUMBER|H$ controlled Factories"))
-    , ("num_of_factories", entry $ comparedBy "NUMBER" []
+    , ("num_of_factories", readAs (ReadComparison "More" "Fewer" MsgNumOfFactoriesVar) $ comparedBy "NUMBER" []
             ("TRIGGER_NUM_OF_TOTAL_FACTORIES_MORE_THAN", "More Factories than $NUMBER|H$", "At most $NUMBER|H$ Factories")
             ("TRIGGER_NUM_OF_TOTAL_FACTORIES_LESS_THAN", "Fewer Factories than $NUMBER|H$", "At least $NUMBER|H$ Factories"))
-    , ("num_of_civilian_factories", entry $ comparedBy "NUMBER" [("Civilian Factories", "Cics")]
+    , ("num_of_civilian_factories", readAs (ReadComparison "More" "Fewer" MsgNumOfCivilianFactoriesVar) $ comparedBy "NUMBER" [("Civilian Factories", "Cics")]
             ("TRIGGER_NUM_OF_CIVILIAN_FACTORIES_MORE_THAN", "More Civilian Factories than $NUMBER|H$", "At most $NUMBER|H$ Civilian Factories")
             ("TRIGGER_NUM_OF_CIVILIAN_FACTORIES_LESS_THAN", "Fewer Civilian Factories than $NUMBER|H$", "At least $NUMBER|H$ Civilian Factories"))
-    , ("num_of_available_civilian_factories", entry $ comparedBy "NUMBER" [("Civilian Factories", "Cics")]
+    , ("num_of_available_civilian_factories", readAs (ReadComparison "more than" "fewer than" MsgNumOfAvailableCivilianFactoriesVar) $ comparedBy "NUMBER" [("Civilian Factories", "Cics")]
             ("TRIGGER_NUM_OF_AVAILABLE_CIVILIAN_FACTORIES_MORE_THAN", "More available Civilian Factories than $NUMBER|H$", "At most $NUMBER|H$ available Civilian Factories")
             ("TRIGGER_NUM_OF_AVAILABLE_CIVILIAN_FACTORIES_LESS_THAN", "Fewer available Civilian Factories than $NUMBER|H$", "At least $NUMBER|H$ available Civilian Factories"))
-    , ("num_of_military_factories", entry $ comparedBy "NUMBER" [("Military Factories", "Mics")]
+    , ("num_of_military_factories", readAs (ReadComparison "More" "Fewer" MsgNumOfMilitaryFactoriesVar) $ comparedBy "NUMBER" [("Military Factories", "Mics")]
             ("TRIGGER_NUM_OF_MILITARY_FACTORIES_MORE_THAN", "More Military Factories than $NUMBER|H$", "At most $NUMBER|H$ Military Factories")
             ("TRIGGER_NUM_OF_MILITARY_FACTORIES_LESS_THAN", "Fewer Military Factories than $NUMBER|H$", "At least $NUMBER|H$ Military Factories"))
-    , ("num_of_naval_factories", entry $ comparedBy "NUMBER" [("Naval Dockyards", "Nics")]
+    , ("num_of_naval_factories", readAs (ReadComparison "More" "Fewer" MsgNumOfNavalFactoriesVar) $ comparedBy "NUMBER" [("Naval Dockyards", "Nics")]
             ("TRIGGER_NUM_OF_NAVAL_FACTORIES_MORE_THAN", "More Naval Dockyards than $NUMBER|H$", "At most $NUMBER|H$ Naval Dockyards")
             ("TRIGGER_NUM_OF_NAVAL_FACTORIES_LESS_THAN", "Fewer Naval Dockyards than $NUMBER|H$", "At least $NUMBER|H$ Naval Dockyards"))
-    , ("num_of_controlled_states", entry $ comparedBy "NUMBER" []
+    , ("num_of_controlled_states", readAs (ReadComparison "more than" "fewer than" MsgNumOfControlledStatesVar) $ comparedBy "NUMBER" []
             ("TRIGGER_NUM_OF_CONTROLLED_STATES_MORE_THAN", "More controlled states than $NUMBER|H$", "At most $NUMBER|H$ controlled states")
             ("TRIGGER_NUM_OF_CONTROLLED_STATES_LESS_THAN", "Fewer controlled states than $NUMBER|H$", "At least $NUMBER|H$ controlled states"))
-    , ("num_of_nukes", entry $ comparedBy "NUMBER" []
+    , ("num_of_nukes", readAs (ReadComparison "more than" "fewer than" MsgNumOfNukesVar) $ comparedBy "NUMBER" []
             ("TRIGGER_NUM_OF_NUKES_MORE_THAN", "More Nukes than $NUMBER|H$", "At most $NUMBER|H$ Nukes")
             ("TRIGGER_NUM_OF_NUKES_LESS_THAN", "Fewer Nukes than $NUMBER|H$", "At least $NUMBER|H$ Nukes"))
-    , ("has_manpower", entry $ comparedBy "NUMBER" [("Manpower", "manpower")]
+    , ("has_manpower", readAs (ReadComparison "more than" "less than" MsgHasManpowerVar) $ comparedBy "NUMBER" [("Manpower", "manpower")]
             ("TRIGGER_HAS_MANPOWER_MORE_THAN", "More Manpower than $NUMBER|*H$", "At most $NUMBER|*H$ Manpower")
             ("TRIGGER_HAS_MANPOWER_LESS_THAN", "Less Manpower than $NUMBER|*H$", "At least $NUMBER|*H$ Manpower"))
-    , ("has_political_power", entry $ comparedBy "NUMBER" [("Political Power", "political power")]
+    , ("has_political_power", readAs (ReadComparison "more than" "less than" MsgHasPoliticalPowerVar) $ comparedBy "NUMBER" [("Political Power", "political power")]
             ("TRIGGER_HAS_POLITICAL_POWER_MORE_THAN", "More Political Power than $NUMBER|H$", "At most $NUMBER|H$ Political Power")
             ("TRIGGER_HAS_POLITICAL_POWER_LESS_THAN", "Less Political Power than $NUMBER|H$", "At least $NUMBER|H$ Political Power"))
-    , ("num_subjects", entry $ comparedBy "COUNT" []
+    , ("num_subjects", readAs (ReadComparison "more than" "fewer than" MsgNumSubjectsVar) $ comparedBy "COUNT" []
             ("TRIGGER_MORE_THAN_X_SUBJECTS", "More than $COUNT|Y$ Subject nations", "At most $COUNT|Y$ Subject nations")
             ("TRIGGER_LESS_THAN_X_SUBJECTS", "Fewer than $COUNT|Y$ Subject nations", "At least $COUNT|Y$ Subject nations"))
-    , ("num_occupied_states", entry $ comparedBy "COUNT" []
+    , ("num_occupied_states", readAs (ReadComparison "more than" "fewer than" MsgNumOccupiedStatesVar) $ comparedBy "COUNT" []
             ("TRIGGER_MORE_THAN_X_OCCUPIED_STATES", "More than $COUNT|Y$ occupied enemy states", "At most $COUNT|Y$ occupied enemy states")
             ("TRIGGER_LESS_THAN_X_OCCUPIED_STATES", "Fewer than $COUNT|Y$ occupied enemy states", "At least $COUNT|Y$ occupied enemy states"))
-    , ("num_tech_sharing_groups", entry $ comparedBy "AMOUNT" []
+    , ("num_tech_sharing_groups", readAs (ReadComparison "more than" "fewer than" MsgNumTechSharingGroupsVar) $ comparedBy "AMOUNT" []
             ("TRIGGER_HAS_TECH_GROUPS_MORE_THAN", "Member of more than $AMOUNT|Y$ Technology sharing groups", "Member of at most $AMOUNT|Y$ Technology sharing groups")
             ("TRIGGER_HAS_TECH_GROUPS_LESS_THAN", "Member of fewer than $AMOUNT|Y$ Technology sharing groups", "Member of at least $AMOUNT|Y$ Technology sharing groups"))
-    , ("casualties", entry $ comparedBy "VALUE" []
+    , ("casualties", readAs (ReadComparison "more than" "fewer than" MsgCasualtiesVar) $ comparedBy "VALUE" []
             ("CASUALTIES_GREATER_THEN", "Has suffered more than $VALUE|Y$ casualties in the current wars", "Has suffered at most $VALUE|Y$ casualties in the current wars")
             ("CASUALTIES_LESS_THEN", "Has suffered fewer than $VALUE|Y$ casualties in the current wars", "Has suffered at least $VALUE|Y$ casualties in the current wars"))
-    , ("longest_war_length", entry $ comparedBy "MONTHS" []
+    , ("longest_war_length", readAs (ReadComparison "more than" "less than" MsgLongestWarLengthVar) $ comparedBy "MONTHS" []
             ("TRIGGER_MORE_THAN_X_WAR_LENGTH", "Has been at war for more than $MONTHS|Y$ months", "Has been at war for at most $MONTHS|Y$ months")
             ("TRIGGER_LESS_THAN_X_WAR_LENGTH", "Has been at war for less than $MONTHS|Y$ months", "Has been at war for at least $MONTHS|Y$ months"))
-    , ("threat", entry $ comparedBy "THREAT" [("World Tension", "world tension")]
+    , ("threat", readAs (ReadComparison "more than" "less than" MsgThreatVar) $ comparedBy "THREAT" [("World Tension", "world tension")]
             ("TRIGGER_MORE_THAN_X_THREAT", "More than $THREAT|%Y0$ World Tension", "At most $THREAT|%Y0$ World Tension")
             ("TRIGGER_LESS_THAN_X_THREAT", "Less than $THREAT|%Y0$ World Tension", "At least $THREAT|%Y0$ World Tension"))
-    , ("surrender_progress", entry $ comparedBy "PERCENTAGE" []
+    , ("surrender_progress", readAs (ReadComparison "more than" "less than" MsgSurrenderProgressVar) $ comparedBy "PERCENTAGE" []
             ("TRIGGER_MORE_THAN_X_SURRENDER_PROGRESS", "More than $PERCENTAGE|%Y0$ surrender progress", "At most $PERCENTAGE|%Y0$ surrender progress")
             ("TRIGGER_LESS_THAN_X_SURRENDER_PROGRESS", "Less than $PERCENTAGE|%Y0$ surrender progress", "At least $PERCENTAGE|%Y0$ surrender progress"))
-    , ("compare_autonomy_progress_ratio", entry $ comparedBy "VALUE" [("Autonomy", "autonomy")]
+    , ("compare_autonomy_progress_ratio", readAs (ReadComparison "over" "under" MsgCompareAutonomyProgressRatioVar) $ comparedBy "VALUE" [("Autonomy", "autonomy")]
             ("TRIGGER_AUTONOMY_STATE_RATIO_GREATER_THAN", "Autonomy progress over $VALUE|H%$", "Autonomy progress of at most $VALUE|H%$")
             ("TRIGGER_AUTONOMY_STATE_RATIO_LESS_THAN", "Autonomy progress under $VALUE|H%$", "Autonomy progress of at least $VALUE|H%$"))
-    , ("state_population", entry $ comparedBy "POPULATION" [("population", "pop")]
+    , ("state_population", readAs (ReadComparison "more than" "less than" MsgStatePopulationVar) $ comparedBy "POPULATION" [("population", "pop")]
             ("TRIGGER_MORE_THAN_X_POPULATION", "Has more than $POPULATION$ state population", "Has at most $POPULATION$ state population")
             ("TRIGGER_LESS_THAN_X_POPULATION", "Has less than $POPULATION$ state population", "Has at least $POPULATION$ state population"))
-    , ("faction_manifest_fulfillment", entry $ comparedBy "VALUE" []
+    , ("faction_manifest_fulfillment", readAs (ReadComparison "more than" "less than" MsgFactionManifestFulfillmentVar) $ comparedBy "VALUE" []
             ("FACTION_MANIFEST_FULFILLMENT_MORE_THAN", "Faction manifest fulfillment is greater than $VALUE|%0H$", "Faction manifest fulfillment is at most $VALUE|%0H$")
             ("FACTION_MANIFEST_FULFILLMENT_LESS_THAN", "Faction manifest fulfillment is less than $VALUE|%0H$", "Faction manifest fulfillment is at least $VALUE|%0H$"))
-    , ("faction_influence_rank", entry $ comparedBy "VALUE" []
+    , ("faction_influence_rank", readAs (ReadComparison "lower than" "higher than" MsgFactionInfluenceRankVar) $ comparedBy "VALUE" []
             ("FACTION_INFLUENCE_RANK_MORE_THAN", "Faction influence rank is greater than $VALUE|H0$", "Faction influence rank is at most $VALUE|H0$")
             ("FACTION_INFLUENCE_RANK_LESS_THAN", "Faction influence rank is less than $VALUE|H0$", "Faction influence rank is at least $VALUE|H0$"))
-    , ("average_stats", entry $ comparedBy "VALUE" []
+    , ("average_stats", readAs (ReadComparison "more than" "less than" MsgAverageStatsVar) $ comparedBy "VALUE" []
             ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_MORE_THAN", "Average stats over $VALUE|H$", "Average stats of at most $VALUE|H$")
             ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_LESS_THAN", "Average stats under $VALUE|H$", "Average stats of at least $VALUE|H$"))
       -- A leader taken prisoner, by the country named.
-    , ("capture_by", entry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
+    , ("capture_by", readAs ReadCountry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
       -- The shine a focus is drawn with in the tree.
-    , ("activate_shine_on_focus", entry $ effect "EFFECT_ACTIVATE_SHINE" focus)
-    , ("deactivate_shine_on_focus", entry $ effect "EFFECT_DEACTIVATE_SHINE" focus)
-    , ("has_shine_effect_on_focus", entry $ polar
+    , ("activate_shine_on_focus", readAs ReadFocus $ effect "EFFECT_ACTIVATE_SHINE" focus)
+    , ("deactivate_shine_on_focus", readAs ReadFocus $ effect "EFFECT_DEACTIVATE_SHINE" focus)
+    , ("has_shine_effect_on_focus", readAs ReadFocus $ polar
             (sentence "TRIGGER_HAS_SHINE_EFFECT_ON_FOCUS" focus)
             (corrected "TRIGGER_HAS_NOT_SHINE_EFFECT_ON_FOCUS" focus
                 "Has shine effect $FOCUS|H$"
@@ -519,33 +557,33 @@ gameTextTable = HM.fromList
     , ("load_oob", entry $ effect "EFFECT_LOAD_OOB" named)
       -- Numbers set or added, written with the number outright. A leader's
       -- skills are coloured by whether they go up or down.
-    , ("set_political_power", entry $ Plain (Fixed (statAmount "POLITICS_SET_POLITICAL_POWER" "Political Power" "Political Power")))
-    , ("set_stability", entry $ Plain (Fixed (statAmount "EFFECT_SET_STABILITY" "Stability" "Stability")))
-    , ("set_war_support", entry $ Plain (Fixed (statAmount "EFFECT_SET_WAR_SUPPORT" "War Support" "War Support")))
-    , ("add_attack", entry $ effect "ADD_ATTACK_SKILL" [("NUM", SlotNumber)])
-    , ("add_defense", entry $ effect "ADD_DEFENSE_SKILL" [("NUM", SlotNumber)])
-    , ("add_planning", entry $ effect "ADD_PLANNING_SKILL" [("NUM", SlotNumber)])
-    , ("add_logistics", entry $ effect "ADD_LOGISTICS_SKILL" [("NUM", SlotNumber)])
-    , ("add_maneuver", entry $ effect "ADD_MANEUVER_SKILL" [("NUM", SlotNumber)])
-    , ("add_coordination", entry $ effect "ADD_COORDINATION_SKILL" [("NUM", SlotNumber)])
-    , ("add_skill_level", entry $ effect "ADD_SKILL_LEVEL" [("NUM", SlotNumber)])
-    , ("add_divisional_commander_xp", entry $ effect "ADD_DIVISIONAL_COMMANDER_XP" amount)
-    , ("set_research_slots", entry $ effect "EFFECT_SET_RESEARCH_SLOTS" [("COUNT", SlotNumber)])
-    , ("set_equipment_fraction", entry $ Plain (Fixed (corrected "EFFECT_EQUIPMENT_FRACTION" amount
+    , ("set_political_power", readAs ReadNumber $ Plain (Fixed (statAmount "POLITICS_SET_POLITICAL_POWER" "Political Power" "Political Power")))
+    , ("set_stability", readAs ReadNumber $ Plain (Fixed (statAmount "EFFECT_SET_STABILITY" "Stability" "Stability")))
+    , ("set_war_support", readAs ReadNumber $ Plain (Fixed (statAmount "EFFECT_SET_WAR_SUPPORT" "War Support" "War Support")))
+    , ("add_attack", readAs ReadNumber $ effect "ADD_ATTACK_SKILL" [("NUM", SlotNumber)])
+    , ("add_defense", readAs ReadNumber $ effect "ADD_DEFENSE_SKILL" [("NUM", SlotNumber)])
+    , ("add_planning", readAs ReadNumber $ effect "ADD_PLANNING_SKILL" [("NUM", SlotNumber)])
+    , ("add_logistics", readAs ReadNumber $ effect "ADD_LOGISTICS_SKILL" [("NUM", SlotNumber)])
+    , ("add_maneuver", readAs ReadNumber $ effect "ADD_MANEUVER_SKILL" [("NUM", SlotNumber)])
+    , ("add_coordination", readAs ReadNumber $ effect "ADD_COORDINATION_SKILL" [("NUM", SlotNumber)])
+    , ("add_skill_level", readAs ReadNumber $ effect "ADD_SKILL_LEVEL" [("NUM", SlotNumber)])
+    , ("add_divisional_commander_xp", readAs ReadNumber $ effect "ADD_DIVISIONAL_COMMANDER_XP" amount)
+    , ("set_research_slots", readAs ReadNumber $ effect "EFFECT_SET_RESEARCH_SLOTS" [("COUNT", SlotNumber)])
+    , ("set_equipment_fraction", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_EQUIPMENT_FRACTION" amount
             "Modify all equipment by $VAL|+0%$."
             "Modify all equipment by $VAL|H0%$."
             "The game colours the share by its sign, so a cut to the stockpile reads as good news.")))
-    , ("add_mio_funds", entry $ effect "EFFECT_MIO_ADD_FUNDS" amount)
-    , ("add_mio_funds_gain_factor", entry $ effect "EFFECT_MIO_ADD_FUNDS_GAIN_FACTOR" amount)
-    , ("add_mio_research_bonus", entry $ effect "EFFECT_MIO_ADD_RESEARCH_BONUS" amount)
-    , ("add_mio_design_team_assign_cost", entry $ effect "EFFECT_MIO_ADD_RESEARCH_ASSIGN_COST" amount)
-    , ("add_cic", entry $ effect "EFFECT_ADD_CIC" amount)
-    , ("add_legitimacy", entry $ effect "EFFECT_ADD_LEGITIMACY" amount)
+    , ("add_mio_funds", readAs ReadNumber $ effect "EFFECT_MIO_ADD_FUNDS" amount)
+    , ("add_mio_funds_gain_factor", readAs ReadNumber $ effect "EFFECT_MIO_ADD_FUNDS_GAIN_FACTOR" amount)
+    , ("add_mio_research_bonus", readAs ReadNumber $ effect "EFFECT_MIO_ADD_RESEARCH_BONUS" amount)
+    , ("add_mio_design_team_assign_cost", readAs ReadNumber $ effect "EFFECT_MIO_ADD_RESEARCH_ASSIGN_COST" amount)
+    , ("add_cic", readAs (ReadNumberOrVar MsgAddCicVar) $ effect "EFFECT_ADD_CIC" amount)
+    , ("add_legitimacy", readAs (ReadNumberOrVar MsgAddLegitimacyVar) $ effect "EFFECT_ADD_LEGITIMACY" amount)
       -- A unit leader's own id, and one among a country's leaders.
-    , ("has_id", entry $ polar
+    , ("has_id", readAs ReadNumber $ polar
             (sentence "TRIGGER_HAS_ID" [("ID", SlotNumber)])
             (sentence "TRIGGER_HAS_NOT_ID" [("ID", SlotNumber)]))
-    , ("has_unit_leader", entry $ polar
+    , ("has_unit_leader", readAs ReadNumber $ polar
             (sentence "TRIGGER_HAS_UNIT_LEADER" [("ID", SlotNumber)])
             (sentence "TRIGGER_HAS_NOT_UNIT_LEADER" [("ID", SlotNumber)]))
       -- Numbers compared in a line the game makes up of several keys. Where the
@@ -553,45 +591,45 @@ gameTextTable = HM.fromList
       -- here in the format given, except that a share keeps what decimals it
       -- has where the game would round it to a whole percent. The fuel ratio
       -- the game writes to two places.
-    , ("has_stability", entry $ amountOf (SlotNumberAs "%") (label "STABILITY_TRIGGER") [("Stability", "stability")])
-    , ("has_war_support", entry $ amountOf (SlotNumberAs "%") (label "WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
-    , ("has_bombing_war_support", entry $ amountOf (SlotNumberAs "%") (label "BOMBING_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
-    , ("has_casualties_war_support", entry $ amountOf (SlotNumberAs "%") (label "CASUALTIES_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
-    , ("has_convoys_war_support", entry $ amountOf (SlotNumberAs "%") (label "CONVOYS_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
-    , ("fuel_ratio", entry $ amountOf (SlotNumberAs "%2")
+    , ("has_stability", readAs (ReadComparison "more than" "less than" MsgHasStabilityVar) $ amountOf (SlotNumberAs "%") (label "STABILITY_TRIGGER") [("Stability", "stability")])
+    , ("has_war_support", readAs (ReadComparison "more than" "less than" MsgHasWarSupportVar) $ amountOf (SlotNumberAs "%") (label "WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_bombing_war_support", readAs (ReadComparison "more than" "less than" MsgHasBombingWarSupportVar) $ amountOf (SlotNumberAs "%") (label "BOMBING_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_casualties_war_support", readAs (ReadComparison "more than" "less than" MsgHasCasualtiesWarSupportVar) $ amountOf (SlotNumberAs "%") (label "CASUALTIES_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_convoys_war_support", readAs (ReadComparison "more than" "less than" MsgHasConvoysWarSupportVar) $ amountOf (SlotNumberAs "%") (label "CONVOYS_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("fuel_ratio", readAs (ReadComparison "more than" "less than" MsgFuelRatioVar) $ amountOf (SlotNumberAs "%2")
             (corrected "TRIGGER_FUEL_RATIO" [] "Fuel Ratio: " "Fuel Ratio"
                 "The game's words end in a colon, written for a line that gives the ratio after them.")
             [])
-    , ("has_legitimacy", entry $ amountOf SlotNumber (label "TRIGGER_LEGITIMACY") [])
-    , ("has_fuel", entry $ amountOf SlotNumber (label "FUEL") [])
-    , ("command_power", entry $ amountOf SlotNumber (label "TRIGGER_COMMAND_POWER") [("Command Power", "command power")])
-    , ("political_power_daily", entry $ amountOf SlotNumber (label "TRIGGER_POLITICAL_POWER_DAILY") [("Political Power", "political power")])
-    , ("political_power_growth", entry $ amountOf SlotNumber (label "POLITICAL_POWER_GROWTH") [("Political power", "political power")])
-    , ("unit_organization", entry $ amountOf SlotNumber (label "TRIGGER_UNIT_ORGANIZATION") [])
-    , ("num_divisions", entry $ amountOf SlotNumber (label "TRIGGER_DIVISIONS") [])
-    , ("num_of_operatives", entry $ amountOf SlotNumber (label "TRIGGER_NUM_OF_OPERATIVES") [])
-    , ("agency_upgrade_number", entry $ amountOf SlotNumber (label "TRIGGER_AGENCY_UPGRADE_NUMBER") [])
-    , ("manpower_per_military_factory", entry $ amountOf SlotNumber (label "TRIGGER_MANPOWER_PER_FACTORY") [])
-    , ("days_since_last_strategic_bombing", entry $ amountOf SlotNumber
+    , ("has_legitimacy", readAs (ReadComparison "more than" "less than" MsgHasLegitimacyVar) $ amountOf SlotNumber (label "TRIGGER_LEGITIMACY") [])
+    , ("has_fuel", readAs (ReadComparison "more than" "less than" MsgHasFuelVar) $ amountOf SlotNumber (label "FUEL") [])
+    , ("command_power", readAs (ReadComparison "more than" "less than" MsgCommandPowerVar) $ amountOf SlotNumber (label "TRIGGER_COMMAND_POWER") [("Command Power", "command power")])
+    , ("political_power_daily", readAs (ReadComparison "more than" "less than" MsgPoliticalPowerDailyVar) $ amountOf SlotNumber (label "TRIGGER_POLITICAL_POWER_DAILY") [("Political Power", "political power")])
+    , ("political_power_growth", readAs (ReadComparison "more than" "less than" MsgPoliticalPowerGrowthVar) $ amountOf SlotNumber (label "POLITICAL_POWER_GROWTH") [("Political power", "political power")])
+    , ("unit_organization", readAs (ReadComparison "more than" "less than" MsgUnitOrganizationVar) $ amountOf SlotNumber (label "TRIGGER_UNIT_ORGANIZATION") [])
+    , ("num_divisions", readAs (ReadComparison "more than" "fewer than" MsgNumDivisionsVar) $ amountOf SlotNumber (label "TRIGGER_DIVISIONS") [])
+    , ("num_of_operatives", readAs (ReadComparison "more than" "fewer than" MsgNumOfOperativesVar) $ amountOf SlotNumber (label "TRIGGER_NUM_OF_OPERATIVES") [])
+    , ("agency_upgrade_number", readAs (ReadComparison "more than" "fewer than" MsgAgencyUpgradesVar) $ amountOf SlotNumber (label "TRIGGER_AGENCY_UPGRADE_NUMBER") [])
+    , ("manpower_per_military_factory", readAs (ReadComparison "more than" "less than" MsgManpowerPerMilitaryFactoryVar) $ amountOf SlotNumber (label "TRIGGER_MANPOWER_PER_FACTORY") [])
+    , ("days_since_last_strategic_bombing", readAs (ReadComparison "more than" "fewer than" MsgDaysSinceLastStrategicBombingVar) $ amountOf SlotNumber
             (corrected "TRIGGER_NUM_DAYS_SINCE_LAST_STRATEGIC_BOMBING" []
                 "Days since last strategic bombing" "days since last strategic bombing"
                 "The game puts these words after the number with their capital still on.")
             [])
-    , ("num_researched_technologies", entry $ amountOf SlotNumber
+    , ("num_researched_technologies", readAs (ReadComparison "more than" "fewer than" MsgNumResearchedTechnologiesVar) $ amountOf SlotNumber
             (corrected "TRIGGER_NUM_RESEARCHED_TECHS" []
                 "researched technologies (Current: §Y[?num_researched_technologies]§!)" "researched technologies"
                 "The game's words go on to give the count a country has in the game being played, which a wiki page has none of.")
             [])
-    , ("amount_research_slots", entry $ comparedIn $ \word -> ByNumber
+    , ("amount_research_slots", readAs (ReadComparison "more than" "less than" MsgAmountResearchSlotsVar) $ comparedIn $ \word -> ByNumber
             [(1, amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_SINGULAR") [] word)]
             (amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_PLURAL") [] word))
-    , ("has_air_experience", entry $ experience "AIR_EXPERIENCE" [("Air Experience", "air exp")])
-    , ("has_army_experience", entry $ experience "ARMY_EXPERIENCE" [("Army Experience", "army exp")])
-    , ("has_navy_experience", entry $ experience "NAVY_EXPERIENCE" [("Navy Experience", "navy exp")])
-    , ("compliance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_COMPLIANCE") [])
-    , ("resistance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_RESISTANCE") [])
-    , ("skill", entry $ valueOf SlotNumber (label "TRIGGER_COMPARE_LEVEL") [])
-    , ("has_mio_size", entry $ valueOf SlotNumber (label "TRIGGER_MIO_CURRENT_SIZE") [])
+    , ("has_air_experience", readAs (ReadComparison "more than" "less than" MsgHasAirExperienceVar) $ experience "AIR_EXPERIENCE" [("Air Experience", "air exp")])
+    , ("has_army_experience", readAs (ReadComparison "more than" "less than" MsgHasArmyExperienceVar) $ experience "ARMY_EXPERIENCE" [("Army Experience", "army exp")])
+    , ("has_navy_experience", readAs (ReadComparison "more than" "less than" MsgHasNavyExperienceVar) $ experience "NAVY_EXPERIENCE" [("Navy Experience", "navy exp")])
+    , ("compliance", readAs (ReadComparison "more than" "less than" MsgComplianceVar) $ valueOf (SlotNumberAs "%%") (label "TRIGGER_COMPLIANCE") [])
+    , ("resistance", readAs (ReadComparison "more than" "less than" MsgResistanceVar) $ valueOf (SlotNumberAs "%%") (label "TRIGGER_RESISTANCE") [])
+    , ("skill", readAs (ReadComparison "more than" "less than" MsgSkillVar) $ valueOf SlotNumber (label "TRIGGER_COMPARE_LEVEL") [])
+    , ("has_mio_size", readAs (ReadComparison "more than" "less than" MsgHasMioSizeVar) $ valueOf SlotNumber (label "TRIGGER_MIO_CURRENT_SIZE") [])
       -- The same, for a block naming what the number is of.
     , ("has_collaboration", entry $ valueOf (SlotNumberAs "%") (sentence "TRIGGER_COLLABORATION_RATIO" country) [])
     , ("core_compliance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_COMPLIANCE" [("OCCUPPIED", SlotCountry)]) [])
@@ -705,9 +743,13 @@ statIcons = []
 sentence :: Text -> [(Text, Slot)] -> Sentence
 sentence key binds = Sentence key binds [] [] Nothing
 
--- | An entry whose shape is read off the words of its text.
+-- | An entry read the given way, whose shape is read off the words of its text.
+readAs :: Reader -> Wording -> GameTextEntry
+readAs reader wording = GameTextEntry reader wording Nothing
+
+-- | An entry for a statement that has a handler of its own in "HOI4.Common".
 entry :: Wording -> GameTextEntry
-entry wording = GameTextEntry wording Nothing
+entry = readAs ReadHandler
 
 -- | Every sentence a pick can come to.
 pickSentences :: Pick -> [Sentence]
