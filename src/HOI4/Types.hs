@@ -7,6 +7,21 @@ module HOI4.Types (
         -- * Parser state
         HOI4Data (..), HOI4State (..)
     ,   HOI4Info (..)
+    ,   getEventScripts, getEvents, getIdeaScripts, getIdeas
+    ,   getOpinionModifierScripts, getOpinionModifiers, getDecisioncatScripts, getDecisionScripts
+    ,   getDecisioncats, getDecisions, getEventTriggers, getDecisionTriggers
+    ,   getOnActionsScripts, getDynamicModifierScripts, getDynamicModifiers, getModifierScripts
+    ,   getModifiers, getNationalFocusScripts, getNationalFocus, getCountryHistoryScripts
+    ,   getCountryHistory, getInitialVariables, getCharacterScripts, getCharacters
+    ,   getCountryLeaderTraitScripts, getCountryLeaderTraits, getUnitLeaderTraitScripts, getUnitLeaderTraits
+    ,   getTerrainScripts, getTerrain, getUnitTagScripts, getUnitTag
+    ,   getUnitScripts, getUnit, getIdeologyScripts, getIdeology
+    ,   getCharToken, getScriptedEffectScripts, getScriptedEffects, getScriptedTriggerScripts
+    ,   getScriptedTriggers, getModifierDefintionScripts, getModifierDefinitions, getBopScripts
+    ,   getBops, getTechnologyScripts, getTechnologies, getBuildingScripts
+    ,   getBuildings, getMioScripts, getMioNames, getMioIncludes
+    ,   getScriptedLocScripts, getScriptedLoc, getScriptConstantScripts, getScriptConstants
+    ,   getExtraScripts, getLocKeys, getModKeys, getGameDocs
     ,   GameDocs (..)
     ,   Junction (..), NegationSupport (..)
         -- * Features
@@ -198,6 +213,9 @@ class (IsGame g,
        Scope g ~ HOI4Scope,
        IsGameData (GameData g),
        IsGameState (GameState g)) => HOI4Info g where
+    -- | Everything read and worked out from the game's files. The tables in it
+    -- are empty until the stage that fills each has run.
+    getHOI4Data :: Monad m => PPT g m HOI4Data
     -- | What @ROOT@ stands for in the script being written out, where known.
     getRootIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
     -- | Set what @ROOT@ stands for, for the length of the given action.
@@ -239,133 +257,255 @@ class (IsGame g,
     -- | Get the title of an event by its ID. Only works if event scripts have
     -- been parsed.
     getEventTitle :: Monad m => Text -> PPT g m (Maybe Text)
-    -- | Get the contents of all event script files.
-    getEventScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
     -- | Save (or amend) the contents of script event files in state.
     setEventScripts :: Monad m => HashMap FilePath GenericScript -> PPT g m ()
-    -- | Get the parsed events table (keyed on event ID).
-    getEvents :: Monad m => PPT g m (HashMap Text HOI4Event)
-    -- | Get the contents of all idea groups files.
-    getIdeaScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the parsed idea groups table (keyed on idea group ID).
-    getIdeas :: Monad m => PPT g m (HashMap Text HOI4Idea)
-    -- | Get the contents of all opinion modifier script files.
-    getOpinionModifierScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the parsed opinion modifiers table (keyed on modifier ID).
-    getOpinionModifiers :: Monad m => PPT g m (HashMap Text HOI4OpinionModifier)
-    -- | Get the contents of all decision categories script files.
-    getDecisioncatScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the contents of all decision script files.
-    getDecisionScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the parsed decision categories table (keyed on decision category ID).
-    getDecisioncats :: Monad m => PPT g m (HashMap Text HOI4Decisioncat)
-    -- | Get the parsed decisions table (keyed on decision ID).
-    getDecisions :: Monad m => PPT g m (HashMap Text HOI4Decision)
-    -- | Get the (known) event triggers
-    getEventTriggers :: Monad m => PPT g m HOI4EventTriggers
-    -- | Get the (known) event triggers
-    getDecisionTriggers :: Monad m => PPT g m HOI4DecisionTriggers
-    -- | Get the on actions script files
-    getOnActionsScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the contents of all dynamic modifier script files.
-    getDynamicModifierScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the parsed dynamic modifiers table (keyed on modifier ID).
-    getDynamicModifiers :: Monad m => PPT g m (HashMap Text HOI4DynamicModifier)
-    -- | Get the contents of all modifier script files.
-    getModifierScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the parsed modifiers table (keyed on modifier ID).
-    getModifiers :: Monad m => PPT g m (HashMap Text HOI4Modifier)
-    -- | Get the content of all national focus files
-    getNationalFocusScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get extra scripts parsed from command line arguments
-    getNationalFocus :: Monad m => PPT g m (HashMap Text HOI4NationalFocus)
 
-    -- | Get the country history files
-    getCountryHistoryScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the country history parsed
-    getCountryHistory :: Monad m => PPT g m (HashMap Text HOI4CountryHistory)
-    -- | Get the value each variable holds when the game starts, keyed on the
-    -- variable's name
-    getInitialVariables :: Monad m => PPT g m (HashMap Text Double)
-    -- | Get character script
-    getCharacterScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the characters parsed
-    getCharacters :: Monad m => PPT g m (HashMap Text HOI4Character)
-    -- | Get leader traits script
-    getCountryLeaderTraitScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the leader traits parsed
-    getCountryLeaderTraits :: Monad m => PPT g m (HashMap Text HOI4CountryLeaderTrait)
-    -- | Get leader traits script
-    getUnitLeaderTraitScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the leader traits parsed
-    getUnitLeaderTraits :: Monad m => PPT g m (HashMap Text HOI4UnitLeaderTrait)
-    -- | Get terrain script
-    getTerrainScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the terrain parsed
-    getTerrain :: Monad m => PPT g m [Text]
-    -- | Get unittags script
-    getUnitTagScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the unittags parsed
-    getUnitTag :: Monad m => PPT g m [Text]
-    -- | Get unit script
-    getUnitScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the unit parsed
-    getUnit :: Monad m => PPT g m [Text]
-    -- | Get leader traits script
-    getIdeologyScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the leader traits parsed
-    getIdeology :: Monad m => PPT g m (HashMap Text Text)
-    -- | Get the advisors keyed on ideatoken
-    getCharToken :: Monad m => PPT g m (HashMap Text HOI4Advisor)
-    -- | Get scripted effects script
-    getScriptedEffectScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the scripted effects parsed
-    getScriptedEffects  :: Monad m => PPT g m (HashMap Text GenericStatement)
-    -- | Get scripted triggers script
-    getScriptedTriggerScripts  :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the scripted triggers parsed
-    getScriptedTriggers  :: Monad m => PPT g m (HashMap Text GenericStatement)
-    -- | Get modifier definition scripts
-    getModifierDefintionScripts  :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the modifier definition  parsed
-    getModifierDefinitions  :: Monad m => PPT g m (HashMap Text ModifierDisplay)
-    -- | Get balance of power script
-    getBopScripts  :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the balance of power parsed
-    getBops  :: Monad m => PPT g m (HashMap Text HOI4BopRange)
-    -- | Get technologies script
-    getTechnologyScripts  :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the technologies parsed
-    getTechnologies  :: Monad m => PPT g m (HashMap FilePath [HOI4Technology])
-    -- | Get buildings script
-    getBuildingScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the buildings parsed
-    getBuildings :: Monad m => PPT g m (HashMap Text HOI4Building)
-    -- | Get military industrial organization script
-    getMioScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the name every military industrial organization, department trait
-    -- and policy is known by, keyed on its token
-    getMioNames :: Monad m => PPT g m (HashMap Text Text)
-    getMioIncludes :: Monad m => PPT g m (HashMap Text Text)
-    -- | Get scripted localization script
-    getScriptedLocScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the parsed scripted localizations, keyed on the name script calls
-    -- each of them by
-    getScriptedLoc :: Monad m => PPT g m (HashMap Text [HOI4ScriptedLocText])
-    -- | Get script constant script
-    getScriptConstantScripts :: Monad m => PPT g m (HashMap FilePath GenericScript)
-    -- | Get the numbers script can name instead of writing out, keyed on the
-    -- dotted path that names each
-    getScriptConstants :: Monad m => PPT g m (HashMap Text Double)
-    -- | Get the scripts that are read only to be searched for fired events
-    -- and activated decisions, keyed on category
-    getExtraScripts :: Monad m => PPT g m (HashMap String (HashMap FilePath GenericScript))
-    -- | Get the lockeys
-    getLocKeys :: Monad m => PPT g m [Text]
-    -- | Get the modkeys parsed
-    getModKeys :: Monad m => PPT g m [Text]
-    -- | Get what the game's own documentation says of its script
-    getGameDocs :: Monad m => PPT g m GameDocs
+
+-- The tables of 'HOI4Data', each under the name the handlers ask for it by.
+
+-- | Get the contents of all event script files.
+getEventScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getEventScripts = hoi4eventScripts <$> getHOI4Data
+
+-- | Get the parsed events table (keyed on event ID).
+getEvents :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Event)
+getEvents = hoi4events <$> getHOI4Data
+
+-- | Get the contents of all idea groups files.
+getIdeaScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getIdeaScripts = hoi4ideaScripts <$> getHOI4Data
+
+-- | Get the parsed idea groups table (keyed on idea group ID).
+getIdeas :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Idea)
+getIdeas = hoi4ideas <$> getHOI4Data
+
+-- | Get the contents of all opinion modifier script files.
+getOpinionModifierScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getOpinionModifierScripts = hoi4opmodScripts <$> getHOI4Data
+
+-- | Get the parsed opinion modifiers table (keyed on modifier ID).
+getOpinionModifiers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4OpinionModifier)
+getOpinionModifiers = hoi4opmods <$> getHOI4Data
+
+-- | Get the contents of all decision categories script files.
+getDecisioncatScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getDecisioncatScripts = hoi4decisioncatScripts <$> getHOI4Data
+
+-- | Get the contents of all decision script files.
+getDecisionScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getDecisionScripts = hoi4decisionScripts <$> getHOI4Data
+
+-- | Get the parsed decision categories table (keyed on decision category ID).
+getDecisioncats :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Decisioncat)
+getDecisioncats = hoi4decisioncats <$> getHOI4Data
+
+-- | Get the parsed decisions table (keyed on decision ID).
+getDecisions :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Decision)
+getDecisions = hoi4decisions <$> getHOI4Data
+
+-- | Get the (known) event triggers
+getEventTriggers :: (HOI4Info g, Monad m) => PPT g m HOI4EventTriggers
+getEventTriggers = hoi4eventTriggers <$> getHOI4Data
+
+-- | Get the (known) event triggers
+getDecisionTriggers :: (HOI4Info g, Monad m) => PPT g m HOI4DecisionTriggers
+getDecisionTriggers = hoi4decisionTriggers <$> getHOI4Data
+
+-- | Get the on actions script files
+getOnActionsScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getOnActionsScripts = hoi4onactionsScripts <$> getHOI4Data
+
+-- | Get the contents of all dynamic modifier script files.
+getDynamicModifierScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getDynamicModifierScripts = hoi4dynamicmodifierScripts <$> getHOI4Data
+
+-- | Get the parsed dynamic modifiers table (keyed on modifier ID).
+getDynamicModifiers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4DynamicModifier)
+getDynamicModifiers = hoi4dynamicmodifiers <$> getHOI4Data
+
+-- | Get the contents of all modifier script files.
+getModifierScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getModifierScripts = hoi4modifierScripts <$> getHOI4Data
+
+-- | Get the parsed modifiers table (keyed on modifier ID).
+getModifiers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Modifier)
+getModifiers = hoi4modifiers <$> getHOI4Data
+
+-- | Get the content of all national focus files
+getNationalFocusScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getNationalFocusScripts = hoi4nationalfocusScripts <$> getHOI4Data
+
+-- | Get extra scripts parsed from command line arguments
+getNationalFocus :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4NationalFocus)
+getNationalFocus = hoi4nationalfocus <$> getHOI4Data
+
+-- | Get the country history files
+getCountryHistoryScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getCountryHistoryScripts = hoi4countryHistoryScripts <$> getHOI4Data
+
+-- | Get the country history parsed
+getCountryHistory :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4CountryHistory)
+getCountryHistory = hoi4countryHistory <$> getHOI4Data
+
+-- | Get the value each variable holds when the game starts, keyed on the
+-- variable's name
+getInitialVariables :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Double)
+getInitialVariables = hoi4initialvariables <$> getHOI4Data
+
+-- | Get character script
+getCharacterScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getCharacterScripts = hoi4characterScripts <$> getHOI4Data
+
+-- | Get the characters parsed
+getCharacters :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Character)
+getCharacters = hoi4characters <$> getHOI4Data
+
+-- | Get leader traits script
+getCountryLeaderTraitScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getCountryLeaderTraitScripts = hoi4countryleadertraitScripts <$> getHOI4Data
+
+-- | Get the leader traits parsed
+getCountryLeaderTraits :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4CountryLeaderTrait)
+getCountryLeaderTraits = hoi4countryleadertraits <$> getHOI4Data
+
+-- | Get leader traits script
+getUnitLeaderTraitScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getUnitLeaderTraitScripts = hoi4unitleadertraitScripts <$> getHOI4Data
+
+-- | Get the leader traits parsed
+getUnitLeaderTraits :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4UnitLeaderTrait)
+getUnitLeaderTraits = hoi4unitleadertraits <$> getHOI4Data
+
+-- | Get terrain script
+getTerrainScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getTerrainScripts = hoi4terrainScripts <$> getHOI4Data
+
+-- | Get the terrain parsed
+getTerrain :: (HOI4Info g, Monad m) => PPT g m [Text]
+getTerrain = hoi4terrain <$> getHOI4Data
+
+-- | Get unittags script
+getUnitTagScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getUnitTagScripts = hoi4unittagScripts <$> getHOI4Data
+
+-- | Get the unittags parsed
+getUnitTag :: (HOI4Info g, Monad m) => PPT g m [Text]
+getUnitTag = hoi4unittag <$> getHOI4Data
+
+-- | Get unit script
+getUnitScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getUnitScripts = hoi4unitScripts <$> getHOI4Data
+
+-- | Get the unit parsed
+getUnit :: (HOI4Info g, Monad m) => PPT g m [Text]
+getUnit = hoi4unit <$> getHOI4Data
+
+-- | Get leader traits script
+getIdeologyScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getIdeologyScripts = hoi4ideologyScripts <$> getHOI4Data
+
+-- | Get the leader traits parsed
+getIdeology :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Text)
+getIdeology = hoi4ideology <$> getHOI4Data
+
+-- | Get the advisors keyed on ideatoken
+getCharToken :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Advisor)
+getCharToken = hoi4chartoken <$> getHOI4Data
+
+-- | Get scripted effects script
+getScriptedEffectScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptedEffectScripts = hoi4scriptedeffectScripts <$> getHOI4Data
+
+-- | Get the scripted effects parsed
+getScriptedEffects :: (HOI4Info g, Monad m) => PPT g m (HashMap Text GenericStatement)
+getScriptedEffects = hoi4scriptedeffects <$> getHOI4Data
+
+-- | Get scripted triggers script
+getScriptedTriggerScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptedTriggerScripts = hoi4scriptedtriggerScripts <$> getHOI4Data
+
+-- | Get the scripted triggers parsed
+getScriptedTriggers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text GenericStatement)
+getScriptedTriggers = hoi4scriptedtriggers <$> getHOI4Data
+
+-- | Get modifier definition scripts
+getModifierDefintionScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getModifierDefintionScripts = hoi4modifierdefinitionScripts <$> getHOI4Data
+
+-- | Get the modifier definition  parsed
+getModifierDefinitions :: (HOI4Info g, Monad m) => PPT g m (HashMap Text ModifierDisplay)
+getModifierDefinitions = hoi4modifierdefinitions <$> getHOI4Data
+
+-- | Get balance of power script
+getBopScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getBopScripts = hoi4bopScripts <$> getHOI4Data
+
+-- | Get the balance of power parsed
+getBops :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4BopRange)
+getBops = hoi4bops <$> getHOI4Data
+
+-- | Get technologies script
+getTechnologyScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getTechnologyScripts = hoi4techScripts <$> getHOI4Data
+
+-- | Get the technologies parsed
+getTechnologies :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath [HOI4Technology])
+getTechnologies = hoi4techs <$> getHOI4Data
+
+-- | Get buildings script
+getBuildingScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getBuildingScripts = hoi4buildingScripts <$> getHOI4Data
+
+-- | Get the buildings parsed
+getBuildings :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Building)
+getBuildings = hoi4buildings <$> getHOI4Data
+
+-- | Get military industrial organization script
+getMioScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getMioScripts = hoi4mioScripts <$> getHOI4Data
+
+-- | Get the name every military industrial organization, department trait
+-- and policy is known by, keyed on its token
+getMioNames :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Text)
+getMioNames = hoi4mionames <$> getHOI4Data
+
+getMioIncludes :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Text)
+getMioIncludes = hoi4mioincludes <$> getHOI4Data
+
+-- | Get scripted localization script
+getScriptedLocScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptedLocScripts = hoi4scriptedlocScripts <$> getHOI4Data
+
+-- | Get the parsed scripted localizations, keyed on the name script calls
+-- each of them by
+getScriptedLoc :: (HOI4Info g, Monad m) => PPT g m (HashMap Text [HOI4ScriptedLocText])
+getScriptedLoc = hoi4scriptedloc <$> getHOI4Data
+
+-- | Get script constant script
+getScriptConstantScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptConstantScripts = hoi4scriptconstantScripts <$> getHOI4Data
+
+-- | Get the numbers script can name instead of writing out, keyed on the
+-- dotted path that names each
+getScriptConstants :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Double)
+getScriptConstants = hoi4scriptconstants <$> getHOI4Data
+
+-- | Get the scripts that are read only to be searched for fired events
+-- and activated decisions, keyed on category
+getExtraScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap String (HashMap FilePath GenericScript))
+getExtraScripts = hoi4extraScripts <$> getHOI4Data
+
+-- | Get the lockeys
+getLocKeys :: (HOI4Info g, Monad m) => PPT g m [Text]
+getLocKeys = hoi4lockeys <$> getHOI4Data
+
+-- | Get the modkeys parsed
+getModKeys :: (HOI4Info g, Monad m) => PPT g m [Text]
+getModKeys = hoi4modkeys <$> getHOI4Data
+
+-- | Get what the game's own documentation says of its script
+getGameDocs :: (HOI4Info g, Monad m) => PPT g m GameDocs
+getGameDocs = hoi4gamedocs <$> getHOI4Data
 
 -------------------
 -- Feature types --
