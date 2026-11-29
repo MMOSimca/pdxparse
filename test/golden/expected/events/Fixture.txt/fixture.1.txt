@@ -51,6 +51,7 @@
 :* 40% (40) chance of:
 ::* {{icon|Political Power|1}}: {{green|+15}}
 ::* {{icon|Navy Exp|1}}: {{green|+5}}
+::* Set Base {{icon|Stability|1}}: '''50.00%'''
 | trigger = 
 * Has national spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
 }}
