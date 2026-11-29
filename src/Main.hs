@@ -16,9 +16,8 @@ import Data.Text (unpack)
 
 import Platform (initPlatform)
 import Settings (readSettings, readCommandLineOptions)
-import SettingsTypes ( Settings (..), Game (..), IsGame (..)
-                     , readScripts, parseScripts, writeScripts
-                     , hoistExceptions, CLArgs (..))
+import SettingsTypes ( IsGame (..), hoistExceptions, CLArgs (..))
+import HOI4.Settings (HOI4 (..))
 
 -- | Entry point for the program.
 main :: IO ()
@@ -32,23 +31,22 @@ main = withExitOnInput $ do
     createDirectoryIfMissing False "output"
 
     -- StateT Settings (ReaderT GameState IO) ()
-    case game settings of
-        Game g -> runWithInitState g settings $ do
-            -- 1) Read the game's scripts
-            liftIO $ putStrLn "Reading scripts."
-            errs <- hoistExceptions readScripts
-            case errs of
-                Right () -> return () -- carry on
-                Left e -> liftIO $ do
-                    hPutStrLn stderr $ "Failed reading scripts: " ++ unpack e
-                    exitFailure
+    runWithInitState HOI4 settings $ do
+        -- 1) Read the game's scripts
+        liftIO $ putStrLn "Reading scripts."
+        errs <- hoistExceptions readScripts
+        case errs of
+            Right () -> return () -- carry on
+            Left e -> liftIO $ do
+                hPutStrLn stderr $ "Failed reading scripts: " ++ unpack e
+                exitFailure
 
-            -- 2) Parse the game's scripts (into state)
-            liftIO $ putStrLn "Parsing scripts."
-            parseScripts
+        -- 2) Parse the game's scripts (into state)
+        liftIO $ putStrLn "Parsing scripts."
+        parseScripts
 
-            -- 3) Output the result of parsing and/or report errors
-            writeScripts
+        -- 3) Output the result of parsing and/or report errors
+        writeScripts
 
 withExitOnInput :: IO () -> IO ()
 withExitOnInput theMain = do

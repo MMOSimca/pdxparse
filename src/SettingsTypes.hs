@@ -5,7 +5,7 @@ Description : Types for program configuration and structure
 module SettingsTypes (
         L10n
     ,   CLArgs (..)
-    ,   Game (..), IsGame (..)
+    ,   IsGame (..)
     ,   IsGameData (..)
     ,   IsGameState (..)
     ,   Settings (..)
@@ -133,13 +133,10 @@ class IsGame g where
     getRootScope :: Monad m => PPT g m (Maybe (Scope g))
     -- | Get the entire scope stack. Wanted only for debugging purposes.
     getScopeStack :: Monad m => PPT g m [Scope g]
-    getScopeStack = undefined
     -- | Set that an effect is currently being processed
     setIsInEffect :: Monad m => Bool -> PPT g m a -> PPT g m a
-    setIsInEffect _ = undefined
     -- | Get wheter in effect or trigger scope
     getIsInEffect :: Monad m => PPT g m Bool
-    getIsInEffect = undefined
     -- | Note that a named block of script is being written out where it is
     -- invoked, for the length of the given action. A block can invoke another
     -- one, and so in the end itself, which would go on forever; whoever writes
@@ -158,67 +155,6 @@ class IsGame g where
     -- | The character the script in hand is about, if it is about one.
     getCurrentCharacter :: Monad m => PPT g m (Maybe Text)
     getCurrentCharacter = return Nothing
--- Example game. Define your game and its 'IsGame' instance in your game's
--- 'Settings' module. Do NOT define it in Types. Instead, have game-specific
--- code be polymorphic over Game.
-data UnknownGame = UnknownGame
-instance IsGame UnknownGame where
-    readScripts = return ()
-    parseScripts = return ()
-    writeScripts = return ()
-    newtype GameData UnknownGame = UGD { ugd :: UnknownGameData }
-    newtype GameState UnknownGame = UGS { ugs :: UnknownGameState }
-    runWithInitState UnknownGame settings st =
-        void (runReaderT
-                (runStateT st (UGD $ UnknownGameData {
-                    ugSettings = settings
-                }))
-                (UGS $ UnknownGameState {
-                    ugScopeStack = []
-                ,   ugCurrentFile = Nothing
-                ,   ugCurrentIndent = Nothing
-                }))
-    type Scope UnknownGame = UnknownGameScope
-    scope s = local $ \(UGS st) ->
-        UGS $ st { ugScopeStack = s : ugScopeStack st }
-    getCurrentScope = asks $ listToMaybe . ugScopeStack . ugs
-    getPrevScope = asks $ safeIndex 1 . ugScopeStack . ugs
-    getPrevScopeCustom i = asks $ safeIndex i . ugScopeStack . ugs
-    getRootScope = asks $ safeLast . ugScopeStack . ugs
-    getScopeStack = asks $ ugScopeStack . ugs
-
--- | Example scope, data and state types. Define these in the 'Types' module,
--- including instances.
-data UnknownGameScope = UnknownGameScope
-
-newtype UnknownGameData = UnknownGameData {
-            ugSettings :: Settings
-        }
-instance IsGameData (GameData UnknownGame) where
-    getSettings (UGD d) = ugSettings d
-
-data UnknownGameState = UnknownGameState {
-            ugScopeStack :: [Scope UnknownGame]
-        ,   ugCurrentFile :: Maybe FilePath
-        ,   ugCurrentIndent :: Maybe Int
-        }
-instance IsGameState (GameState UnknownGame) where
-    currentFile (UGS s) = ugCurrentFile s
-    modifyCurrentFile mcf (UGS s) = UGS $ s { ugCurrentFile = mcf }
-    currentIndent (UGS s) = ugCurrentIndent s
-    modifyCurrentIndent mci (UGS s) = UGS $ s { ugCurrentIndent = mci }
-
--- | Existentially quantified game handlers type.
---
--- To support a new game, create an actions type for it in the game's
--- @Settings@ module, and make it an instance of 'IsGame'. Do /not/ define it
--- in the game's @Types@ module. Instead, have game-specific code be
--- polymorphic over 'IsGame'.
---
--- See the source for "SettingsTypes" or "HOI4.Settings" for an example IsGame
--- instance.
-data Game where
-    Game :: IsGame g => g -> Game
 
 ----------------------
 -- Generic settings --
@@ -232,7 +168,6 @@ data Settings = Settings {
                                 -- @C:\Program Files (x86)@
     ,   steamApps   :: FilePath -- ^ Steam apps directory under steamDir,
                                 --   usually @Steam/steamapps/common@
-    ,   game        :: Game     -- ^ Game-specific actions.
     ,   gameFolder  :: String   -- ^ Folder under apps directory containing the
                                 --   game files.  Usually the same as the
                                 --   game's name, e.g. "Hearts of Iron IV".

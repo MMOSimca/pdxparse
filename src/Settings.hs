@@ -32,10 +32,9 @@ import Control.Monad (when, forM_, unless)
 
 import Localization (readL10n)
 import Interface (readInterface)
-import SettingsTypes ( CLArgs (..), Settings (..), Game (..), IsGame (..)
+import SettingsTypes ( CLArgs (..), Settings (..)
                      , setGameL10n)
 import Paths_pdxparse (version, getDataFileName)
-import HOI4.Settings (HOI4 (..))
 
 -- | Intermediate structure. Maybe values don't need to be present in the
 -- settings file.
@@ -170,11 +169,9 @@ readSettings = do
                 modfolder = fromMaybe "" (modNameI settingsIn)
                 modlocation = fromMaybe "C:/thisgoesnowhere" (modDirI settingsIn)
 
-            game <- case gamefolder of
-                "Hearts of Iron IV" -> return (Game HOI4)
-                other -> do
-                    putStrLn $ "I don't know how to handle " ++ other ++ "!"
-                    exitFailure
+            unless (gamefolder == "Hearts of Iron IV") $ do
+                putStrLn $ "I don't know how to handle " ++ gamefolder ++ "!"
+                exitFailure
 
             let langFolder = "localisation" </> T.unpack lang
 
@@ -185,7 +182,6 @@ readSettings = do
             let provisionalSettings = Settings
                             { steamDir = steamDirCanonicalized
                             , steamApps = steamAppsCanonicalized
-                            , game = game
                             , gameFolder = gamefolder
                             , gameOrModFolder = gameormodfolder
                             , gameModPath = modlocation
