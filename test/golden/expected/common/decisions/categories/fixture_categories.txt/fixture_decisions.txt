@@ -5,3 +5,6 @@
 * Country is {{flag|German Reich}}<!-- GER -->
 | visible = 
 * At peace
+* {{state|1}}: Has more than '''10''' {{icon|steel|1}}
+* {{icon|Fascism|1}} popularity is more than '''30%'''
+* None of: {{icon|Democratic|1}} popularity is less than '''10%'''

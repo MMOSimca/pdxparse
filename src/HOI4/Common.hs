@@ -68,6 +68,16 @@ fileVars = HM.fromList . mapMaybe getvar
         getvar (Statement (AtLhs var) OpEq rhs) = (,) var <$> floatRhs rhs
         getvar _ = Nothing
 
+-- | The resources the game defines, by the names script calls them. They are
+-- written in @common/resources@ as the entries of a @resources@ block.
+getResourceNames :: (HOI4Info g, Monad m) => PPT g m [Text]
+getResourceNames = do
+    extra <- getExtraScripts
+    return [ T.toLower name
+           | scr <- HM.elems (HM.lookupDefault HM.empty "resources" extra)
+           , [pdx| resources = @defs |] <- scr
+           , [pdx| $name = @_ |] <- defs ]
+
 -- | Format a script as wiki text.
 ppScript :: (HOI4Info g, Monad m) =>
     GenericScript -> PPT g m Doc
@@ -346,15 +356,7 @@ handlersNumeric = Tr.fromList
 -- | Handlers for numeric statements that compare
 handlersNumericCompare :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
 handlersNumericCompare = Tr.fromList
-        -- A state names each of its resources as a trigger of its own.
-        [("aluminium"                        , stateResource "aluminium")
-        ,("chromium"                         , stateResource "chromium")
-        ,("coal"                             , stateResource "coal")
-        ,("oil"                              , stateResource "oil")
-        ,("rubber"                           , stateResource "rubber")
-        ,("steel"                            , stateResource "steel")
-        ,("tungsten"                         , stateResource "tungsten")
-        ,("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
+        [("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
         ,("difficulty"                       , numericCompare "higher than" "lower than" MsgDifficulty MsgDifficultyVar)
         ,("alliance_strength_ratio"          , numericCompare "more than" "less than" MsgAllianceStrengthRatio MsgAllianceStrengthRatioVar)
         ,("any_war_score"                    , numericCompare "over" "under" MsgAnyWarScore MsgAnyWarScoreVar)
@@ -364,10 +366,6 @@ handlersNumericCompare = Tr.fromList
         ,("has_army_manpower"                , numericCompareCompound "At least" "At most" MsgHasArmyManpower MsgHasArmyManpowerVar)
         ,("num_of_civilian_factories_available_for_projects" , numericCompare "more than" "less than" MsgNumOfProjectFactories MsgNumOfProjectFactoriesVar)
         ,("original_research_slots"          , numericCompare "more than" "fewer than" MsgOriginalResearchSlots MsgOriginalResearchSlotsVar)
-        ,("fascism"                          , numericCompare "more than" "less than" MsgFascismCompare MsgFascismCompareVar)
-        ,("democratic"                       , numericCompare "more than" "less than" MsgDemocraticCompare MsgDemocraticCompareVar)
-        ,("communism"                        , numericCompare "more than" "less than" MsgCommunismCompare MsgCommunismCompareVar)
-        ,("neutrality"                       , numericCompare "more than" "less than" MsgNeutralityCompare MsgNeutralityCompareVar)
         ,("num_faction_members"              , numericCompare "more than" "fewer than" MsgNumFactionMembers MsgNumFactionMembersVar)
         ,("faction_influence_ratio"          , numericCompare "more than" "less than" MsgFactionInfluenceRatio MsgFactionInfluenceRatioVar)
         ]
@@ -1277,11 +1275,20 @@ ppOne' stmt lhs rhs = case lhs of
                 -- A building's own name is a trigger for how many levels of
                 -- it a state has. The buildings are read from the game's
                 -- files, so a new one needs no entry in the tables above.
+                --
+                -- A resource's own name is likewise a trigger for how much of
+                -- it a state has, and an ideology's for how popular it is. Both
+                -- are read from the game's files too, so the ones a mod adds
+                -- are written like the game's own.
                 _ -> do
                     blds <- getBuildings
-                    if HM.member label blds
-                        then buildingLevel label stmt
-                        else preStatement stmt
+                    resources <- getResourceNames
+                    ideologies <- getIdeology
+                    let name = T.toLower label
+                    if HM.member label blds then buildingLevel label stmt
+                    else if name `elem` resources then stateResource name stmt
+                    else if name `elem` HM.elems ideologies then ideologyPopularity name stmt
+                    else preStatement stmt
     AtLhs _ -> return [] -- don't know how to handle these
     IntLhs n -> do -- Treat as a province tag
         case rhs of

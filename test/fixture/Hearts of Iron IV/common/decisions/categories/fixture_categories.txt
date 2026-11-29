@@ -1,5 +1,11 @@
 fixture_decisions = {
 	icon = generic_construction
 	allowed = { tag = GER }
-	visible = { has_war = no }
+	# A resource and an ideology, each named by a trigger of its own.
+	visible = {
+		has_war = no
+		1 = { steel > 10 }
+		fascism > 0.3
+		NOT = { democratic < 0.1 }
+	}
 }

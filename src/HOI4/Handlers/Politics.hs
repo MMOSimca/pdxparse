@@ -6,7 +6,8 @@ Handlers for ideologies and parties, autonomy, the ruling party and its
 leader, game rules, popularities, resistance and the balance of power.
 -}
 module HOI4.Handlers.Politics (
-        beliefIcon
+        ideologyPopularity
+    ,   beliefIcon
     ,   partyIconOf
     ,   ideologyIconLoc
     ,   partyIconLoc
@@ -60,7 +61,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (iconTerm)
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
-import HOI4.Handlers.Generic (parseTA, parseTV, TextAtom (..), textValue, TextValue (..), withFlag, withState)
+import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), textValue, TextValue (..), withFlag, withState)
 import HOI4.Handlers.Modifiers (modifierMSG)
 
 -- | The game keeps two words for every ideology: the one its party and the
@@ -575,3 +576,13 @@ addPowerBalanceValue stmt@[pdx| %_ = @scr |] = do
             msgToPP $ MsgAddPowerBalanceValueVar wloc what var
         _ -> preStatement stmt
 addPowerBalanceValue stmt = preStatement stmt
+
+-- | Handler for an ideology's own name used as a trigger, which compares how
+-- popular the ideology is. The wiki's icon template knows each ideology by its
+-- name with a capital, and the non-aligned by the name the game shows for them.
+ideologyPopularity :: (HOI4Info g, Monad m) => Text -> StatementHandler g m
+ideologyPopularity ideology = numericCompare "more than" "less than"
+    (MsgIdeologyPopularity shown) (MsgIdeologyPopularityVar shown)
+    where
+        shown = "{{icon|" <> capital (iconTerm ideology) <> "|1}}"
+        capital t = T.toUpper (T.take 1 t) <> T.drop 1 t

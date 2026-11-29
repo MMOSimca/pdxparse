@@ -1,0 +1,8 @@
+resources = {
+	oil = {
+		icon_frame = 1
+	}
+	steel = {
+		icon_frame = 5
+	}
+}

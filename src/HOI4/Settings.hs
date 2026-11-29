@@ -482,6 +482,7 @@ readHOI4Scripts = do
                     "raids" -> "common" </> "raids"
                     "resistance_compliance_modifiers" -> "common" </> "resistance_compliance_modifiers"
                     "country_tag_aliases" -> "common" </> "country_tag_aliases"
+                    "resources" -> "common" </> "resources"
                     _          -> category
                 sourceDir = buildPath settings sourceSubdir
             direxist <- liftIO $ doesDirectoryExist sourceDir
@@ -526,10 +527,11 @@ readHOI4Scripts = do
     -- Read only to be searched: the first four for fired events and activated
     -- decisions, the tag aliases to be checked against the hand-kept table, and
     -- the continuous focuses to be listed with the rest of the focuses in the
-    -- wiki's lookup modules.
+    -- wiki's lookup modules, and the resources for their names, each of which
+    -- is a trigger.
     extrascripts <- HM.fromList <$> forM
         ["special_projects", "operations", "raids", "resistance_compliance_modifiers"
-        ,"country_tag_aliases", "continuous_focus"]
+        ,"country_tag_aliases", "continuous_focus", "resources"]
         (\cat -> (,) cat <$> readHOI4Script cat)
     lockeys <- gets (gameL10nKeys . getSettings)
 

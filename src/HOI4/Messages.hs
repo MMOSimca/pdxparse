@@ -574,16 +574,10 @@ data ScriptMessage
     | MsgExportVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgExportVariableWho { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text, scriptMessageWhom :: Text}
     | MsgThreatVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgFascismCompare {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgFascismCompareVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgDemocraticCompare {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgDemocraticCompareVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgCommunismCompare {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgCommunismCompareVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
+    | MsgIdeologyPopularity {scriptMessageIcon :: Text, scriptMessageAmt :: Double, scriptMessageCompare :: Text}
+    | MsgIdeologyPopularityVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumFactionMembers {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgNumFactionMembersVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgNeutralityCompare {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgNeutralityCompareVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgAnnexCountry {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgSetNationality {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgSetNationalityChar {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -3657,44 +3651,21 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 ]
-        MsgFascismCompare {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
+        -- An ideology's own name is a trigger for how popular it is. The
+        -- ideologies are read from the game's files, so one a mod adds is
+        -- written the same way.
+        MsgIdeologyPopularity {scriptMessageIcon = _icon, scriptMessageAmt = _amt, scriptMessageCompare = _comp}
             -> mconcat
-                [ "{{icon|Fascism|1}} popularity is "
+                [ _icon
+                , " popularity is "
                 , _comp
                 , " "
                 , toMessage (bold (reducedNum plainPcMin _amt))
                 ]
-        MsgFascismCompareVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
+        MsgIdeologyPopularityVar {scriptMessageIcon = _icon, scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
-                [ "{{icon|Fascism|1}} popularity is "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                ]
-        MsgDemocraticCompare {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "{{icon|Democratic|1}} popularity is "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
-        MsgDemocraticCompareVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "{{icon|Democratic|1}} popularity is "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                ]
-        MsgCommunismCompare {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "{{icon|Communism|1}} popularity is "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
-        MsgCommunismCompareVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "{{icon|Communism|1}} popularity is "
+                [ _icon
+                , " popularity is "
                 , _comp
                 , " "
                 , typewriterText _amtT
@@ -3714,20 +3685,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " members"
-                ]
-        MsgNeutralityCompare {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "{{icon|Non-Aligned|1}} popularity is "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                ]
-        MsgNeutralityCompareVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "{{icon|Non-Aligned|1}} popularity is "
-                , _comp
-                , " "
-                , typewriterText _amtT
                 ]
         MsgAnnexCountry {scriptMessageWhom = _whom, scriptMessageWhat = _what}
             -> mconcat
