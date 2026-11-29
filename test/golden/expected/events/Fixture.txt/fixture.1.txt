@@ -41,6 +41,8 @@
 * Base weight * '''0.5''' if the following are true:
 :* At war
 :* Less than '''30%''' {{icon|stability|1}}
+* Base weight * '''3''' if the following are true:
+:* {{flag|France}}<!-- FRA -->: At war
 }}
 {{Option
 | option_text = Let them wait.

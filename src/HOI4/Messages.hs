@@ -6229,7 +6229,7 @@ saidLines level ls = concat <$> traverse at ls
     where
         leaf (i, msg) = do
             text <- messageText msg
-            return (SaidLine i text (offersChoice msg) False (saysNot msg) (isUnread msg) (isBox msg) [])
+            return (SaidLine i text (offersChoice msg) False (saysNot msg) (isUnread msg) (isBox msg) (keepsOwnLine msg) [])
         isBox MsgEffectBox {} = True
         isBox MsgEffectBoxEnd {} = True
         isBox _ = False
@@ -6287,6 +6287,9 @@ data SaidLine = SaidLine
     -- stands beside the list rather than in it: it is no item of the list, and
     -- is not counted as one.
     , saidBeside :: Bool
+    -- | Whether the line is a heading that is never joined to a lone line
+    -- under it ('keepsOwnLine').
+    , saidApart :: Bool
     -- | The lines that stand under this one.
     , saidUnder :: [SaidLine]
     }
@@ -6313,6 +6316,16 @@ saysNot _ = False
 isUnread :: ScriptMessage -> Bool
 isUnread MsgUnread {} = True
 isUnread _ = False
+
+-- | Whether a message is a heading that keeps a line of its own even over a
+-- single line. An AI weight's heading says what the weight comes to "if the
+-- following are true", and the weights of a list are read down against one
+-- another, so each stays a line with its conditions listed under it however
+-- few they are.
+keepsOwnLine :: ScriptMessage -> Bool
+keepsOwnLine MsgAIFactorHeader {} = True
+keepsOwnLine MsgAIAddHeader {} = True
+keepsOwnLine _ = False
 
 -- | Tell Template:States to write "or" between the last two states it names,
 -- wherever the line naming them stands under a heading that asks for only one.
@@ -6341,7 +6354,8 @@ markAnyOfStates underChoice = map mark
 -- heading, and it is only joined once everything under it has itself folded
 -- to a single line, so a heading over a list keeps its list. Folding runs
 -- bottom up, so a chain of lone headings folds all the way to one line. Script
--- that was not read keeps a line of its own to be seen on, as everywhere else.
+-- that was not read keeps a line of its own to be seen on, as everywhere else,
+-- and so does a heading that is never joined ('keepsOwnLine').
 --
 -- An effect box is no item of the list, so a lone line with boxes after it is
 -- a lone line still: the heading is joined to it and the boxes go on standing
@@ -6356,6 +6370,7 @@ rollUpHeaders = concatMap fold
                      , null (saidUnder single)
                      , saidLevel single == saidLevel line + 1
                      , readsAsHeading (saidText line)
+                     , not (saidApart line)
                      , not (saidUnread single) ->
                 line { saidText = saidText line <> " " <> saidText single
                      , saidFolded = saidChoice line
@@ -6412,7 +6427,7 @@ rollUpStates underChoice = map rejoin . groupBy alike . map under
                 , after
                 ] }
         rejoin (line : _) = line
-        rejoin [] = SaidLine 0 "" False False False False False []
+        rejoin [] = SaidLine 0 "" False False False False False False []
         stateOf line = (\(_, sid, _) -> sid) <$> oneState (saidText line)
 
 -- | Tell the one Template:States a line names, if it names one at all, to write
