@@ -6296,12 +6296,24 @@ rollUpHeaders = map fold
         fold line = case rollUpHeaders (saidUnder line) of
             [single] | null (saidUnder single)
                      , saidLevel single == saidLevel line + 1
-                     , ":" `T.isSuffixOf` saidText line
+                     , readsAsHeading (saidText line)
                      , not (saidUnread single) ->
                 line { saidText = saidText line <> " " <> saidText single
                      , saidFolded = saidChoice line
                      , saidUnder = [] }
             folded -> line { saidUnder = folded }
+
+-- | Whether a line introduces the line under it, so that the two can be read as
+-- one. This is told from the line's words -- it ends in a colon -- and has to
+-- be: a good share of such lines are the game's own, a tooltip of its
+-- localization such as "If they accept:", which nothing but their text marks as
+-- headings. A heading this program writes ends in a colon for the same reason
+-- theirs do, so the one test serves both.
+--
+-- A scope named by a pronoun ("Our country", "FROM") is written without the
+-- colon and so is not joined to a lone line under it.
+readsAsHeading :: Text -> Bool
+readsAsHeading = (":" `T.isSuffixOf`)
 
 -- | Draw together a run of lines that each say the very same thing of a single
 -- state, so that the states are named in one go rather than a line apiece.
