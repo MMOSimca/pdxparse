@@ -28,7 +28,9 @@ executable pdxparse
                        FileIO,
                        HOI4.CharactersAndTraits
                        HOI4.Common,
+                       HOI4.Coverage,
                        HOI4.Decisions,
+                       HOI4.Documentation,
                        HOI4.Events,
                        HOI4.EventSources,
                        HOI4.FocusModules,

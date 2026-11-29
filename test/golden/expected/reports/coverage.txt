@@ -1,0 +1,8 @@
+Triggers the game documents that have no handler (1)
+  fixture_undocumented_trigger
+Effects the game documents that have no handler (1)
+  fixture_undocumented_effect
+Modifiers the game documents that are not in the modifier table (1)
+  fixture_undocumented_modifier
+Modifiers whose decimal places in the table differ from the game's (the game's are used) (1)
+  political_power_factor: table 0, game 1

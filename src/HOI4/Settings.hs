@@ -45,6 +45,8 @@ import Yaml (LocEntry (..))
 
 -- Handlers
 import HOI4.Common (checkHandlerTables)
+import HOI4.Coverage (writeHOI4Coverage)
+import HOI4.Documentation (noGameDocs, readGameDocs)
 import HOI4.Decisions (parseHOI4Decisioncats, writeHOI4DecisionCats
                       ,parseHOI4Decisions, writeHOI4Decisions)
 import HOI4.EventSources -- everything
@@ -168,6 +170,7 @@ instance IsGame HOI4 where
                 ,   hoi4extraScripts = HM.empty
                 ,   hoi4lockeys = []
                 ,   hoi4modkeys = []
+                ,   hoi4gamedocs = noGameDocs
                 }))
                 (HOI4S $ HOI4State {
                     hoi4currentFile = Nothing
@@ -415,6 +418,9 @@ instance HOI4Info HOI4 where
     getModKeys = do
         HOI4D ed <- get
         return (hoi4modkeys ed)
+    getGameDocs = do
+        HOI4D ed <- get
+        return (hoi4gamedocs ed)
 
 instance IsGameData (GameData HOI4) where
     getSettings (HOI4D ed) = hoi4settings ed
@@ -534,6 +540,7 @@ readHOI4Scripts = do
         ,"country_tag_aliases", "continuous_focus", "resources"]
         (\cat -> (,) cat <$> readHOI4Script cat)
     lockeys <- gets (gameL10nKeys . getSettings)
+    gamedocs <- liftIO $ readGameDocs settings
 
     modify $ \(HOI4D s) -> HOI4D $ s {
             hoi4ideaScripts = ideasScripts
@@ -569,6 +576,7 @@ readHOI4Scripts = do
         ,   hoi4scriptconstantScripts = constantscript
         ,   hoi4extraScripts = extrascripts
         ,   hoi4lockeys = lockeys
+        ,   hoi4gamedocs = gamedocs
         }
 
 
@@ -808,3 +816,4 @@ writeHOI4Scripts = do
         writeHOI4OpinionModifiers
         liftIO $ putStrLn "Writing dynamic modifiers."
         writeHOI4DynamicModifiers
+        writeHOI4Coverage

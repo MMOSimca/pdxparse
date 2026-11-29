@@ -49,7 +49,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * One of the following at random: 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
 {{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
 |modifiers=
-* Political Power Gain: {{red|−10%}}
+* Political Power Gain: {{red|−10.0%}}
 * Construction Speed: {{red|−5.00%}}
 |indent = 3}}
 

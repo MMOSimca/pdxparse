@@ -7,6 +7,7 @@ module HOI4.Types (
         -- * Parser state
         HOI4Data (..), HOI4State (..)
     ,   HOI4Info (..)
+    ,   GameDocs (..)
     ,   Junction (..), NegationSupport (..)
         -- * Features
     ,   HOI4EvtTitle (..), HOI4EvtDesc (..), HOI4Event (..), HOI4Option (..)
@@ -53,6 +54,7 @@ import Abstract -- everything
 import QQ (pdx)
 import SettingsTypes ( PPT, Settings
                      , IsGame (..), IsGameData (..), IsGameState (..))
+import HOI4.Documentation (GameDocs (..))
 import HOI4.Messages (ScriptMessage, ModifierDisplay)
 --import Doc
 
@@ -128,6 +130,7 @@ data HOI4Data = HOI4Data {
             --   resistance/compliance modifiers), keyed on category
     ,   hoi4lockeys :: [Text]
     ,   hoi4modkeys :: [Text]
+    ,   hoi4gamedocs :: GameDocs -- ^ what the game's own documentation says of its script
     }
 
 -- | State type for HOI4.
@@ -361,6 +364,8 @@ class (IsGame g,
     getLocKeys :: Monad m => PPT g m [Text]
     -- | Get the modkeys parsed
     getModKeys :: Monad m => PPT g m [Text]
+    -- | Get what the game's own documentation says of its script
+    getGameDocs :: Monad m => PPT g m GameDocs
 
 -------------------
 -- Feature types --

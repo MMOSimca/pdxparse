@@ -14,6 +14,7 @@ module HOI4.Common (
     ,   ppEventLoc, iquotes't
     ,   fileVars
     ,   checkHandlerTables
+    ,   handlerNames
     ,   module HOI4.Types
     ) where
 
@@ -286,6 +287,10 @@ checkHandlerTables = do
         | (name, e) <- HM.toList gameTextTable, ReadHandler <- [gtReader e], not (has name) ]
         ++ [ StaleEntry "handler tables (HOI4.Common): gameTextTable already says how to read" name
            | (name, e) <- HM.toList gameTextTable, Just _ <- [readerHandler (gtReader e) :: Maybe (StatementHandler g m)], has name ]
+
+-- | Every statement there is a handler for, by name.
+handlerNames :: forall g m. (HOI4Info g, Monad m) => PPT g m [Text]
+handlerNames = return (map TE.decodeUtf8 (Tr.keys (ppHandlers :: Trie (StatementHandler g m))))
 
 -- | The tables of handlers written out here, for every statement the
 -- game-text table does not say how to read.

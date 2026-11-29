@@ -152,7 +152,11 @@ modifierMSG _ targ stmt@[pdx| $specmod = @scr|]
 modifierMSG hidden targ stmt@[pdx| $mod = !(_ :: Double) |] = let lmod = T.toLower mod in case HM.lookup lmod modifiersTable of
     Just (key, msg, dec) -> do
         loc <- getGameL10n key
-        numericLocPrec (locprep hidden targ loc) dec msg stmt
+        -- The game's documentation says how many decimal places it shows each
+        -- modifier to, so a table entry need not; the table's own number is
+        -- for a modifier the documentation leaves out.
+        documented <- HM.lookup lmod . docModifierPlaces <$> getGameDocs
+        numericLocPrec (locprep hidden targ loc) (documented <|> dec) msg stmt
     Nothing
         | "cat_" `T.isPrefixOf` lmod ->
             famModNum hidden targ (familyPrecision lmod) lmod MsgModifierPcNegReduced stmt
