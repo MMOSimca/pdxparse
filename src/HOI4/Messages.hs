@@ -6218,10 +6218,44 @@ imsg2doc = imsg2docAt 1
 -- writes for itself.
 imsg2docAt :: (IsGameData (GameData g), Monad m) => Int -> Lines -> PPT g m Doc
 imsg2docAt level msgs = do
-    said <- mapM (\(i, rm) -> (\line -> SaidLine i line (offersChoice rm) False (saysNot rm) (isUnread rm) []) <$> messageText rm) (levelled level msgs)
+    said <- saidLines level msgs
     return . PP.vsep $
         [ PP.hsep [Doc.strictText (listMarks (saidLevel line)), Doc.strictText (saidText line)]
-        | line <- saidFlat (rollUpStates False (rollUpHeaders (markAnyOfStates False (saidTree said)))) ]
+        | line <- saidFlat (rollUpStates False (rollUpHeaders (markAnyOfStates False said))) ]
+
+-- | Lines as they are to be written out, each with its text and the level it
+-- is written at, and still with its own lines under it.
+--
+-- An effect box comes to two lines written outside the list, the one that
+-- opens it holding what it lists and the one that closes it holding whatever
+-- stands under the box. Lines written out of step with the list around them
+-- say only where they are written, so a run of lines with any such among them
+-- is given its levels first ('levelled') and each line then put under the one
+-- it is written beneath ('saidTree'), which is how the reader sees it.
+saidLines :: (IsGameData (GameData g), Monad m) => Int -> Lines -> PPT g m [SaidLine]
+saidLines level ls
+    | any outOfStep ls = saidTree <$> traverse leaf (levelled level ls)
+    | otherwise = concat <$> traverse at ls
+    where
+        outOfStep Shifted {} = True
+        outOfStep _ = False
+        leaf (i, msg) = do
+            text <- messageText msg
+            return (SaidLine i text (offersChoice msg) False (saysNot msg) (isUnread msg) (isBox msg) [])
+        isBox MsgEffectBox {} = True
+        isBox MsgEffectBoxEnd {} = True
+        isBox _ = False
+        at (Line msg under) = do
+            line <- leaf (level, msg)
+            below <- saidLines (level + 1) under
+            return [line { saidUnder = below }]
+        at (Box msg lists under) = do
+            open <- leaf (0, msg)
+            inside <- saidLines 1 lists
+            close <- leaf (0, MsgEffectBoxEnd level)
+            below <- saidLines (level + 1) under
+            return [open { saidUnder = inside }, close { saidUnder = below }]
+        at (Shifted by shifted) = saidLines (level + by) shifted
 
 -- | The marks that stand a line at its level in the wiki's list. Only the last
 -- of them opens a list item; the rest are colons, which indent without opening
@@ -6239,11 +6273,9 @@ listMarks i
 -- kind of line it is, and the lines that stand under it.
 --
 -- The handlers hand their lines over each with its own lines under it ('Line'),
--- but an effect box and the few lines written out of step with the list around
--- them say where they are written and not what they stand under. So the lines
--- are first given the levels they are written at ('levelled'), and 'saidTree'
--- then puts each under the one it is written beneath, which is what the reader
--- sees. Everything that draws lines together works on that.
+-- and 'saidLines' keeps them so. Everything that draws lines together works on
+-- that, so that "the line this one stands under" and "a line with nothing
+-- under it" are read off the tree.
 data SaidLine = SaidLine
     { saidLevel :: Int
     , saidText :: Text
@@ -6264,6 +6296,10 @@ data SaidLine = SaidLine
     -- | Whether the line is script that was not read, shown as it was
     -- written. Such a line keeps a line of its own to be seen on.
     , saidUnread :: Bool
+    -- | Whether the line is one of the two an effect box is written as. A box
+    -- stands beside the list rather than in it: it is no item of the list, and
+    -- is not counted as one.
+    , saidBeside :: Bool
     -- | The lines that stand under this one.
     , saidUnder :: [SaidLine]
     }
@@ -6328,18 +6364,25 @@ markAnyOfStates underChoice = map mark
 -- to a single line, so a heading over a list keeps its list. Folding runs
 -- bottom up, so a chain of lone headings folds all the way to one line. Script
 -- that was not read keeps a line of its own to be seen on, as everywhere else.
+--
+-- An effect box is no item of the list, so a lone line with boxes after it is
+-- a lone line still: the heading is joined to it and the boxes go on standing
+-- after the two.
 rollUpHeaders :: [SaidLine] -> [SaidLine]
-rollUpHeaders = map fold
+rollUpHeaders = concatMap fold
     where
         fold line = case rollUpHeaders (saidUnder line) of
-            [single] | null (saidUnder single)
+            single : boxes
+                     | all saidBeside boxes
+                     , not (saidBeside single)
+                     , null (saidUnder single)
                      , saidLevel single == saidLevel line + 1
                      , readsAsHeading (saidText line)
                      , not (saidUnread single) ->
                 line { saidText = saidText line <> " " <> saidText single
                      , saidFolded = saidChoice line
-                     , saidUnder = [] }
-            folded -> line { saidUnder = folded }
+                     , saidUnder = [] } : boxes
+            folded -> [line { saidUnder = folded }]
 
 -- | Whether a line introduces the line under it, so that the two can be read as
 -- one. This is told from the line's words -- it ends in a colon -- and has to
@@ -6391,7 +6434,7 @@ rollUpStates underChoice = map rejoin . groupBy alike . map under
                 , after
                 ] }
         rejoin (line : _) = line
-        rejoin [] = SaidLine 0 "" False False False False []
+        rejoin [] = SaidLine 0 "" False False False False False []
         stateOf line = (\(_, sid, _) -> sid) <$> oneState (saidText line)
 
 -- | Tell the one Template:States a line names, if it names one at all, to write

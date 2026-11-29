@@ -41,7 +41,8 @@
 * Gain Base {{icon|War Support|1}}: {{red|−2.00%}}
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
-* One of the following at random: 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
+* One of the following at random:
+:* 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
 {{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
 |modifiers=
 * Political Power Gain: {{red|−10.0%}}
