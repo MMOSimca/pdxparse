@@ -65,6 +65,8 @@ hasDlc stmt@[pdx| %_ = ?dlc |]
             ,("Peace for Our Time", "pfot")
             ,("Thunder at Our Gates", "taog")
             ,("To The Bitter End", "ttbe")
+            ,("The Giant Wakes", "tgw")
+            ,("The Price of Peace", "tpop")
             ]
         dlc_icon = maybe "" iconText mdlc_key
 hasDlc stmt = preStatement stmt
