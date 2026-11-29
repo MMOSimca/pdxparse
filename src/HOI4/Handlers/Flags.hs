@@ -25,20 +25,24 @@ import Abstract -- everything
 import MessageTools (formatDays)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
+import SettingsTypes (PPT, LocArg (..))
 
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preStatement)
+import HOI4.Handlers.GameText (facts, ownOr, ownOrScript, prefixed)
 import HOI4.Handlers.Generic (withMaybelocAtom2)
 
 -- DLC
 
 hasDlc :: (HOI4Info g, Monad m) => StatementHandler g m
-hasDlc [pdx| %_ = ?dlc |]
-    = msgToPP $ MsgHasDLC dlc_icon dlc
+hasDlc stmt@[pdx| %_ = ?dlc |]
+    -- The game names the expansion, and the wiki shows its icon along with the
+    -- name wherever it has one.
+    = ownOrScript stmt (facts [(SlotDlc, LocWiki (if T.null dlc_icon then dlc else dlc_icon <> " " <> dlc))]) Nothing
     where
         -- Script does not always spell an expansion's name the way its store
         -- page does ("Peace For Our Time"), and the difference is never more
@@ -116,9 +120,14 @@ newHF :: HasFlag
 newHF = HasFlag undefined Nothing Nothing Nothing
 
 hasFlag :: forall g m. (HOI4Info g, Monad m) => ScriptMessage -> StatementHandler g m
-hasFlag msgft stmt@[pdx| %_ = $flag |] = withMaybelocAtom2 msgft MsgHasFlag stmt
+-- The game writes "Not:" in front of a flag that is not to be set and nothing in
+-- front of one that is, so the flag's own line is written with that in front.
+hasFlag msgft stmt@[pdx| %_ = $flag |] = do
+    mloc <- getGameL10nIfPresent flag
+    flagtype <- messageText msgft
+    prefixed stmt (facts []) (MsgHasFlag flagtype flag (fromMaybe "" mloc))
 hasFlag msgft stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_hf =<< foldM addLine newHF scr
+    = prefixed stmt (facts []) =<< pp_hf =<< foldM addLine newHF scr
     where
         addLine :: HasFlag -> GenericStatement -> PPT g m HasFlag
         addLine hf [pdx| flag = $flag |] =

@@ -1,0 +1,786 @@
+{-|
+Module      : HOI4.GameTextTable
+Description : Statements mapped to the game's own wording for them
+
+The game words each trigger and effect in its tooltips through localization
+keys named by hand, one engine statement at a time: @has_government@ is written
+with @TRIGGER_HAS_IDEOLOGY2@, @owns_state@ with @TRIGGER_OWNS_STATE@, and a good
+many keys follow no rule a name could be worked out by. So which key says what
+a statement says is kept here, by hand, along with which of the values a handler
+works out goes into each of the key's placeholders.
+
+"HOI4.Handlers.GameText" writes a statement from its entry, and "HOI4.Settings"
+checks every entry against the localization the game ships, so that a key the
+game renames, or whose text loses a placeholder, is reported rather than shown
+wrong. A statement with no entry is written by its handler's own message.
+-}
+module HOI4.GameTextTable (
+        Slot (..)
+    ,   Sentence (..)
+    ,   Override (..)
+    ,   Pick (..)
+    ,   Wording (..)
+    ,   deniable
+    ,   GameTextEntry (..)
+    ,   gameTextTable
+    ,   ideaSlots
+    ,   statIcons
+    ,   sentence
+    ,   entry
+    ,   pickSentences
+    ,   wordingSentences
+    ,   composedText
+    ,   allBinds
+    ,   allIcons
+    ,   placeholderNames
+    ) where
+
+import Control.Monad (foldM)
+import Data.List (nub)
+import Data.Maybe (catMaybes)
+
+import Data.HashMap.Strict (HashMap)
+import qualified Data.HashMap.Strict as HM
+import Data.Text (Text)
+import qualified Data.Text as T
+
+import MessageTools (ClauseShape (..))
+import SettingsTypes (locColourCodes)
+import HOI4.Types (HOI4Scope (..))
+
+-- | A value a handler works out for a statement, which goes into one of the
+-- placeholders of the game's text for it.
+data Slot
+    = SlotCountry   -- ^ A country, as its flag.
+    | SlotCountryAdjective
+        -- ^ A country's adjective, as the game names its people ("German").
+        -- No handler works this out yet, so a line that needs it is written
+        -- by the handler's own message.
+    | SlotState     -- ^ A state, as the wiki's state template.
+    | SlotIdea      -- ^ An idea, as its picture, key and name.
+    | SlotFocus     -- ^ A national focus, as its icon, id and name.
+    | SlotEvent     -- ^ An event, as its title and id.
+    | SlotName      -- ^ The localized name of whatever the statement names.
+    | SlotNumber    -- ^ The number the statement gives.
+    | SlotNumberAs Text
+        -- ^ The number the statement gives, written in the format given, as a
+        -- placeholder's format would write it: for a line the game puts
+        -- together from a number it has written its own way and a text that
+        -- only colours it. A stability of 0.5 goes into @$AMOUNT|H$@ as 50%.
+    | SlotCharacter -- ^ A character, by name.
+    | SlotParty     -- ^ An ideology, as the icon the wiki draws it with.
+    | SlotDlc       -- ^ An expansion, as its icon.
+    | SlotTrait     -- ^ A trait, by name.
+    deriving (Eq, Show)
+
+-- | One localization key, and how to fill it in.
+data Sentence = Sentence
+    {   sKey :: Text
+        -- ^ The localization key.
+    ,   sBinds :: [(Text, Slot)]
+        -- ^ Each placeholder the key's text names, and the value that goes in
+        -- it.
+    ,   sParts :: [(Text, Sentence)]
+        -- ^ Each placeholder the game fills with the text of another key, as
+        -- it makes up one line out of several: the "More than" and the
+        -- "Stability" of "More than 50% Stability". A part's own placeholders
+        -- are filled in along with the rest.
+    ,   sIcons :: [(Text, Text)]
+        -- ^ Words in the key's text the wiki shows as an icon instead, with
+        -- the icon's term: where the game writes "Political Power" the wiki
+        -- draws @{{icon|Political Power|1}}@.
+    ,   sFix :: Maybe Override
+        -- ^ Wording of our own, where the game's is wrong.
+    } deriving (Show)
+
+-- | Wording of our own for a key whose text in the game is wrong. The game's
+-- text is kept as it stood when it was overridden, so that a game version that
+-- changes it -- perhaps to fix it -- is noticed.
+data Override = Override
+    {   oGameText :: Text -- ^ The game's text, as it was overridden; empty for a key the game has no text for.
+    ,   oText :: Text     -- ^ Ours, written the same way, placeholders and all.
+    ,   oWhy :: Text      -- ^ What is wrong with the game's.
+    } deriving (Show)
+
+-- | Which of several keys a statement is written with, where the game words it
+-- differently depending on what it applies to.
+data Pick
+    = Fixed Sentence
+    | ByScope [(HOI4Scope, Sentence)] (Maybe Sentence)
+        -- ^ By the scope the statement stands in, e.g. a country's manpower or
+        -- a state's population; the last for any other scope.
+    | ByIdeaSlot [(Text, Sentence)] Sentence
+        -- ^ By the idea's category or advisor slot, as @common/idea_tags@ names
+        -- them; the last for any other.
+    | ByTarget [(Text, Sentence)] Sentence
+        -- ^ By which optional field the statement was written with; the last
+        -- where it was written with none of them.
+    | ByNumber [(Double, Sentence)] Sentence
+        -- ^ By the number the statement gives: one research slot, but any
+        -- other number of research slots. The last for any other number.
+    deriving (Show)
+
+-- | How the game words a statement.
+data Wording
+    = Polar { wHolds :: Maybe Pick, wFails :: Maybe Pick }
+        -- ^ A condition, said one way when it holds and another when it does
+        -- not: "Has national spirit X", "Does not have national spirit X".
+    | Compare { wMore :: Pick, wLess :: Pick, wAtLeast :: Maybe Pick, wAtMost :: Maybe Pick }
+        -- ^ A number compared, with one key for each way of comparing it.
+    | Prefix { wHoldsPrefix :: Maybe Pick, wFailsPrefix :: Maybe Pick }
+        -- ^ Text the game puts in front of a line the handler's own message
+        -- writes, such as the "Not:" in front of a flag.
+    | Plain Pick
+        -- ^ An effect, which has no polarity.
+    | Header Pick
+        -- ^ The heading over a block, e.g. "Any owned state".
+    deriving (Show)
+
+-- | A statement's entry: how the game words it, and how the line reads where
+-- that cannot be told from its words.
+data GameTextEntry = GameTextEntry
+    {   gtWording :: Wording
+    ,   gtShape :: Maybe ClauseShape
+    } deriving (Show)
+
+-- | Every statement written in the game's words, keyed on its name in lower
+-- case.
+gameTextTable :: HashMap Text GameTextEntry
+gameTextTable = HM.fromList
+    [ -- Countries
+      ("country_exists", entry $ polar
+            (sentence "TRIGGER_COUNTRY_EXISTS" country)
+            (sentence "TRIGGER_COUNTRY_DOES_NOT_EXIST" country))
+    , ("original_tag", entry $ polar
+            (sentence "ORIGINAL_TAG_IS" country)
+            (sentence "ORIGINAL_TAG_IS_NOT" country))
+    , ("tag", entry $ Polar
+            (Just (countryOrPerson "TRIGGER_COUNTRY_IS" "TRIGGER_TAG_UNITLEADER"))
+            (Just (countryOrPerson "TRIGGER_COUNTRY_IS_NOT" "TRIGGER_TAG_NOT_UNITLEADER")))
+    , ("has_government", entry $ polar
+            (sentence "TRIGGER_HAS_IDEOLOGY2" [("IDEOLOGY", SlotParty)])
+            (sentence "TRIGGER_HAS_NOT_IDEOLOGY2" [("IDEOLOGY", SlotParty)]))
+    , ("has_dlc", entry $ polar
+            (sentence "DLC_IS_ENABLED" [("DLC", SlotDlc)])
+            (sentence "DLC_IS_NOT_ENABLED" [("DLC", SlotDlc)]))
+      -- Relations
+    , ("has_war_with", entry $ polar
+            (sentence "TRIGGER_HAS_WAR_WITH" country)
+            (sentence "TRIGGER_HAS_NOT_WAR_WITH" country))
+    , ("is_ally_with", entry $ polar
+            (sentence "TRIGGER_IS_FRIEND" [("OTHER", SlotCountry)])
+            (sentence "TRIGGER_IS_NOT_FRIEND" [("OTHER", SlotCountry)]))
+    , ("is_in_faction_with", entry $ polar
+            (sentence "TRIGGER_IS_IN_FACTION_WITH" country)
+            (sentence "TRIGGER_IS_NOT_IN_FACTION_WITH" country))
+    , ("is_subject_of", entry $ polar
+            (sentence "TRIGGER_IS_SUBJECT_OF" [("MASTER", SlotCountry)])
+            (sentence "TRIGGER_IS_NOT_SUBJECT_OF" [("MASTER", SlotCountry)]))
+      -- Ideas, focuses, research and modifiers
+    , ("has_idea", entry $ Polar
+            (Just (byIdeaSlot "TRIGGER_HAS_IDEA_"))
+            (Just (byIdeaSlot "TRIGGER_HAS_NOT_IDEA_")))
+    , ("has_completed_focus", entry $ polar
+            (sentence "TRIGGER_HAS_COMPLETED_FOCUS" [("FOCUS", SlotFocus)])
+            (sentence "TRIGGER_HAS_NOT_COMPLETED_FOCUS" [("FOCUS", SlotFocus)]))
+    , ("has_tech", entry $ polar
+            (sentence "TRIGGER_HAS_TECH" [("TECH", SlotName)])
+            (sentence "TRIGGER_HAS_NOT_TECH" [("TECH", SlotName)]))
+    , ("has_dynamic_modifier", entry $ polar
+            (sentence "TRIGGER_HAS_DYMAMIC_MODIFIER" named)
+            (sentence "TRIGGER_HAS_NOT_DYMAMIC_MODIFIER" named))
+      -- Characters
+    , ("has_trait", entry $ polar
+            (sentence "TRIGGER_HAS_TRAIT" named)
+            (sentence "TRIGGER_HAS_NOT_TRAIT" named))
+      -- States
+    , ("state", entry $ polar
+            (sentence "TRIGGER_STATE_ID" [("NAME", SlotState)])
+            (sentence "TRIGGER_STATE_ID_NOT" [("NAME", SlotState)]))
+    , ("owns_state", entry $ polar
+            (sentence "TRIGGER_OWNS_STATE" state)
+            (sentence "TRIGGER_NOT_OWNS_STATE" state))
+    , ("controls_state", entry $ polar
+            (sentence "TRIGGER_CONTROLS_STATE" state)
+            (sentence "TRIGGER_NOT_CONTROLS_STATE" state))
+    , ("is_owned_by", entry $ polar
+            (sentence "TRIGGER_IS_OWNED_BY" country)
+            (sentence "TRIGGER_IS_NOT_OWNED_BY" country))
+    , ("is_controlled_by", entry $ polar
+            (sentence "TRIGGER_IS_CONTROLLED_BY" country)
+            (sentence "TRIGGER_IS_NOT_CONTROLLED_BY" country))
+    , ("is_core_of", entry $ polar
+            (sentence "TRIGGER_STATE_CORE_OF_COUNTRY" country)
+            (sentence "TRIGGER_STATE_NOT_CORE_OF_COUNTRY" country))
+      -- Flags. The game writes nothing in front of a flag that is set and
+      -- "Not:" in front of one that is not, and the flag's own line follows.
+    , ("has_country_flag", entry $ flag "TRIGGER_COUNTRY_FLAG_SET" "TRIGGER_COUNTRY_FLAG_NOT_SET")
+    , ("has_global_flag", entry $ flag "TRIGGER_GLOBAL_FLAG_SET" "TRIGGER_GLOBAL_FLAG_NOT_SET")
+    , ("has_state_flag", entry $ flag "TRIGGER_STATE_FLAG_SET" "TRIGGER_STATE_FLAG_NOT_SET")
+      -- Conditions written yes or no. Left to our own messages: is_ai,
+      -- is_country_leader, is_border_conflict, is_demilitarized_zone,
+      -- has_border_war and is_puppet, whose game text names the scope, which a
+      -- yes or no cannot fill; advisor_can_be_fired, whose text starts with the
+      -- advisor slot; is_political_advisor, is_army_chief and is_air_chief, whose
+      -- game text leaves out that they must be hired, and is_leading_army, which
+      -- leaves out that the army is a single one; is_in_home_area, which has no
+      -- words for not holding; and is_island_state, which the game writes as
+      -- "Always true".
+    , ("always", (entry $ yesNo "TRIGGER_ALWAYS_TRUE" "TRIGGER_ALWAYS_FALSE") { gtShape = Just Standalone })
+    , ("exists", entry $ yesNo "TRIGGER_EXISTS" "TRIGGER_DOES_NOT_EXIST")
+    , ("is_subject", entry $ yesNo "TRIGGER_IS_SUBJECT" "TRIGGER_IS_NOT_SUBJECT")
+    , ("is_major", entry $ yesNo "TRIGGER_IS_MAJOR" "TRIGGER_IS_NOT_MAJOR")
+    , ("is_faction_leader", entry $ yesNo "TRIGGER_IS_FACTION_LEADER" "TRIGGER_IS_NOT_FACTION_LEADER")
+    , ("is_in_faction", entry $ yesNo "TRIGGER_IS_IN_FACTION" "TRIGGER_IS_NOT_IN_FACTION")
+    , ("is_government_in_exile", entry $ yesNo "TRIGGER_IS_GOVERNMENT_IN_EXILE" "TRIGGER_NOT_IS_GOVERNMENT_IN_EXILE")
+    , ("has_elections", entry $ yesNo "TRIGGER_HAS_ELECTIONS" "TRIGGER_HAS_NOT_ELECTIONS")
+    , ("has_any_power_balance", entry $ yesNo "TRIGGER_HAS_ANY_POWER_BALANCE" "TRIGGER_HAS_NOT_ANY_POWER_BALANCE")
+    , ("has_intelligence_agency", entry $ yesNo "TRIGGER_HAS_CREATED_AGENCY" "TRIGGER_HAS_NOT_CREATED_AGENCY")
+    , ("has_attache", entry $ yesNo "TRIGGER_HAS_ATTACHE" "TRIGGER_HAS_NOT_ATTACHE")
+    , ("has_army_ledger", entry $ yesNo "TRIGGER_HAS_ARMY_LEDGER" "TRIGGER_HAS_NOT_ARMY_LEDGER")
+    , ("has_navy_ledger", entry $ yesNo "TRIGGER_HAS_NAVY_LEDGER" "TRIGGER_HAS_NOT_NAVY_LEDGER")
+    , ("has_air_ledger", entry $ yesNo "TRIGGER_HAS_AIR_LEDGER" "TRIGGER_HAS_NOT_AIR_LEDGER")
+    , ("is_ironman", entry $ yesNo "TRIGGER_IS_IRONMAN" "TRIGGER_IS_NOT_IRONMAN")
+    , ("has_war", entry $ yesNo "TRIGGER_HAS_WAR" "TRIGGER_HAS_NOT_WAR")
+    , ("has_war_with_major", entry $ yesNo "TRIGGER_HAS_WAR_WITH_MAJOR" "TRIGGER_HAS_NOT_WAR_WITH_MAJOR")
+    , ("has_defensive_war", entry $ yesNo "TRIGGER_HAS_DEFENSIVE_WAR" "TRIGGER_HAS_NOT_DEFENSIVE_WAR")
+    , ("has_offensive_war", entry $ yesNo "TRIGGER_HAS_OFFENSIVE_WAR" "TRIGGER_HAS_NOT_OFFENSIVE_WAR")
+    , ("has_capitulated", entry $ yesNo "TRIGGER_HAS_CAPITULATED" "TRIGGER_HAS_NOT_CAPITULATED")
+    , ("has_civil_war", entry $ yesNo "TRIGGER_IS_IN_CIVIL_WAR" "TRIGGER_IS_NOT_IN_CIVIL_WAR")
+    , ("is_capital", entry $ yesNo "TRIGGER_IS_CAPITAL" "TRIGGER_IS_NOT_CAPITAL")
+    , ("is_coastal", entry $ yesNo "TRIGGER_IS_COASTAL" "TRIGGER_IS_NOT_COASTAL")
+    , ("impassable", entry $ yesNo "TRIGGER_IS_IMPASSABLE" "TRIGGER_IS_NOT_IMPASSABLE")
+    , ("has_resistance", entry $ yesNo "TRIGGER_HAS_RESISTANCE" "TRIGGER_HAS_NOT_RESISTANCE")
+    , ("has_active_resistance", entry $ yesNo "TRIGGER_HAS_ACTIVE_RESISTANCE" "TRIGGER_HAS_NOT_ACTIVE_RESISTANCE")
+    , ("is_mio_available", entry $ yesNo "TRIGGER_MIO_IS_AVAILABLE" "TRIGGER_MIO_IS_NOT_AVAILABLE")
+    , ("is_advisor", entry $ yesNo "TRIGGER_IS_ADVISOR" "TRIGGER_IS_NOT_ADVISOR")
+    , ("is_hired_as_advisor", entry $ yesNo "TRIGGER_IS_HIRED_AS_ADVISOR" "TRIGGER_IS_NOT_HIRED_AS_ADVISOR")
+    , ("is_unit_leader", entry $ yesNo "TRIGGER_IS_UNIT_LEADER" "TRIGGER_IS_NOT_UNIT_LEADER")
+    , ("is_army_leader", entry $ yesNo "TRIGGER_IS_ARMY_LEADER" "TRIGGER_IS_NOT_ARMY_LEADER")
+    , ("is_navy_leader", entry $ yesNo "TRIGGER_IS_NAVY_LEADER" "TRIGGER_IS_NOT_NAVY_LEADER")
+    , ("is_corps_commander", entry $ yesNo "TRIGGER_IS_CORPS_COMMANDER" "TRIGGER_IS_NOT_CORPS_COMMANDER")
+    , ("is_field_marshal", entry $ polar
+            (misspelt "TRIGGER_IS_FIELD_MARSHALL" "Is a §HField Marshall§!" "Is a §HField Marshal§!")
+            (misspelt "TRIGGER_IS_NOT_FIELD_MARSHALL" "Is not a §HField Marshall§!" "Is not a §HField Marshal§!"))
+    , ("is_operative", entry $ yesNo "TRIGGER_IS_OPERATIVE" "TRIGGER_IS_NOT_OPERATIVE")
+    , ("is_general_captured", entry $ yesNo "TRIGGER_GENERAL_CAPTURED" "TRIGGER_GENERAL_NOT_CAPTURED")
+    , ("is_operative_captured", entry $ yesNo "TRIGGER_IS_OPERATIVE_CAPTURED" "TRIGGER_IS_OPERATIVE_NOT_CAPTURED")
+      -- The game words these by what the scope is. Where no one leader stands
+      -- behind the scope, as on the wiki, the game names no kind of command.
+    , ("is_assigned", entry $ Polar
+            (Just (ByScope [(HOI4Operative, sentence "TRIGGER_IS_ASSIGNED_OPERATIVE" [])]
+                           (Just (sentence "TRIGGER_IS_ASSIGNED_ARMY_OR_NAVY" []))))
+            (Just (ByScope [(HOI4Operative, sentence "TRIGGER_NOT_IS_ASSIGNED_OPERATIVE" [])]
+                           (Just (sentence "TRIGGER_NOT_IS_ASSIGNED_ARMY_OR_NAVY" [])))))
+    , ("is_female", entry $ Polar
+            (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_FEMALE_LEADER_COUNTRY" [])]
+                           (Just (sentence "TRIGGER_IS_FEMALE_LEADER_ARMY" []))))
+            (Just (ByScope [(HOI4Country, sentence "TRIGGER_IS_NOT_FEMALE_LEADER_COUNTRY" [])]
+                           (Just (sentence "TRIGGER_IS_NOT_FEMALE_LEADER_ARMY" [])))))
+      -- Things a statement names by their localised name. Left to our own
+      -- messages: has_country_leader_with_trait, has_country_leader_ideology,
+      -- has_ideology, has_ideology_group, is_character_slot, has_advisor_role and
+      -- has_completed_faction_goal, whose game text names the scope;
+      -- occupation_law, whose game text asks for a placeholder the game never
+      -- fills; has_template_majority_unit, which the game says "containing" of;
+      -- is_character, whose text opens in lower case; is_in_tech_sharing_group
+      -- and has_design_based_on, whose game text says less than ours; and the
+      -- doctrine and faction goal statements, whose names come from their
+      -- definitions rather than their own keys.
+    , ("has_template", entry $ namedBy "TEMPLATE" "TRIGGER_HAS_TEMPLATE" "TRIGGER_HAS_NOT_TEMPLATE")
+    , ("has_template_containing_unit", entry $ namedBy "UNIT" "TRIGGER_HAS_TEMPLATE_CONTAINING_UNIT" "TRIGGER_HAS_NOT_TEMPLATE_CONTAINING_UNIT")
+    , ("division_has_battalion_in_template", entry $ namedBy "TYPE" "TRIGGER_UNIT_HAS_BATTALION_TEMPLATE" "TRIGGER_UNIT_HAS_NOT_BATTALION_TEMPLATE")
+    , ("is_on_continent", entry $ namedBy "CONTINENT" "TRIGGER_IS_ON_CONTINENT" "TRIGGER_IS_NOT_ON_CONTINENT")
+    , ("has_idea_with_trait", entry $ namedBy "TRAIT" "TRIGGER_HAS_IDEA_WITH_TRAIT" "TRIGGER_HAS_NOT_IDEA_WITH_TRAIT")
+    , ("has_state_category", entry $ namedBy "CATEGORY" "TRIGGER_HAS_STATE_CATEGORY" "TRIGGER_HAS_NOT_STATE_CATEGORY")
+    , ("is_researching_technology", entry $ namedBy "TECHNOLOGY" "TRIGGER_IS_RESEARCHING_TECHNOLOGY" "TRIGGER_IS_NOT_RESEARCHING_TECHNOLOGY")
+    , ("is_special_project_completed", entry $ namedBy "PROJECT" "TRIGGER_IS_SPECIAL_PROJECT_COMPLETED" "TRIGGER_IS_NOT_SPECIAL_PROJECT_COMPLETED")
+    , ("is_special_project_being_researched", entry $ namedBy "PROJECT" "TRIGGER_IS_SPECIAL_PROJECT_BEING_RESEARCHED" "TRIGGER_IS_NOT_SPECIAL_PROJECT_BEING_RESEARCHED")
+    , ("has_rule", entry $ namedBy "RULE" "TRIGGER_HAS_RULE" "TRIGGER_HAS_NOT_RULE")
+    , ("has_facility_specialization", entry $ namedBy "SPECIALIZATION" "HAS_FACILITY_WITH_SPECIALIZATION" "NOT_HAS_FACILITY_WITH_SPECIALIZATION")
+    , ("has_mio_trait", entry $ namedBy "TRAIT" "TRIGGER_MIO_HAS_TRAIT" "TRIGGER_MIO_NOT_HAS_TRAIT")
+      -- Amounts of a stat added. The game names the stat in words where the
+      -- wiki draws its icon.
+    , ("add_political_power", entry $ Plain (Fixed (statAmount "POLITICS_ADD_POLITICAL_POWER" "Political Power" "Political Power")))
+    , ("add_command_power", entry $ Plain (Fixed (statAmount "EFFECT_ADD_COMMAND_POWER" "Command Power" "Command Power")))
+    , ("add_stability", entry $ Plain (Fixed (statAmount "EFFECT_ADD_STABILITY" "Stability" "Stability")))
+    , ("add_war_support", entry $ Plain (Fixed (statAmount "EFFECT_ADD_WAR_SUPPORT" "War Support" "War Support")))
+    , ("air_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_AIR_EXPERIENCE" "Air Experience" "Air Exp")))
+    , ("army_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_ARMY_EXPERIENCE" "Army Experience" "Army Exp")))
+    , ("navy_experience", entry $ Plain (Fixed (statAmount "EFFECT_ADD_NAVY_EXPERIENCE" "Navy Experience" "Navy Exp")))
+      -- A state's manpower is its population, which the wiki has no icon for.
+    , ("add_manpower", entry $ Plain (ByScope
+            [(HOI4ScopeState, sentence "EFFECT_MANPOWER_ADD_STATE" amount)]
+            (Just (statAmount "EFFECT_MANPOWER_ADD_COUNTRY" "Manpower" "Manpower"))))
+      -- Conditions on a country or state named in them. Left to our own
+      -- messages: has_border_war_with and has_annex_war_goal, whose game text
+      -- names the scope; is_on_same_continent_as, whose game text never says
+      -- what the scope is on the same continent as; and is_lend_leasing, which
+      -- the game has no text for.
+    , ("has_full_control_of_state", entry $ polar
+            (sentence "TRIGGER_FULL_CONTROLS_STATE" state)
+            (sentence "TRIGGER_NOT_FULL_CONTROLS_STATE" state))
+    , ("is_fully_controlled_by", entry $ countryBy "COUNTRY" "TRIGGER_FULLY_CONTROLLED_BY" "TRIGGER_NOT_FULLY_CONTROLLED_BY")
+    , ("is_owned_and_controlled_by", entry $ polar
+            (sentence "TRIGGER_IS_OWNED_AND_CONTROLLED_BY" country)
+            (corrected "TRIGGER_IS_NOT_OWNED_AND_CONTROLLED_BY" country
+                "Not owned and controlled by $COUNTRY|H$"
+                "Not both owned and controlled by $COUNTRY|H$"
+                "The game's sentence reads as neither, but being only one of the two fails the condition too."))
+    , ("is_claimed_by", entry $ countryBy "COUNTRY" "TRIGGER_STATE_CLAIMED_BY_COUNTRY" "TRIGGER_STATE_NOT_CLAIMED_BY_COUNTRY")
+    , ("occupied_country_tag", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_OCCUPIED_TAG_IS" "TRIGGER_HAS_NOT_OCCUPIED_TAG_IS_NOT")
+    , ("has_defensive_war_with", entry $ polar
+            (sentence "TRIGGER_HAS_DEFENSIVE_WAR_WITH" country)
+            (corrected "TRIGGER_HAS_NOT_DEFENSIVE_WAR_WITH" country
+                "At peace with @$TAG$§Y$COUNTRY$§!"
+                "Is not at defensive war with @$TAG$§Y$COUNTRY$§!"
+                "An offensive war with the country fails the condition too, so it is not the same as peace."))
+    , ("has_offensive_war_with", entry $ polar
+            (sentence "TRIGGER_HAS_OFFENSIVE_WAR_WITH" country)
+            (corrected "TRIGGER_HAS_NOT_OFFENSIVE_WAR_WITH" country
+                ""
+                "Is not at offensive war with @$TAG$§Y$COUNTRY$§!"
+                "The game has no text for this key in any language."))
+    , ("has_war_together_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_TOGETHER_WITH" "TRIGGER_HAS_NOT_WAR_TOGETHER_WITH")
+    , ("has_truce_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_TRUCE_WITH" "TRIGGER_HAS_NOT_TRUCE_WITH")
+    , ("can_declare_war_on", entry $ countryBy "COUNTRY" "TRIGGER_CAN_DECLARE_WAR_ON" "TRIGGER_NOT_CAN_DECLARE_WAR_ON")
+    , ("is_justifying_wargoal_against", entry $ polar
+            ((sentence "TRIGGER_IS_JUSTIFYING_WARGOAL_AGAINST" country) { sIcons = [("war goal", "war goal")] })
+            ((sentence "TRIGGER_IS_NOT_JUSTIFYING_WARGOAL_AGAINST" country) { sIcons = [("war goal", "war goal")] }))
+    , ("civilwar_target", entry $ countryBy "COUNTRY" "CIVILWAR_TARGET_IS" "CIVILWAR_TARGET_IS_NOT")
+    , ("has_guaranteed", entry $ countryBy "COUNTRY" "TRIGGER_HAS_GUARANTEED" "TRIGGER_HAS_NOT_GUARANTEED")
+    , ("is_guaranteed_by", entry $ countryBy "COUNTRY" "TRIGGER_IS_GUARANTEED_BY" "TRIGGER_IS_NOT_GUARANTEED_BY")
+    , ("has_military_access_to", entry $ polar
+            (sentence "TRIGGER_HAS_MILITARY_ACCESS_TO" country)
+            (corrected "TRIGGER_HAS_NOT_MILITARY_ACCESS_TO" country
+                "Has not military access to $COUNTRY|H$"
+                "Does not have military access to $COUNTRY|H$"
+                "The game's sentence is not English."))
+    , ("gives_military_access_to", entry $ countryBy "COUNTRY" "TRIGGER_GIVES_MILITARY_ACCESS_TO" "TRIGGER_GIVES_NOT_MILITARY_ACCESS_TO")
+    , ("has_non_aggression_pact_with", entry $ polar
+            ((sentence "TRIGGER_HAS_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] })
+            ((sentence "TRIGGER_HAS_NOT_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] }))
+    , ("has_subject", entry $ countryBy "SUBJECT" "TRIGGER_HAS_SUBJECT" "TRIGGER_HAS_NOT_SUBJECT")
+    , ("is_puppet_of", entry $ countryBy "MASTER" "TRIGGER_IS_PUPPET_OF" "TRIGGER_IS_NOT_PUPPET_OF")
+    , ("is_neighbor_of", entry $ countryBy "COUNTRY" "TRIGGER_IS_NEIGHBOR_OF" "TRIGGER_IS_NOT_NEIGHBOR_OF")
+    , ("is_exiled_in", entry $ countryBy "HOST" "TRIGGER_IS_EXILED_IN" "TRIGGER_IS_NOT_EXILED_IN")
+    , ("is_hosting_exile", entry $ countryBy "EXILE" "TRIGGER_IS_HOSTING_EXILE" "TRIGGER_NOT_IS_HOSTING_EXILE")
+    , ("has_attache_from", entry $ countryBy "COUNTRY" "TRIGGER_HAS_ATTACHE_FROM" "TRIGGER_HAS_NOT_ATTACHE_FROM")
+    , ("is_embargoed_by", entry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOED_BY" "TRIGGER_IS_NOT_EMBARGOED_BY")
+    , ("is_embargoing", entry $ countryBy "COUNTRY" "TRIGGER_IS_EMBARGOING" "TRIGGER_IS_NOT_EMBARGOING")
+    , ("has_market_access_with", entry $ countryBy "COUNTRY" "TRIGGER_HAS_MARKET_ACCESS_WITH" "TRIGGER_HAS_NOT_MARKET_ACCESS_WITH")
+      -- Effects on a state, a country or a thing named in them.
+    , ("add_state_claim", entry $ effect "EFFECT_ADD_STATE_CLAIM" state)
+    , ("remove_state_claim", entry $ effect "EFFECT_REMOVE_STATE_CLAIM" state)
+    , ("add_state_core", entry $ effect "EFFECT_ADD_STATE_CORE" state)
+    , ("remove_state_core", entry $ effect "EFFECT_REMOVE_STATE_CORE" state)
+    , ("set_state_controller", entry $ effect "EFFECT_SET_STATE_CONTROLLER" state)
+    , ("set_state_owner", entry $ effect "EFFECT_SET_STATE_OWNER" state)
+    , ("transfer_state", entry $ effect "EFFECT_TRANSFER_STATE" state)
+    , ("remove_resource_rights", entry $ effect "EFFECT_REMOVE_RESOURCE_RIGHTS" state)
+    , ("add_claim_by", entry $ effect "EFFECT_ADD_CLAIM_BY" country)
+    , ("remove_claim_by", entry $ effect "EFFECT_REMOVE_CLAIM_BY" country)
+    , ("add_core_of", entry $ effect "EFFECT_ADD_CORE_OF" country)
+    , ("remove_core_of", entry $ effect "EFFECT_REMOVE_CORE_OF" country)
+    , ("set_state_controller_to", entry $ effect "EFFECT_SET_STATE_CONTROLLER_TO" country)
+    , ("set_state_owner_to", entry $ effect "EFFECT_SET_STATE_OWNER_TO" country)
+    , ("transfer_state_to", entry $ effect "EFFECT_TRANSFER_STATE_TO" country)
+    , ("give_guarantee", entry $ effect "EFFECT_GIVE_GUARANTEE" country)
+    , ("give_military_access", entry $ effect "EFFECT_GIVE_MILITARY_ACCESS" country)
+    , ("give_market_access", entry $ effect "EFFECT_MARKET_GIVE_MARKET_ACCESS" country)
+    , ("send_embargo", entry $ effect "EFFECT_SEND_EMBARGO" country)
+    , ("break_embargo", entry $ effect "EFFECT_BREAK_EMBARGO" country)
+    , ("inherit_technology", entry $ effect "EFFECT_INHERIT_TECHNOLOGY" country)
+    , ("recall_volunteers_from", entry $ effect "EFFECT_RECALL_VOLUNTEERS_FROM" country)
+    , ("recall_attache", entry $ effect "EFFECT_RECALL_ATTACHE" country)
+    , ("end_exile", entry $ effect "EFFECT_END_EXILE" country)
+    , ("add_civil_war_target", entry $ effect "EFFECT_ADD_CIVIL_WAR_TARGET" country)
+    , ("create_faction", entry $ effect "EFFECT_CREATE_FACTION" named)
+    , ("set_state_name", entry $ effect "EFFECT_SET_STATE_NAME" named)
+    , ("set_state_category", entry $ effect "EFFECT_SET_STATE_CATEGORY" [("CATEGORY", SlotName)])
+    , ("activate_mission_tooltip", entry $ effect "EFFECT_ACTIVATES_MISSION" named)
+    , ("unlock_tactic", entry $ effect "UNLOCK_TACTIC_EFFECT" named)
+    , ("unlock_decision_category_tooltip", entry $ effect "EFFECT_UNLOCK_DECISION_CATEGORY" named)
+    , ("set_mio_name_key", entry $ effect "EFFECT_MIO_SET_NAME_KEY" named)
+      -- Releasing a country from the states we own or control frees it, the
+      -- same as a plain release; it is not released as a puppet.
+    , ("release", entry $ effect "EFFECT_RELEASE_NATION" country)
+    , ("release_on_controlled", entry $ effect "EFFECT_RELEASE_NATION" country)
+    , ("release_puppet", entry $ effect "EFFECT_RELEASE_PUPPET" country)
+    , ("release_puppet_on_controlled", entry $ effect "EFFECT_RELEASE_PUPPET" country)
+    , ("hold_election", entry $ effect "POLITICS_HOLD_ELECTION" country)
+      -- Numbers compared with > or <. The game's words for these are exact for
+      -- the two strict comparisons. Under a NOT the game swaps to the other key,
+      -- which is wrong at the number itself, so a denied comparison is in our
+      -- words after the game's: not more than a number is at most it, and not
+      -- less than it at least it. A number held in a variable keeps our own
+      -- message, and one compared with =, which the game will not read for
+      -- these, is written as script. Left out: faction_influence_ratio, whose
+      -- game text says less than ours;
+      -- num_of_civilian_factories_available_for_projects, whose game text reads
+      -- as though the number could be used for projects;
+      -- has_added_tension_amount, whose game text shows its number as a share
+      -- of one (10 as 1000%) though vanilla writes it both as a share and in
+      -- whole points; the strength ratios, whose game text says "or more" of a
+      -- strict test; and the comparisons the engine words by shifting the
+      -- number by one.
+    , ("num_of_owned_factories", entry $ comparedBy "NUMBER" []
+            ("TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_MORE_THAN", "More owned Factories than $NUMBER|H$", "At most $NUMBER|H$ owned Factories")
+            ("TRIGGER_NUM_OF_TOTAL_OWNED_FACTORIES_LESS_THAN", "Fewer owned Factories than $NUMBER|H$", "At least $NUMBER|H$ owned Factories"))
+    , ("num_of_controlled_factories", entry $ comparedBy "NUMBER" []
+            ("TRIGGER_NUM_OF_TOTAL_CONTROLLED_FACTORIES_MORE_THAN", "More controlled Factories than $NUMBER|H$", "At most $NUMBER|H$ controlled Factories")
+            ("TRIGGER_NUM_OF_TOTAL_CONTROLLED_FACTORIES_LESS_THAN", "Fewer controlled Factories than $NUMBER|H$", "At least $NUMBER|H$ controlled Factories"))
+    , ("num_of_factories", entry $ comparedBy "NUMBER" []
+            ("TRIGGER_NUM_OF_TOTAL_FACTORIES_MORE_THAN", "More Factories than $NUMBER|H$", "At most $NUMBER|H$ Factories")
+            ("TRIGGER_NUM_OF_TOTAL_FACTORIES_LESS_THAN", "Fewer Factories than $NUMBER|H$", "At least $NUMBER|H$ Factories"))
+    , ("num_of_civilian_factories", entry $ comparedBy "NUMBER" [("Civilian Factories", "Cics")]
+            ("TRIGGER_NUM_OF_CIVILIAN_FACTORIES_MORE_THAN", "More Civilian Factories than $NUMBER|H$", "At most $NUMBER|H$ Civilian Factories")
+            ("TRIGGER_NUM_OF_CIVILIAN_FACTORIES_LESS_THAN", "Fewer Civilian Factories than $NUMBER|H$", "At least $NUMBER|H$ Civilian Factories"))
+    , ("num_of_available_civilian_factories", entry $ comparedBy "NUMBER" [("Civilian Factories", "Cics")]
+            ("TRIGGER_NUM_OF_AVAILABLE_CIVILIAN_FACTORIES_MORE_THAN", "More available Civilian Factories than $NUMBER|H$", "At most $NUMBER|H$ available Civilian Factories")
+            ("TRIGGER_NUM_OF_AVAILABLE_CIVILIAN_FACTORIES_LESS_THAN", "Fewer available Civilian Factories than $NUMBER|H$", "At least $NUMBER|H$ available Civilian Factories"))
+    , ("num_of_military_factories", entry $ comparedBy "NUMBER" [("Military Factories", "Mics")]
+            ("TRIGGER_NUM_OF_MILITARY_FACTORIES_MORE_THAN", "More Military Factories than $NUMBER|H$", "At most $NUMBER|H$ Military Factories")
+            ("TRIGGER_NUM_OF_MILITARY_FACTORIES_LESS_THAN", "Fewer Military Factories than $NUMBER|H$", "At least $NUMBER|H$ Military Factories"))
+    , ("num_of_naval_factories", entry $ comparedBy "NUMBER" [("Naval Dockyards", "Nics")]
+            ("TRIGGER_NUM_OF_NAVAL_FACTORIES_MORE_THAN", "More Naval Dockyards than $NUMBER|H$", "At most $NUMBER|H$ Naval Dockyards")
+            ("TRIGGER_NUM_OF_NAVAL_FACTORIES_LESS_THAN", "Fewer Naval Dockyards than $NUMBER|H$", "At least $NUMBER|H$ Naval Dockyards"))
+    , ("num_of_controlled_states", entry $ comparedBy "NUMBER" []
+            ("TRIGGER_NUM_OF_CONTROLLED_STATES_MORE_THAN", "More controlled states than $NUMBER|H$", "At most $NUMBER|H$ controlled states")
+            ("TRIGGER_NUM_OF_CONTROLLED_STATES_LESS_THAN", "Fewer controlled states than $NUMBER|H$", "At least $NUMBER|H$ controlled states"))
+    , ("num_of_nukes", entry $ comparedBy "NUMBER" []
+            ("TRIGGER_NUM_OF_NUKES_MORE_THAN", "More Nukes than $NUMBER|H$", "At most $NUMBER|H$ Nukes")
+            ("TRIGGER_NUM_OF_NUKES_LESS_THAN", "Fewer Nukes than $NUMBER|H$", "At least $NUMBER|H$ Nukes"))
+    , ("has_manpower", entry $ comparedBy "NUMBER" [("Manpower", "manpower")]
+            ("TRIGGER_HAS_MANPOWER_MORE_THAN", "More Manpower than $NUMBER|*H$", "At most $NUMBER|*H$ Manpower")
+            ("TRIGGER_HAS_MANPOWER_LESS_THAN", "Less Manpower than $NUMBER|*H$", "At least $NUMBER|*H$ Manpower"))
+    , ("has_political_power", entry $ comparedBy "NUMBER" [("Political Power", "political power")]
+            ("TRIGGER_HAS_POLITICAL_POWER_MORE_THAN", "More Political Power than $NUMBER|H$", "At most $NUMBER|H$ Political Power")
+            ("TRIGGER_HAS_POLITICAL_POWER_LESS_THAN", "Less Political Power than $NUMBER|H$", "At least $NUMBER|H$ Political Power"))
+    , ("num_subjects", entry $ comparedBy "COUNT" []
+            ("TRIGGER_MORE_THAN_X_SUBJECTS", "More than $COUNT|Y$ Subject nations", "At most $COUNT|Y$ Subject nations")
+            ("TRIGGER_LESS_THAN_X_SUBJECTS", "Fewer than $COUNT|Y$ Subject nations", "At least $COUNT|Y$ Subject nations"))
+    , ("num_occupied_states", entry $ comparedBy "COUNT" []
+            ("TRIGGER_MORE_THAN_X_OCCUPIED_STATES", "More than $COUNT|Y$ occupied enemy states", "At most $COUNT|Y$ occupied enemy states")
+            ("TRIGGER_LESS_THAN_X_OCCUPIED_STATES", "Fewer than $COUNT|Y$ occupied enemy states", "At least $COUNT|Y$ occupied enemy states"))
+    , ("num_tech_sharing_groups", entry $ comparedBy "AMOUNT" []
+            ("TRIGGER_HAS_TECH_GROUPS_MORE_THAN", "Member of more than $AMOUNT|Y$ Technology sharing groups", "Member of at most $AMOUNT|Y$ Technology sharing groups")
+            ("TRIGGER_HAS_TECH_GROUPS_LESS_THAN", "Member of fewer than $AMOUNT|Y$ Technology sharing groups", "Member of at least $AMOUNT|Y$ Technology sharing groups"))
+    , ("casualties", entry $ comparedBy "VALUE" []
+            ("CASUALTIES_GREATER_THEN", "Has suffered more than $VALUE|Y$ casualties in the current wars", "Has suffered at most $VALUE|Y$ casualties in the current wars")
+            ("CASUALTIES_LESS_THEN", "Has suffered fewer than $VALUE|Y$ casualties in the current wars", "Has suffered at least $VALUE|Y$ casualties in the current wars"))
+    , ("longest_war_length", entry $ comparedBy "MONTHS" []
+            ("TRIGGER_MORE_THAN_X_WAR_LENGTH", "Has been at war for more than $MONTHS|Y$ months", "Has been at war for at most $MONTHS|Y$ months")
+            ("TRIGGER_LESS_THAN_X_WAR_LENGTH", "Has been at war for less than $MONTHS|Y$ months", "Has been at war for at least $MONTHS|Y$ months"))
+    , ("threat", entry $ comparedBy "THREAT" [("World Tension", "world tension")]
+            ("TRIGGER_MORE_THAN_X_THREAT", "More than $THREAT|%Y0$ World Tension", "At most $THREAT|%Y0$ World Tension")
+            ("TRIGGER_LESS_THAN_X_THREAT", "Less than $THREAT|%Y0$ World Tension", "At least $THREAT|%Y0$ World Tension"))
+    , ("surrender_progress", entry $ comparedBy "PERCENTAGE" []
+            ("TRIGGER_MORE_THAN_X_SURRENDER_PROGRESS", "More than $PERCENTAGE|%Y0$ surrender progress", "At most $PERCENTAGE|%Y0$ surrender progress")
+            ("TRIGGER_LESS_THAN_X_SURRENDER_PROGRESS", "Less than $PERCENTAGE|%Y0$ surrender progress", "At least $PERCENTAGE|%Y0$ surrender progress"))
+    , ("compare_autonomy_progress_ratio", entry $ comparedBy "VALUE" [("Autonomy", "autonomy")]
+            ("TRIGGER_AUTONOMY_STATE_RATIO_GREATER_THAN", "Autonomy progress over $VALUE|H%$", "Autonomy progress of at most $VALUE|H%$")
+            ("TRIGGER_AUTONOMY_STATE_RATIO_LESS_THAN", "Autonomy progress under $VALUE|H%$", "Autonomy progress of at least $VALUE|H%$"))
+    , ("state_population", entry $ comparedBy "POPULATION" [("population", "pop")]
+            ("TRIGGER_MORE_THAN_X_POPULATION", "Has more than $POPULATION$ state population", "Has at most $POPULATION$ state population")
+            ("TRIGGER_LESS_THAN_X_POPULATION", "Has less than $POPULATION$ state population", "Has at least $POPULATION$ state population"))
+    , ("faction_manifest_fulfillment", entry $ comparedBy "VALUE" []
+            ("FACTION_MANIFEST_FULFILLMENT_MORE_THAN", "Faction manifest fulfillment is greater than $VALUE|%0H$", "Faction manifest fulfillment is at most $VALUE|%0H$")
+            ("FACTION_MANIFEST_FULFILLMENT_LESS_THAN", "Faction manifest fulfillment is less than $VALUE|%0H$", "Faction manifest fulfillment is at least $VALUE|%0H$"))
+    , ("faction_influence_rank", entry $ comparedBy "VALUE" []
+            ("FACTION_INFLUENCE_RANK_MORE_THAN", "Faction influence rank is greater than $VALUE|H0$", "Faction influence rank is at most $VALUE|H0$")
+            ("FACTION_INFLUENCE_RANK_LESS_THAN", "Faction influence rank is less than $VALUE|H0$", "Faction influence rank is at least $VALUE|H0$"))
+    , ("average_stats", entry $ comparedBy "VALUE" []
+            ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_MORE_THAN", "Average stats over $VALUE|H$", "Average stats of at most $VALUE|H$")
+            ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_LESS_THAN", "Average stats under $VALUE|H$", "Average stats of at least $VALUE|H$"))
+      -- A leader taken prisoner, by the country named.
+    , ("capture_by", entry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
+      -- The shine a focus is drawn with in the tree.
+    , ("activate_shine_on_focus", entry $ effect "EFFECT_ACTIVATE_SHINE" focus)
+    , ("deactivate_shine_on_focus", entry $ effect "EFFECT_DEACTIVATE_SHINE" focus)
+    , ("has_shine_effect_on_focus", entry $ polar
+            (sentence "TRIGGER_HAS_SHINE_EFFECT_ON_FOCUS" focus)
+            (corrected "TRIGGER_HAS_NOT_SHINE_EFFECT_ON_FOCUS" focus
+                "Has shine effect $FOCUS|H$"
+                "Does not have shine effect on $FOCUS|H$"
+                "The game's sentence leaves out the not, and so says the focus has the shine."))
+      -- Things named by a lookup of their own: an agency upgrade by its link, an
+      -- organization by its name, an order of battle by its file.
+    , ("has_done_agency_upgrade", entry $ polar
+            (sentence "TRIGGER_HAS_COMPLETED_AGENCY_UPGRADE" upgrade)
+            (corrected "TRIGGER_HAS_NOT_COMPLETED_AGENCY_UPGRADE" upgrade
+                "Has not done Agency Upgrade $UPGRADE|H$"
+                "Has not completed Agency Upgrade $UPGRADE|H$"
+                "The game's sentence says done where its positive says completed, and an upgrade can be partly done."))
+    , ("upgrade_intelligence_agency", entry $ effect "EFFECT_UPGRADE_INTELLIGENCE_AGENCY" upgrade)
+    , ("is_military_industrial_organization", entry $ polar
+            (sentence "TRIGGER_MIO_IS_MIO" named)
+            (sentence "TRIGGER_MIO_NOT_IS_MIO" named))
+    , ("load_oob", entry $ effect "EFFECT_LOAD_OOB" named)
+      -- Numbers set or added, written with the number outright. A leader's
+      -- skills are coloured by whether they go up or down.
+    , ("set_political_power", entry $ Plain (Fixed (statAmount "POLITICS_SET_POLITICAL_POWER" "Political Power" "Political Power")))
+    , ("set_stability", entry $ Plain (Fixed (statAmount "EFFECT_SET_STABILITY" "Stability" "Stability")))
+    , ("set_war_support", entry $ Plain (Fixed (statAmount "EFFECT_SET_WAR_SUPPORT" "War Support" "War Support")))
+    , ("add_attack", entry $ effect "ADD_ATTACK_SKILL" [("NUM", SlotNumber)])
+    , ("add_defense", entry $ effect "ADD_DEFENSE_SKILL" [("NUM", SlotNumber)])
+    , ("add_planning", entry $ effect "ADD_PLANNING_SKILL" [("NUM", SlotNumber)])
+    , ("add_logistics", entry $ effect "ADD_LOGISTICS_SKILL" [("NUM", SlotNumber)])
+    , ("add_maneuver", entry $ effect "ADD_MANEUVER_SKILL" [("NUM", SlotNumber)])
+    , ("add_coordination", entry $ effect "ADD_COORDINATION_SKILL" [("NUM", SlotNumber)])
+    , ("add_skill_level", entry $ effect "ADD_SKILL_LEVEL" [("NUM", SlotNumber)])
+    , ("add_divisional_commander_xp", entry $ effect "ADD_DIVISIONAL_COMMANDER_XP" amount)
+    , ("set_research_slots", entry $ effect "EFFECT_SET_RESEARCH_SLOTS" [("COUNT", SlotNumber)])
+    , ("set_equipment_fraction", entry $ Plain (Fixed (corrected "EFFECT_EQUIPMENT_FRACTION" amount
+            "Modify all equipment by $VAL|+0%$."
+            "Modify all equipment by $VAL|H0%$."
+            "The game colours the share by its sign, so a cut to the stockpile reads as good news.")))
+    , ("add_mio_funds", entry $ effect "EFFECT_MIO_ADD_FUNDS" amount)
+    , ("add_mio_funds_gain_factor", entry $ effect "EFFECT_MIO_ADD_FUNDS_GAIN_FACTOR" amount)
+    , ("add_mio_research_bonus", entry $ effect "EFFECT_MIO_ADD_RESEARCH_BONUS" amount)
+    , ("add_mio_design_team_assign_cost", entry $ effect "EFFECT_MIO_ADD_RESEARCH_ASSIGN_COST" amount)
+    , ("add_cic", entry $ effect "EFFECT_ADD_CIC" amount)
+    , ("add_legitimacy", entry $ effect "EFFECT_ADD_LEGITIMACY" amount)
+      -- A unit leader's own id, and one among a country's leaders.
+    , ("has_id", entry $ polar
+            (sentence "TRIGGER_HAS_ID" [("ID", SlotNumber)])
+            (sentence "TRIGGER_HAS_NOT_ID" [("ID", SlotNumber)]))
+    , ("has_unit_leader", entry $ polar
+            (sentence "TRIGGER_HAS_UNIT_LEADER" [("ID", SlotNumber)])
+            (sentence "TRIGGER_HAS_NOT_UNIT_LEADER" [("ID", SlotNumber)]))
+      -- Numbers compared in a line the game makes up of several keys. Where the
+      -- game writes the number its own way before putting it in, it is written
+      -- here in the format given, except that a share keeps what decimals it
+      -- has where the game would round it to a whole percent. The fuel ratio
+      -- the game writes to two places.
+    , ("has_stability", entry $ amountOf (SlotNumberAs "%") (label "STABILITY_TRIGGER") [("Stability", "stability")])
+    , ("has_war_support", entry $ amountOf (SlotNumberAs "%") (label "WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_bombing_war_support", entry $ amountOf (SlotNumberAs "%") (label "BOMBING_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_casualties_war_support", entry $ amountOf (SlotNumberAs "%") (label "CASUALTIES_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("has_convoys_war_support", entry $ amountOf (SlotNumberAs "%") (label "CONVOYS_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
+    , ("fuel_ratio", entry $ amountOf (SlotNumberAs "%2")
+            (corrected "TRIGGER_FUEL_RATIO" [] "Fuel Ratio: " "Fuel Ratio"
+                "The game's words end in a colon, written for a line that gives the ratio after them.")
+            [])
+    , ("has_legitimacy", entry $ amountOf SlotNumber (label "TRIGGER_LEGITIMACY") [])
+    , ("has_fuel", entry $ amountOf SlotNumber (label "FUEL") [])
+    , ("command_power", entry $ amountOf SlotNumber (label "TRIGGER_COMMAND_POWER") [("Command Power", "command power")])
+    , ("political_power_daily", entry $ amountOf SlotNumber (label "TRIGGER_POLITICAL_POWER_DAILY") [("Political Power", "political power")])
+    , ("political_power_growth", entry $ amountOf SlotNumber (label "POLITICAL_POWER_GROWTH") [("Political power", "political power")])
+    , ("unit_organization", entry $ amountOf SlotNumber (label "TRIGGER_UNIT_ORGANIZATION") [])
+    , ("num_divisions", entry $ amountOf SlotNumber (label "TRIGGER_DIVISIONS") [])
+    , ("num_of_operatives", entry $ amountOf SlotNumber (label "TRIGGER_NUM_OF_OPERATIVES") [])
+    , ("agency_upgrade_number", entry $ amountOf SlotNumber (label "TRIGGER_AGENCY_UPGRADE_NUMBER") [])
+    , ("manpower_per_military_factory", entry $ amountOf SlotNumber (label "TRIGGER_MANPOWER_PER_FACTORY") [])
+    , ("days_since_last_strategic_bombing", entry $ amountOf SlotNumber
+            (corrected "TRIGGER_NUM_DAYS_SINCE_LAST_STRATEGIC_BOMBING" []
+                "Days since last strategic bombing" "days since last strategic bombing"
+                "The game puts these words after the number with their capital still on.")
+            [])
+    , ("num_researched_technologies", entry $ amountOf SlotNumber
+            (corrected "TRIGGER_NUM_RESEARCHED_TECHS" []
+                "researched technologies (Current: §Y[?num_researched_technologies]§!)" "researched technologies"
+                "The game's words go on to give the count a country has in the game being played, which a wiki page has none of.")
+            [])
+    , ("amount_research_slots", entry $ comparedIn $ \word -> ByNumber
+            [(1, amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_SINGULAR") [] word)]
+            (amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_PLURAL") [] word))
+    , ("has_air_experience", entry $ experience "AIR_EXPERIENCE" [("Air Experience", "air exp")])
+    , ("has_army_experience", entry $ experience "ARMY_EXPERIENCE" [("Army Experience", "army exp")])
+    , ("has_navy_experience", entry $ experience "NAVY_EXPERIENCE" [("Navy Experience", "navy exp")])
+    , ("compliance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_COMPLIANCE") [])
+    , ("resistance", entry $ valueOf (SlotNumberAs "%%") (label "TRIGGER_RESISTANCE") [])
+    , ("skill", entry $ valueOf SlotNumber (label "TRIGGER_COMPARE_LEVEL") [])
+    , ("has_mio_size", entry $ valueOf SlotNumber (label "TRIGGER_MIO_CURRENT_SIZE") [])
+      -- The same, for a block naming what the number is of.
+    , ("has_collaboration", entry $ valueOf (SlotNumberAs "%") (sentence "TRIGGER_COLLABORATION_RATIO" country) [])
+    , ("core_compliance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_COMPLIANCE" [("OCCUPPIED", SlotCountry)]) [])
+    , ("core_resistance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_RESISTANCE" [("OCCUPPIED", SlotCountry)]) [])
+    , ("casualties_inflicted_by", entry $ amountOf SlotNumber
+            (corrected "TRIGGER_CASUALTIES_INFLICTED_BY" [("OPPONENT", SlotCountry)]
+                "Casualties inflicted by $OPPONENT|H$" "thousand casualties inflicted by $OPPONENT|H$"
+                "The game's words leave out that the number counts thousands.")
+            [])
+    , ("non_damaged_building_level", entry $ amountOf SlotNumber (sentence "NON_DAMAGED_TYPE" [("TYPE", SlotName)]) [])
+    ]
+    where
+        yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        effect key binds = Plain (Fixed (sentence key binds))
+        label key = sentence key []
+        -- A number compared in a line the game makes up of several keys: its
+        -- words for the comparison, the number, and a key of the statement's
+        -- own for what is compared. The game has words for each comparison
+        -- denied too, so each way of comparing has its line, picked here from
+        -- the key of its words and their text in the game.
+        comparedIn :: ((Text, Text) -> Pick) -> Wording
+        comparedIn pick = Compare
+            { wMore = pick ("TRIGGER_MORE_THAN", "More than")
+            , wLess = pick ("TRIGGER_LESS_THAN", "Less than")
+            , wAtMost = Just (pick ("TRIGGER_AT_MOST", "At most"))
+            , wAtLeast = Just (pick ("TRIGGER_AT_LEAST", "At least")) }
+        -- "More than 50% Stability": the number, then what is compared.
+        amountOf number what icons = comparedIn (Fixed . amountLine number what icons)
+        amountLine number what icons (word, _) =
+            (sentence "TRIGGER_HAS_COMPARISON_AMOUNT_TYPE" [("AMOUNT", number)])
+                { sParts = [("COMPARISON", label word), ("TYPE", what)], sIcons = icons }
+        -- "More than 50.00 Army Experience": the number always to two places.
+        experience what icons = comparedIn $ \(word, _) -> Fixed
+            ((sentence "TRIGGER_HAS_COMPARISON_VALUE2_TYPE" [("VALUE", SlotNumber)])
+                { sParts = [("COMPARISON", label word), ("TYPE", label what)], sIcons = icons })
+        -- "Compliance more than 50%": what is compared, then the number. The
+        -- game leaves the capital on its words for the comparison there.
+        valueOf number what icons = comparedIn $ \(word, text) -> Fixed
+            ((sentence "TRIGGER_TYPE_COMPARISON_VALUE" [("VALUE", number)])
+                { sParts =
+                    [ ("TYPE", what)
+                    , ("COMPARISON", corrected word [] text (T.toLower text)
+                        "The game puts its words for the comparison after what is compared, with their capital still on.") ]
+                , sIcons = icons })
+        -- A number compared: each way's key, its text in the game, and our words
+        -- for that comparison denied, which are checked against the text they
+        -- follow.
+        comparedBy placeholder icons (more, moreText, atMost) (less, lessText, atLeast) = Compare
+            { wMore = Fixed (numbered more), wLess = Fixed (numbered less)
+            , wAtMost = Just (Fixed (denied more moreText atMost))
+            , wAtLeast = Just (Fixed (denied less lessText atLeast)) }
+            where
+                numbered key = (sentence key [(placeholder, SlotNumber)]) { sIcons = icons }
+                denied key gameText ours = (numbered key)
+                    { sFix = Just (Override gameText ours "The game has no words for this comparison denied; ours follow its words for the comparison.") }
+        countryBy placeholder holds fails =
+            polar (sentence holds [(placeholder, SlotCountry)]) (sentence fails [(placeholder, SlotCountry)])
+        corrected key binds gameText ours why = (sentence key binds) { sFix = Just (Override gameText ours why) }
+        namedBy placeholder holds fails =
+            polar (sentence holds [(placeholder, SlotName)]) (sentence fails [(placeholder, SlotName)])
+        amount = [("VAL", SlotNumber)]
+        statAmount key word term = (sentence key amount) { sIcons = [(word, term)] }
+        misspelt key gameText ours = (sentence key [])
+            { sFix = Just (Override gameText ours "The game spells Marshal with two Ls.") }
+        country = [("COUNTRY", SlotCountry)]
+        state = [("STATE", SlotState)]
+        named = [("NAME", SlotName)]
+        focus = [("FOCUS", SlotFocus)]
+        upgrade = [("UPGRADE", SlotName)]
+        polar holds fails = Polar (Just (Fixed holds)) (Just (Fixed fails))
+        flag holds fails = Prefix (Just (Fixed (sentence holds []))) (Just (Fixed (sentence fails [])))
+        -- The game words an idea by the category it is filed under, or the
+        -- slot an advisor fills, with a key named after each category it has
+        -- words for and one for any other.
+        byIdeaSlot prefix = ByIdeaSlot
+            [ (T.toLower slot, sentence (prefix <> slot) idea) | slot <- ideaSlots ]
+            (sentence (prefix <> "FALLBACK") idea)
+        idea = [("IDEA", SlotIdea)]
+        -- A country is named as itself, but a leader or anyone else is said to
+        -- be of it by its adjective.
+        countryOrPerson countryKey personKey = ByScope
+            [ (sc, sentence personKey [("COUNTRYADJ", SlotCountryAdjective)])
+            | sc <- [HOI4UnitLeader, HOI4ScopeCharacter, HOI4Operative] ]
+            (Just (sentence countryKey [("NAME", SlotCountry)]))
+
+-- | The idea categories and advisor slots the game has its own words for having
+-- an idea of, as its @TRIGGER_HAS_IDEA_@ and @TRIGGER_HAS_NOT_IDEA_@ keys name
+-- them. "HOI4.Settings" warns of one in use that the game has words for and this
+-- leaves out.
+ideaSlots :: [Text]
+ideaSlots =
+    [ "COUNTRY", "ECONOMY", "MOBILIZATION_LAWS", "TRADE_LAWS"
+    , "POLITICAL_ADVISOR", "THEORIST", "ARMY_CHIEF", "NAVY_CHIEF", "AIR_CHIEF", "HIGH_COMMAND"
+    , "TANK_MANUFACTURER", "NAVAL_MANUFACTURER", "AIRCRAFT_MANUFACTURER"
+    , "MATERIEL_MANUFACTURER", "INDUSTRIAL_CONCERN"
+    ]
+
+-- | Whether a wording has words for its condition not holding, so that the
+-- statement can be said the other way about under a @NOT@.
+deniable :: Wording -> Bool
+deniable (Polar _ (Just _)) = True
+deniable (Prefix _ (Just _)) = True
+deniable _ = False
+
+-- | Words the wiki shows as an icon wherever the game's text names them, with
+-- the icon's term. These are the terms pdxparse's own messages draw.
+statIcons :: [(Text, Text)]
+statIcons = []
+
+-- | A sentence with nothing overridden and no words shown as icons.
+sentence :: Text -> [(Text, Slot)] -> Sentence
+sentence key binds = Sentence key binds [] [] Nothing
+
+-- | An entry whose shape is read off the words of its text.
+entry :: Wording -> GameTextEntry
+entry wording = GameTextEntry wording Nothing
+
+-- | Every sentence a pick can come to.
+pickSentences :: Pick -> [Sentence]
+pickSentences (Fixed s) = [s]
+pickSentences (ByScope alts other) = map snd alts ++ catMaybes [other]
+pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
+pickSentences (ByTarget alts other) = map snd alts ++ [other]
+pickSentences (ByNumber alts other) = map snd alts ++ [other]
+
+-- | Every sentence a wording can come to.
+wordingSentences :: Wording -> [Sentence]
+wordingSentences wording = concatMap pickSentences $ case wording of
+    Polar holds fails -> catMaybes [holds, fails]
+    Compare more less atLeast atMost -> more : less : catMaybes [atLeast, atMost]
+    Prefix holds fails -> catMaybes [holds, fails]
+    Plain pick -> [pick]
+    Header pick -> [pick]
+
+-- | The text of a sentence as the game puts it together, the text of each of
+-- its parts in its place, with our words wherever we override the game's.
+-- 'Nothing' where one of its keys has no text in the game and we have none of
+-- our own for it.
+composedText :: Monad m => (Text -> m (Maybe Text)) -> Sentence -> m (Maybe Text)
+composedText look s = do
+    mtext <- maybe (look (sKey s)) (return . Just . oText) (sFix s)
+    foldM putIn mtext (sParts s)
+    where
+        putIn Nothing _ = return Nothing
+        putIn (Just text) (name, part) =
+            fmap (\partText -> fillPart name partText text) <$> composedText look part
+
+-- | Put a part's text in place of each placeholder of the given name, in the
+-- colour the placeholder asks for if it asks for one, as @$TYPE|H$@ does.
+fillPart :: Text -> Text -> Text -> Text
+fillPart name part = go
+    where
+        go t = case T.breakOn "$" t of
+            (before, rest)
+                | T.null rest -> before
+                | otherwise -> case T.breakOn "$" (T.drop 1 rest) of
+                    (inside, after)
+                        | T.null after -> t
+                        | (placeholder, format) <- T.breakOn "|" inside, placeholder == name ->
+                            before <> coloured (T.drop 1 format) <> go (T.drop 1 after)
+                        | otherwise -> before <> "$" <> inside <> "$" <> go (T.drop 1 after)
+        coloured format = case T.find (`elem` locColourCodes) format of
+            Just c -> "§" <> T.singleton c <> part <> "§!"
+            Nothing -> part
+
+-- | The placeholders a sentence fills with the handler's values, its parts'
+-- included.
+allBinds :: Sentence -> [(Text, Slot)]
+allBinds s = sBinds s ++ concatMap (allBinds . snd) (sParts s)
+
+-- | The words a sentence shows as icons, its parts' included.
+allIcons :: Sentence -> [(Text, Text)]
+allIcons s = sIcons s ++ concatMap (allIcons . snd) (sParts s)
+
+-- | The names of the placeholders a localization's text leaves to be filled
+-- in, each once, in the order they first turn up: @$COUNTRY|H$@ names
+-- @COUNTRY@. A @$$@ is a dollar sign written out, and a @$@ with anything but a
+-- name after it is taken for one too.
+placeholderNames :: Text -> [Text]
+placeholderNames = nub . go
+    where
+        go t = case T.breakOn "$" t of
+            (_, rest)
+                | T.null rest -> []
+                | otherwise -> case T.breakOn "$" (T.drop 1 rest) of
+                    (inside, after)
+                        | T.null after -> []
+                        | T.null inside -> go (T.drop 1 after)
+                        | T.all isNameChar name -> name : go (T.drop 1 after)
+                        | otherwise -> go after
+                        where name = T.takeWhile (/= '|') inside
+        isNameChar c = c `elem` ("_.-" :: String) || c `elem` ['A'..'Z'] || c `elem` ['a'..'z'] || c `elem` ['0'..'9']

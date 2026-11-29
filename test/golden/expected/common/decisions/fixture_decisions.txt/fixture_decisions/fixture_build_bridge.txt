@@ -9,14 +9,14 @@
 | days_remove = 60
 | fire_only_once = yes
 | visible =
-<!-- visible -->* Has completed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+<!-- visible -->* Has completed focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
 | available = 
 * More {{icon|Cics|1}} than '''5'''
 * Controls {{state|1}}
-* Is at peace
-* Has more than '''30%''' {{icon|stability|1}}
+* At peace
+* More than '''30%''' {{icon|stability|1}}
 | select_effect = 
-* Gain Base {{icon|Stability|1}}: {{red|−1.00%}}
+* Gain Base {{icon|Stability|1}}: {{red|−1%}}
 | remove_effect = 
 * {{state|1}}: Add {{green|2}} {{icon|building slot|1}}
 * Gets event ''“Harvest Report”'' <!-- fixture.3 -->

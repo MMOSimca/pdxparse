@@ -8,9 +8,9 @@
 | cost = 25
 | days_mission_timeout = 90
 | visible =
-<!-- activation -->* {{icon|no}} Never
+<!-- activation -->* Always false
 | available = 
-* {{state|3}}: Is controlled by our country<!-- ROOT -->
+* {{state|3}}: Controlled by our country<!-- ROOT -->
 | activated_by = 
 The event <!-- fixture.2 -->''“A Reply Arrives”'' option ''“So be it.”''
 | select_effect = 
@@ -22,7 +22,7 @@ The event <!-- fixture.2 -->''“A Reply Arrives”'' option ''“So be it.”''
 
 * Remove the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
 | timeout_effect = 
-* Gain Base {{icon|War Support|1}}: {{red|−5.00%}}
+* Gain Base {{icon|War Support|1}}: {{red|−5%}}
 * {{flag|France}}<!-- FRA -->: Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of our country {{opinion|fixture_opinion|1}}.)
 }}
 <section end=fixture_drain_marsh/>

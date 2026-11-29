@@ -68,6 +68,12 @@ data ParseWarning
         -- which table (and where to add to it), the entry. Whatever the table
         -- is for falls back to something a reader can see is wrong until the
         -- entry is added.
+    | ChangedEntry Text Text
+        -- ^ A hand-kept table was written against a text of the game's, and
+        -- the game now says something else: which table, the entry. What the
+        -- table does with that text was decided against the old wording, so it
+        -- wants looking at again -- the game may have fixed what the entry was
+        -- working around.
 
 renderWarning :: ParseWarning -> String
 renderWarning (TotalFailure what err) =
@@ -82,6 +88,8 @@ renderWarning (StaleEntry what entry) =
     "Stale entry in " ++ T.unpack what ++ ": " ++ T.unpack entry
 renderWarning (MissingEntry what entry) =
     "Missing entry in " ++ T.unpack what ++ ": " ++ T.unpack entry
+renderWarning (ChangedEntry what entry) =
+    "Changed text for entry in " ++ T.unpack what ++ ": " ++ T.unpack entry
 
 -- | Report a warning from pure code, passing the given value through.
 warn :: ParseWarning -> a -> a

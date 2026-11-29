@@ -2,6 +2,6 @@
 ''Projects along the river.''
 
 | allowed = 
-* Is {{flag|German Reich}}<!-- GER -->
+* Country is {{flag|German Reich}}<!-- GER -->
 | visible = 
-* Is at peace
+* At peace

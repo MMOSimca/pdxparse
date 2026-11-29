@@ -170,20 +170,6 @@ createIntelligenceAgency [pdx| %_ = @scr |] = case foldl' addLine Nothing scr of
 createIntelligenceAgency [pdx| %_ = yes |] = msgToPP MsgCreateIntelligenceAgencyPlain
 createIntelligenceAgency stmt = preStatement stmt
 
--- | Handler for @upgrade_intelligence_agency@, which puts one upgrade of the
--- agency into effect.
-upgradeIntelligenceAgency :: (HOI4Info g, Monad m) => StatementHandler g m
-upgradeIntelligenceAgency [pdx| %_ = $upgrade |] =
-    msgToPP . MsgUpgradeIntelligenceAgency =<< agencyUpgradeLink upgrade
-upgradeIntelligenceAgency stmt = preStatement stmt
-
--- | Handler for @has_done_agency_upgrade@, which asks whether an upgrade is
--- already in effect.
-hasDoneAgencyUpgrade :: (HOI4Info g, Monad m) => StatementHandler g m
-hasDoneAgencyUpgrade [pdx| %_ = $upgrade |] =
-    msgToPP . MsgHasDoneAgencyUpgrade =<< agencyUpgradeLink upgrade
-hasDoneAgencyUpgrade stmt = preStatement stmt
-
 -- | A link to an agency upgrade, on the wiki page the agency is written about
 -- on, where the branch of upgrades it belongs to is a heading. Script names an
 -- upgrade without saying which branch holds it, and the branches live in a file

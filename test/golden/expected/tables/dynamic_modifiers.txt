@@ -9,7 +9,7 @@
 | 
 ==== Marsh Drainage ==== <!-- fixture_dynamic -->
 | 
-* {{icon|yes}} Always
+* Always true
 |
 * Local Building Slots: <tt>fixture_<wbr>drain_<wbr>progress</tt>
 * Stability: {{green|+2.00%}}

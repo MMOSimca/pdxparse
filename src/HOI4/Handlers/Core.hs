@@ -24,9 +24,14 @@ module HOI4.Handlers.Core (
     ,   compoundMessageScope
     ,   compoundMessageCondition
     ,   limitClause
+    ,   relativeClause
     ,   isClause
     ,   isThirdPerson
     ,   compoundMessageNot
+    ,   compoundMessageAnd
+    ,   compoundMessageOr
+    ,   negationFallback
+    ,   conditionsBody
     ,   joinClauses
     ,   lowerFirst
     ,   compoundMessageExtractTag
@@ -51,6 +56,8 @@ module HOI4.Handlers.Core (
 
 import Data.Char (isAlpha, isSpace, isUpper, toLower)
 import Data.Foldable (fold)
+import Data.Function (on)
+import Data.List (groupBy)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -63,15 +70,16 @@ import Debug.Trace
 import Abstract -- everything
 import Doc (Doc)
 import qualified Doc -- everything
-import MessageTools (typewriterText)
+import MessageTools (ClauseShape (..), typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (PPT, IsGameState (..), GameState (..), scope, withCurrentIndent
                      , alsoIndent', withCurrentFile, unsnoc
-                     , getCurrentScope, getPrevScope, getPrevScopeCustom, setIsInEffect)
+                     , getCurrentScope, getPrevScope, getPrevScopeCustom, setIsInEffect
+                     , getCurrentIndent, indentUp, indentDown)
 import StatementUtils -- everything
 
-import {-# SOURCE #-} HOI4.Common (ppMany, ppOne)
+import {-# SOURCE #-} HOI4.Common (ppMany, ppOne, negationSupport)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
@@ -85,11 +93,23 @@ import HOI4.Types -- everything
 -- it might be possible to "recover".
 preStatement :: (HOI4Info g, Monad m) =>
     GenericStatement -> PPT g m IndentedMessages
-preStatement [pdx| %lhs = @scr |] = do
+-- Script shown as it stands says what it says whatever surrounds it, so where a
+-- handler that takes a NOT on itself cannot make its statement out, the script
+-- goes under the heading that denies it.
+preStatement stmt = do
+    negated <- getNegated
+    if negated
+        then negationFallback =<< withNegated False (scriptAsWritten stmt)
+        else scriptAsWritten stmt
+
+-- | A statement shown as the script writes it.
+scriptAsWritten :: (HOI4Info g, Monad m) =>
+    GenericStatement -> PPT g m IndentedMessages
+scriptAsWritten [pdx| %lhs = @scr |] = do
     headerMsg <- plainMsg' $ "<pre>" <> Doc.doc2text (lhs2doc (const "") lhs) <> "</pre>"
     msgs <- ppMany scr
     return (headerMsg : msgs)
-preStatement stmt = (:[]) <$> alsoIndent' (preMessage stmt)
+scriptAsWritten stmt = (:[]) <$> alsoIndent' (preMessage stmt)
 
 -- | For pretty printing a simple statement without <pre>
 plainStatement :: (HOI4Info g, Monad m) =>
@@ -168,7 +188,7 @@ compoundMessage :: (HOI4Info g, Monad m) =>
     -> StatementHandler g m
 compoundMessage header [pdx| %_ = @scr |]
     = withCurrentIndent $ \i -> do
-        script_pp'd <- ppMany scr
+        script_pp'd <- conditionsBody scr
         return (headed i header script_pp'd)
 compoundMessage _ stmt = preStatement stmt
 
@@ -208,16 +228,20 @@ compoundMessageScope header stmt@[pdx| %_ = @scr |]
     = withCurrentIndent $ \i -> do
         let (mlimit, unlimited) = extractStmt (matchLhsText "limit") scr
             (mprio, rest) = extractStmt (matchLhsText "prioritize") unlimited
-        mclause <- maybe (return Nothing) limitClause mlimit
+        mclause <- maybe (return Nothing) relativeClause mlimit
         case mclause of
+            -- The limit only narrows down what the rest is done to, so where the
+            -- rest comes to nothing the scope is dropped, as it is with the limit
+            -- folded into its heading.
             Nothing -> do
-                script_pp'd <- ppMany scr
-                return (headed i header script_pp'd)
+                limit_pp'd <- maybe (return []) (\l -> ppMany [l]) mlimit
+                script_pp'd <- conditionsBody unlimited
+                return $ if null script_pp'd then [] else headed i header (limit_pp'd ++ script_pp'd)
             Just clause -> do
                 headtext <- messageText header
                 priomsgs <- maybe (return []) prioritize mprio
                 priotexts <- map T.strip <$> traverse (messageText . snd) priomsgs
-                script_pp'd <- ppMany rest
+                script_pp'd <- conditionsBody rest
                 let aside = if null priotexts then ""
                         else " (" <> T.intercalate ", " priotexts <> ")"
                     heading = T.dropWhileEnd (== ':') (T.stripEnd headtext)
@@ -256,18 +280,70 @@ limitClauseMax = 3
 
 -- | The conditions of a @limit@ block written as one clause, if they will read
 -- as one: a handful of conditions, none of them a block with conditions of its
--- own, and every one of them written as something the scope does or is.
+-- own, every one of them written as something the scope does or is, and none
+-- of them left to take another's denial for its own (see 'borrowsDenial').
 limitClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
-limitClause [pdx| %_ = @scr |] = do
+limitClause = limitClauseWhere (const True)
+
+-- | As 'limitClause', for a clause read on from "that", as the conditions on
+-- what a scope picks out are. A line of the game's own that does not open with
+-- what its subject does or is -- "Controlled by X", "Country is X" -- reads on
+-- from an "If", but not from a "that".
+relativeClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
+relativeClause = limitClauseWhere readsOnFromThat
+    where
+        readsOnFromThat MsgGameText { scriptMessageShape = shape } = shape == Predicate
+        readsOnFromThat _ = True
+
+-- | The conditions of a @limit@ block as one clause, where every line they come
+-- to passes the given test as well.
+limitClauseWhere :: (HOI4Info g, Monad m) =>
+    (ScriptMessage -> Bool) -> GenericStatement -> PPT g m (Maybe Text)
+limitClauseWhere fits [pdx| %_ = @scr |] = do
     msgs <- setIsInEffect False (ppMany scr)
     texts <- map T.strip <$> traverse (messageText . snd) msgs
     let flat = case map fst msgs of
             [] -> False
             (i:is) -> all (i ==) is
     return $ if not flat || length texts > limitClauseMax || any (not . isClause) texts
+                || not (all (fits . snd) msgs) || borrowsDenial (zip (map snd msgs) texts)
         then Nothing
         else Just (joinClauses (dropRepeatedSubject (map lowerFirst texts)))
-limitClause _ = return Nothing
+limitClauseWhere _ _ = return Nothing
+
+-- | Whether joining lines into one clause would put a line of the game's with no
+-- verb of its own after a line that says "not". Such a line takes the verb of
+-- what comes before it for its own, and the "not" along with it: in "does
+-- ''not'' have under 39% war progress and at least 60% stability", the
+-- stability reads as the second thing not had, the opposite of what is meant.
+-- A line with a verb of its own puts an end to the denial before it, and one
+-- that says "not" itself takes nothing from it.
+--
+-- A line of the game's need not open with its verb -- "Current ruling party is
+-- X" -- so the whole of it is looked at for one. A word ending in @-s@ cannot be
+-- told from a plural, so only the verbs conditions are stated with count.
+borrowsDenial :: [(ScriptMessage, Text)] -> Bool
+borrowsDenial = go False
+    where
+        go _ [] = False
+        go denied ((msg, text) : rest)
+            | denied && verbless msg text = True
+            | otherwise = go (saysNot text) rest
+        verbless MsgGameText { scriptMessageShape = shape } text =
+            shape /= Predicate && not (saysNot text)
+                && not (any (`elem` statingVerbs) (lowerWords text))
+        verbless _ _ = False
+        statingVerbs =
+            [ "is", "are", "was", "were", "has", "have", "had", "does", "do", "did"
+            , "can", "cannot", "will", "would", "must", "exists", "exist" ]
+
+-- | Whether a line says "not" already, however it is written.
+saysNot :: Text -> Bool
+saysNot = elem "not" . lowerWords
+
+-- | The words of a line in lower case, whatever marks stand between them.
+lowerWords :: Text -> [Text]
+lowerWords = T.words . T.map (\c -> if isAlpha c then toLower c else ' ')
 
 -- | Whether a condition is written as a statement about the thing it applies to,
 -- and so can be read on from a header. A condition we failed to make sense of
@@ -289,16 +365,17 @@ isClause t = not (T.null t) && not ("<pre>" `T.isInfixOf` t) && not labelled
 --
 -- English tells the two apart by the @-s@ of the third person, with the modal verbs
 -- as the standing exception. The few orders that end in @-s@ of their own have to
--- be named. Anything unrecognised is taken for an order, which costs no more than
--- the heading it would have had anyway.
+-- be named, and so do the other words ending in one that a line can open with, such
+-- as the "less" of "Less than 50% Stability". Anything unrecognised is taken for an
+-- order, which costs no more than the heading it would have had anyway.
 isThirdPerson :: Text -> Bool
 isThirdPerson line = case T.toLower (T.takeWhile isAlpha line) of
     "" -> False
-    word -> word `notElem` imperativesInS
+    word -> word `notElem` notThirdPersonInS
             && ("s" `T.isSuffixOf` word || word `elem` modals)
     where
         modals = ["will", "would", "can", "could", "may", "might", "shall", "must"]
-        imperativesInS = ["dismiss", "address", "press", "pass"]
+        notThirdPersonInS = ["dismiss", "address", "press", "pass", "less"]
 
 -- | A condition said the other way about, if English will take a "not" into it
 -- without the verb having to be rebuilt. That holds when the clause opens with a
@@ -315,7 +392,7 @@ isThirdPerson line = case T.toLower (T.takeWhile isAlpha line) of
 negateClause :: Text -> Maybe Text
 negateClause t
     | T.null rest = Nothing
-    | "not" `elem` T.words (T.map (\c -> if isAlpha c then toLower c else ' ') t) = Nothing
+    | saysNot t = Nothing
     | lower `elem` ["has", "have", "had"] =
         Just $ if isParticiple rest
             then word <> " ''not''" <> rest
@@ -368,24 +445,112 @@ isParticiple line = case T.toLower firstWord of
             , "taught", "thrown", "told", "torn", "understood", "won", "worn"
             , "written" ]
 
--- | Handler for @NOT@, which is otherwise written as a heading with the
--- conditions it rules out standing under it. A block holding a single condition
--- reads better said in one line, and a single line is also the form a header can
--- fold in, so it is written that way whenever English will negate the condition
--- inside without rebuilding it.
+-- | Handler for @NOT@, which denies every condition under it. A condition whose
+-- handler can say it the other way about is written that way, on a line of its
+-- own where the NOT stood. The rest are written as they stand under a heading
+-- that denies them, bar a single one English will take a "not" into, which is
+-- written with it. Where the list around the NOT does not ask for all of its
+-- items to hold -- an @OR@, a count -- the lines the NOT comes to are one item
+-- of that list, and stand together under a heading asking for all of them.
+--
+-- A NOT standing under another NOT is denied in its turn: then one of its
+-- conditions holds.
 compoundMessageNot :: (HOI4Info g, Monad m) => StatementHandler g m
-compoundMessageNot stmt@[pdx| %_ = @scr |] = case scr of
-    [inner] -> do
-        msgs <- ppOne inner
-        case msgs of
-            [(_, msg)] -> do
-                text <- T.strip <$> messageText msg
-                case negateClause text of
-                    Just negated | isClause text -> msgToPP (MsgUnprocessed negated)
-                    _ -> compoundMessage MsgNot stmt
-            _ -> compoundMessage MsgNot stmt
-    _ -> compoundMessage MsgNot stmt
+compoundMessageNot stmt@[pdx| %_ = @scr |] = do
+    negated <- getNegated
+    supports <- traverse negationSupport scr
+    let conditions = length (filter (/= Neutral) supports)
+    if negated
+        then withNegated False $ if conditions <= 1
+            then indentDown (ppMany scr)
+            else withCurrentIndent $ \i ->
+                headed i MsgOr <$> withPendingJunction AnyOf (ppMany scr)
+        else do
+            denied <- concat <$> traverse denyRun
+                        (groupBy ((==) `on` ((/= Unsupported) . snd)) (zip scr supports))
+            junction <- getJunction
+            withCurrentIndent $ \i -> return $
+                if junction /= AllOf && length (filter ((== i) . fst) denied) > 1
+                    then (i, MsgAnd) : [ (l + 1, m) | (l, m) <- denied ]
+                    else denied
+    where
+        denyRun run@((_, support) : _)
+            | support /= Unsupported = withNegated True (indentDown (ppMany (map fst run)))
+        denyRun [(inner, _)] = negationFallback =<< ppOne inner
+        denyRun run = withCurrentIndent $ \i -> headed i MsgNot <$> ppMany (map fst run)
 compoundMessageNot stmt = compoundMessage MsgNot stmt
+
+-- | Deny what a statement's handler wrote as holding, for a statement that
+-- cannot be said the other way about itself. A single line English will take a
+-- "not" into is written with it; anything else stands under a heading denying
+-- it.
+negationFallback :: (HOI4Info g, Monad m) => IndentedMessages -> PPT g m IndentedMessages
+negationFallback msgs = case msgs of
+    [(level, msg)] -> do
+        text <- T.strip <$> messageText msg
+        return $ case negateClause text of
+            Just negated | isClause text -> [(level, MsgNegatedClause negated)]
+            _ -> underNot level
+    ((level, _) : _) -> return (underNot level)
+    [] -> return []
+    where underNot level = (level, MsgNot) : [ (l + 1, m) | (l, m) <- msgs ]
+
+-- | Write out the conditions of a block that stands for all of them holding:
+-- the body of a scope, a hidden trigger, an inlined scripted trigger. Under a
+-- @NOT@ the block is denied as a whole, which denies one of its conditions, so
+-- where it holds several they are each said the other way about under a heading
+-- asking for one of them. Anything in it that is not a condition, such as a
+-- @limit@, is written out as it stands ahead of that heading.
+--
+-- Where none of several conditions can be said the other way about, the lines
+-- would each be denied under a heading of their own, so the block is denied as
+-- a whole instead: its conditions stand under a heading saying all of them hold,
+-- under a heading denying that.
+conditionsBody :: (HOI4Info g, Monad m) => GenericScript -> PPT g m IndentedMessages
+conditionsBody scr = do
+    negated <- getNegated
+    supports <- if negated then traverse negationSupport scr else return []
+    let conditions = [ (s, support) | (s, support) <- zip scr supports, support /= Neutral ]
+        others = [ s | (s, Neutral) <- zip scr supports ]
+    level <- maybe 1 succ <$> getCurrentIndent
+    if length conditions <= 1
+        then ppMany scr
+        else if all ((/= Native) . snd) conditions
+            then do
+                body <- withNegated False (indentUp (indentUp (ppMany scr)))
+                return (headed level MsgNot (headed (level + 1) MsgAnd body))
+            else do
+                others_pp <- ppMany others
+                conditions_pp <- withPendingJunction AnyOf (indentUp (ppMany (map fst conditions)))
+                return (others_pp ++ headed level MsgOr conditions_pp)
+
+-- | Handler for @AND@. Standing under a @NOT@, its conditions are denied
+-- together, which denies one of them: each is said the other way about under a
+-- heading asking for one, and a single one stands alone.
+compoundMessageAnd :: (HOI4Info g, Monad m) => StatementHandler g m
+compoundMessageAnd stmt@[pdx| %_ = @scr |] = do
+    negated <- getNegated
+    if not negated then compoundMessage MsgAnd stmt else do
+        supports <- traverse negationSupport scr
+        if length (filter (/= Neutral) supports) <= 1
+            then indentDown (ppMany scr)
+            else withCurrentIndent $ \i ->
+                headed i MsgOr <$> withPendingJunction AnyOf (ppMany scr)
+compoundMessageAnd stmt = compoundMessage MsgAnd stmt
+
+-- | Handler for @OR@. Standing under a @NOT@, none of its conditions may hold:
+-- each is said the other way about, where the NOT stood if the list around it
+-- asks for all of its items to hold, and under a heading asking for all of them
+-- otherwise.
+compoundMessageOr :: (HOI4Info g, Monad m) => StatementHandler g m
+compoundMessageOr stmt@[pdx| %_ = @scr |] = do
+    negated <- getNegated
+    if not negated then withPendingJunction AnyOf (compoundMessage MsgOr stmt) else do
+        junction <- getJunction
+        if junction == AllOf
+            then indentDown (ppMany scr)
+            else withCurrentIndent $ \i -> headed i MsgAnd <$> ppMany scr
+compoundMessageOr stmt = compoundMessage MsgOr stmt
 
 -- | Drop the subject of a clause where an earlier clause in the same list has
 -- already named it. A character block folds to a line that opens with the
@@ -464,7 +629,7 @@ compoundMessageExtractTag xtract header [pdx| %_ = @scr |]
         let flagd = case xtractflag of
                 Just flag -> flag
                 _ -> "<!-- Check Script -->"
-        script_pp'd <- ppMany rest
+        script_pp'd <- conditionsBody rest
         return ((i, header flagd) : script_pp'd)
 compoundMessageExtractTag _ _ stmt = preStatement stmt
 
@@ -478,7 +643,7 @@ compoundMessageExtract xtract header [pdx| %_ = @scr |]
             xtracted = case mxtracted of
                 Just [pdx| %_ = ?txt |] -> txt
                 _-> "<!-- Check game Script -->"
-        script_pp'd <- ppMany rest
+        script_pp'd <- conditionsBody rest
         return ((i, header xtracted) : script_pp'd)
 compoundMessageExtract _ _ stmt = preStatement stmt
 
@@ -509,19 +674,12 @@ compoundMessagePronoun stmt@[pdx| $head = @scr |] = withCurrentIndent $ \i -> do
     case mnamed of
       Just val -> do
         valtext <- scopeValText val
-        script_pp'd <- scope (scopeValType val) $ withThisIdent (Just val) $ ppMany scr
+        script_pp'd <- scope (scopeValType val) $ withThisIdent (Just val) $ conditionsBody scr
         return $ headed i (MsgUnprocessed (valtext <> ":")) script_pp'd
       Nothing -> do
         params <- withCurrentFile $ \f -> case T.toLower head of
-            "root" -> --do --ROOT
-                    --newscope <- getRootScope
-                    return (Just HOI4Country, Just MsgROOTSCOPECountry) --case newscope of
-                        --Just HOI4Country -> Just MsgROOTSCOPECountry
-                        --Just HOI4ScopeCharacter -> Just MsgROOTSCOPECharacter
-                        --Just HOI4Operative -> Just MsgROOTSCOPEOperative
-                        --Just HOI4ScopeState -> Just MsgROOTSCOPEState
-                        --Just HOI4UnitLeader -> Just MsgROOTSCOPEUnitLeader
-                        --_ -> Nothing) -- warning printed below
+            "root" -> --ROOT
+                    return (Just HOI4Country, Just MsgROOTSCOPECountry)
             "prev" -> do --PREV
                     newscope <- getPrevScope
                     return (newscope, case newscope of
@@ -560,10 +718,10 @@ compoundMessagePronoun stmt@[pdx| $head = @scr |] = withCurrentIndent $ \i -> do
             _ -> return Nothing
         case params of
             (Just newscope, Just scopemsg) -> do
-                script_pp'd <- scope newscope $ withThisIdent mrootval $ ppMany scr
+                script_pp'd <- scope newscope $ withThisIdent mrootval $ conditionsBody scr
                 return $ headed i scopemsg script_pp'd
             (Nothing, Just scopemsg) -> do
-                script_pp'd <- scope HOI4Custom $ ppMany scr
+                script_pp'd <- scope HOI4Custom $ conditionsBody scr
                 return $ headed i scopemsg script_pp'd
             _ -> do
                 withCurrentFile $ \f -> do

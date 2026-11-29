@@ -10,7 +10,7 @@
 }}
 | 
 German Reich:
-* Is at peace
+* At peace
 | 
 German Reich:
 * {{icon|Political Power|1}}: {{green|+50}}
@@ -36,7 +36,7 @@ German Reich:
 * More {{icon|Cics|1}} than '''50'''}}
 | 
 German Reich:
-* One random owned and controlled state that is a core state of our country<!-- ROOT -->:
+* One random owned and controlled state that is a core of our country<!-- ROOT -->:
 :* Add {{green|1}} {{icon|building slot|1}}
 :* Add {{green|1}} {{icon|cic|1}}
 * Unlock the '''Build the Bridge'''<!--fixture_build_bridge--> decision
@@ -51,12 +51,12 @@ German Reich:
 :* [[File:goal_generic_construction.png|x36px|alt=A New Course|link=#A New Course]] <!-- fixture_focus_start -->''“A New Course”''
 * {{icon|ExclusiveM}} Mutually exclusive with:
 :* [[File:goal_unknown.png|x36px|alt=Riverside Industry|link=#Riverside Industry]] <!-- fixture_focus_industry -->''“Riverside Industry”''
-* Is ''not'' at war with {{flag|France}}<!-- FRA -->
+* At peace with {{flag|France}}<!-- FRA -->
 * Any neighbouring country: Current ruling party is {{icon|Democratic|1}}
 | 
 German Reich:
 * {{icon|Army Exp|1}}: {{green|+25}}
-* Gain Base {{icon|War Support|1}}: {{green|+5.00%}}
+* Gain Base {{icon|War Support|1}}: {{green|+5%}}
 * Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 6 hours to 12 hours
 Effects on selecting the focus:
 * Set country flag <tt>fixture_<wbr>army_<wbr>chosen</tt>

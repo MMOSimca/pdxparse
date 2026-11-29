@@ -11,7 +11,7 @@ module HOI4.Handlers.Generic (
     ,   withLocAtom
     ,   withLocAtomName
     ,   withLookupAtom
-    ,   withLookupAtomKey
+    ,   tabledLookupAtom
     ,   withLocAtomCompound
     ,   withLocAtomKey
     ,   withLocAtomIcon
@@ -19,21 +19,30 @@ module HOI4.Handlers.Generic (
     ,   withNonlocAtom
     ,   numeric
     ,   numericOrVar
+    ,   tabledNumeric
+    ,   tabledNumericOrVar
     ,   numericCompare
     ,   numericCompareCompound
     ,   numericCompareCompoundLoc
     ,   withFlag
     ,   withBool
-    ,   withBoolHOI4Scope
     ,   withFlagOrBool
+    ,   tabledLocAtom'
+    ,   tabledLocAtom
+    ,   tabledState
+    ,   tabledFlag
+    ,   tabledBool
+    ,   tabledCompare
     ,   numericIcon
     ,   numericIconLoc
+    ,   tabledIconLoc
     ,   numericLoc
     ,   TextValue (..)
     ,   parseTV
     ,   textValue
     ,   textValueKey
     ,   textValueCompare
+    ,   tabledTextValueCompare
     ,   withNonlocTextValue
     ,   ValueValue (..)
     ,   parseVV
@@ -61,28 +70,45 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, IsGameState (..), GameState (..), getCurrentScope)
+import SettingsTypes (PPT, IsGameState (..), GameState (..), LocArg (..), getCurrentScope)
 import StatementUtils -- everything
 
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, plainMsg, preMessage, preStatement, preStatementText')
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOr, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key
 withLocAtom' :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage) -> (Text -> Text) -> StatementHandler g m
-withLocAtom' msg xform [pdx| %_ = ?key |]
-    = msgToPP . msg =<< getGameL10n (xform key)
-withLocAtom' _ _ stmt = preStatement stmt
+withLocAtom' = locAtom . Just
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 withLocAtom :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
     -> GenericStatement -> PPT g m IndentedMessages
 withLocAtom msg = withLocAtom' msg id
+
+-- | As 'withLocAtom'', for a statement the game-text table words in every form
+-- it takes, which so needs no message of its own.
+tabledLocAtom' :: (HOI4Info g, Monad m) => (Text -> Text) -> StatementHandler g m
+tabledLocAtom' = locAtom Nothing
+
+-- | As 'withLocAtom', for a statement the game-text table words in every form.
+tabledLocAtom :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledLocAtom = tabledLocAtom' id
+
+-- The name fills in the game's wording for the statement, where it has one.
+locAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> ScriptMessage) -> (Text -> Text) -> StatementHandler g m
+locAtom mmsg xform stmt@[pdx| %_ = ?key |] = do
+    loc <- getGameL10n (xform key)
+    ownOrScript stmt (facts [(SlotName, LocText loc)]) (($ loc) <$> mmsg)
+locAtom _ _ stmt = preStatement stmt
 
 -- | As 'withLocAtom', localizing the @_name@ key of the atom given.
 withLocAtomName :: (HOI4Info g, Monad m) =>
@@ -96,13 +122,14 @@ withLookupAtom :: (HOI4Info g, Monad m) =>
 withLookupAtom look msg [pdx| %_ = ?key |] = msgToPP . msg =<< look key
 withLookupAtom _ _ stmt = preStatement stmt
 
--- | As 'withLookupAtom', passing the raw key to the message as well.
-withLookupAtomKey :: (HOI4Info g, Monad m) =>
-    (Text -> PPT g m Text) -> (Text -> Text -> ScriptMessage) -> StatementHandler g m
-withLookupAtomKey look msg [pdx| %_ = ?key |] = do
-    loc <- look key
-    msgToPP $ msg loc key
-withLookupAtomKey _ _ stmt = preStatement stmt
+-- | As 'withLookupAtom', for a statement the game-text table words in every
+-- form: what the lookup gives goes into the game's wording as it is, links,
+-- comments and all.
+tabledLookupAtom :: (HOI4Info g, Monad m) => (Text -> PPT g m Text) -> StatementHandler g m
+tabledLookupAtom look stmt@[pdx| %_ = ?key |] = do
+    shown <- look key
+    ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
+tabledLookupAtom _ stmt = preStatement stmt
 
 withLocAtomCompound :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
@@ -162,19 +189,33 @@ withLocAtomIcon _ _ stmt = preStatement stmt
 withState :: (HOI4Info g, Monad m) =>
     (Text -> ScriptMessage)
         -> StatementHandler g m
-withState msg stmt@[pdx| %lhs = $vartag:$var |] = do
+withState = stateAtom . Just
+
+-- | As 'withState', for a statement the game-text table words in every form.
+tabledState :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledState = stateAtom Nothing
+
+stateAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> ScriptMessage) -> StatementHandler g m
+stateAtom mmsg stmt@[pdx| %_ = $vartag:$var |] = do
     mtagloc <- eGetState (Right (vartag, var))
     case mtagloc of
-        Just tagloc -> msgToPP $ msg tagloc
+        Just tagloc -> ownOrScript stmt (inState tagloc) (($ tagloc) <$> mmsg)
         Nothing -> preStatement stmt
-withState msg stmt@[pdx| %lhs = $var |] = do
+stateAtom mmsg stmt@[pdx| %_ = $var |] = do
     mtagloc <- eGetState (Left var)
     case mtagloc of
-        Just tagloc -> msgToPP $ msg tagloc
+        Just tagloc -> ownOrScript stmt (inState tagloc) (($ tagloc) <$> mmsg)
         Nothing -> preStatement stmt
-withState msg [pdx| %lhs = !stateid |]
-    = msgToPP . msg =<< getStateLoc stateid
-withState _ stmt = preStatement stmt
+stateAtom mmsg stmt@[pdx| %_ = !stateid |] = do
+    tagloc <- getStateLoc stateid
+    ownOrScript stmt (inState tagloc) (($ tagloc) <$> mmsg)
+stateAtom _ stmt = preStatement stmt
+
+-- | The facts of a statement naming a state, which fills in the state in the
+-- game's wording for it: the state as the wiki writes it.
+inState :: Text -> Facts
+inState loc = facts [(SlotState, LocWiki loc)]
 
 -- As withLocAtom but no l10n.
 withNonlocAtom :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> StatementHandler g m
@@ -201,28 +242,66 @@ numericOrVar _ msgvar [pdx| %_ = $vartag:$var |] = msgToPP $ msgvar (vartag <> "
 numericOrVar _ msgvar [pdx| %_ = $var |] = msgToPP $ msgvar var
 numericOrVar _ _ stmt = plainMsg $ preStatementText' stmt
 
+-- | As 'numeric', for a statement the game-text table words wherever it is
+-- written with a number. Written any other way, it is written as script, which
+-- also denies itself under a @NOT@.
+tabledNumeric :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledNumeric stmt@[pdx| %_ = !n |] = ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
+tabledNumeric stmt = preStatement stmt
+
+-- | As 'numericOrVar', for a statement the game-text table words wherever it is
+-- written with a number. A number held in a variable still takes the message
+-- given.
+tabledNumericOrVar :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> StatementHandler g m
+tabledNumericOrVar _ stmt@[pdx| %_ = !n |] = ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
+tabledNumericOrVar msgvar [pdx| %_ = $vartag:$var |] = msgToPP $ msgvar (vartag <> ":" <> var)
+tabledNumericOrVar msgvar [pdx| %_ = $var |] = msgToPP $ msgvar var
+tabledNumericOrVar _ stmt = plainMsg $ preStatementText' stmt
+
 -- | Handler for numeric compare statements.
 numericCompare :: (HOI4Info g, Monad m) =>
     Text -> Text ->
     (Double -> Text -> ScriptMessage) ->
     (Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-numericCompare gt lt msg msgvar stmt@[pdx| %_ = %num |] = case num of
-    (floatRhs -> Just n) -> msgToPP $ msg n $ "equal to or " <> gt
+numericCompare gt lt msg = compareAtom gt lt (Just msg)
+
+-- | As 'numericCompare', for a statement the game-text table words wherever it
+-- compares a number given outright. A number held in a variable still takes the
+-- message given, and a number compared with @=@, which the game will not read
+-- for such a statement, is written as script.
+tabledCompare :: (HOI4Info g, Monad m) =>
+    Text -> Text -> (Text -> Text -> ScriptMessage) -> StatementHandler g m
+tabledCompare gt lt = compareAtom gt lt Nothing
+
+compareAtom :: (HOI4Info g, Monad m) =>
+    Text -> Text ->
+    Maybe (Double -> Text -> ScriptMessage) ->
+    (Text -> Text -> ScriptMessage)
+        -> StatementHandler g m
+compareAtom gt _ mmsg msgvar stmt@[pdx| %_ = %num |] = case num of
+    (floatRhs -> Just n) -> maybe (preStatement stmt) (\msg -> msgToPP $ msg n $ "equal to or " <> gt) mmsg
     GenericRhs n [] -> msgToPP $ msgvar n $ "equal to or " <> gt
     GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n $ "equal to or " <> gt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
-numericCompare gt lt msg msgvar stmt@[pdx| %_ > %num |] = case num of
-    (floatRhs -> Just n) -> msgToPP $ msg n gt
+compareAtom gt _ mmsg msgvar stmt@[pdx| %_ > %num |] = case num of
+    (floatRhs -> Just n) -> compared stmt More n ((\msg -> msg n gt) <$> mmsg)
     GenericRhs n [] -> msgToPP $ msgvar n gt
     GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n gt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
-numericCompare gt lt msg msgvar stmt@[pdx| %_ < %num |] = case num of
-    (floatRhs -> Just n) -> msgToPP $ msg n lt
+compareAtom _ lt mmsg msgvar stmt@[pdx| %_ < %num |] = case num of
+    (floatRhs -> Just n) -> compared stmt Less n ((\msg -> msg n lt) <$> mmsg)
     GenericRhs n [] -> msgToPP $ msgvar n lt
     GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n lt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
-numericCompare _ _ _ _ stmt = preStatement stmt
+compareAtom _ _ _ _ stmt = preStatement stmt
+
+-- | A number compared one way, in the game's words for comparing it that way
+-- where the table has them, and otherwise in the handler's own message if it
+-- has one.
+compared :: (HOI4Info g, Monad m) =>
+    GenericStatement -> Comparison -> Double -> Maybe ScriptMessage -> PPT g m IndentedMessages
+compared stmt comparison n = ownOrScript stmt ((facts [(SlotNumber, LocNum n)]) { fcCompare = Just comparison })
 
 numericCompareCompound :: (HOI4Info g, Monad m) =>
     Text -> Text ->
@@ -280,18 +359,28 @@ numericCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
 -- | Handler for a statement referring to a country. Use a flag.
 withFlag :: (HOI4Info g, Monad m) =>
     (Text -> Text -> ScriptMessage)  -> StatementHandler g m
-withFlag msg stmt@[pdx| %_ = $vartag:$var |] = do
+withFlag = flagAtom . Just
+
+-- | As 'withFlag', for a statement the game-text table words in every form.
+tabledFlag :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledFlag = flagAtom Nothing
+
+-- The flag fills in the country in the game's wording for the statement, where
+-- it has one, with the tag behind it for whoever edits the page.
+flagAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Text -> Text -> ScriptMessage) -> StatementHandler g m
+flagAtom mmsg stmt@[pdx| %_ = $vartag:$var |] = do
     mwhoflag <- eflag (Just HOI4Country) (Right (vartag, var))
     case mwhoflag of
-        Just whoflag -> msgToPP $ msg whoflag ""
+        Just whoflag -> ownOrScript stmt (facts [(SlotCountry, LocWiki whoflag)]) ((\msg -> msg whoflag "") <$> mmsg)
         Nothing -> preStatement stmt
-withFlag msg [pdx| %_ = $who |] = do
+flagAtom mmsg stmt@[pdx| %_ = $who |] = do
     whoflag <- flagText (Just HOI4Country) who
-    msgToPP $ msg whoflag who
-withFlag msg [pdx| %_ = ?who |] = do
+    ownOrScript stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) ((\msg -> msg whoflag who) <$> mmsg)
+flagAtom mmsg stmt@[pdx| %_ = ?who |] = do
     whoflag <- flagText (Just HOI4Country) who
-    msgToPP $ msg whoflag who
-withFlag _ stmt = preStatement stmt
+    ownOrScript stmt (facts [(SlotCountry, LocWiki (whoflag <> "<!-- " <> who <> " -->"))]) ((\msg -> msg whoflag who) <$> mmsg)
+flagAtom _ stmt = preStatement stmt
 
 -- | Handler for yes-or-no statements.
 withBool :: (HOI4Info g, Monad m) =>
@@ -303,36 +392,41 @@ withBool msg stmt = do
           return
           fullmsg
 
-withBoolHOI4Scope :: (HOI4Info g, Monad m) =>
-    (Bool -> ScriptMessage) -- ^ Message for country scope
-        -> (Bool -> ScriptMessage) -- ^ Message for character scope
-        -> StatementHandler g m
-withBoolHOI4Scope countrymsg charactermsg stmt = do
-    thescope <- getCurrentScope
-    case thescope of
-        Just HOI4Country -> withBool countrymsg stmt
-        _ -> withBool charactermsg stmt
+-- | As 'withBool', for a statement the game-text table words in every form, in
+-- whatever scope it stands.
+tabledBool :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledBool stmt = maybe (preStatement stmt) return =<< boolAtom Nothing stmt
 
 -- | Helper for 'withBool'.
 withBool' :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> GenericStatement
         -> PPT g m (Maybe IndentedMessages)
-withBool' msg [pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
-    = fmap Just . msgToPP $ case T.toCaseFold yn of
-        "yes" -> msg True
-        "no"  -> msg False
-        "false" -> msg False
-        _     -> error "impossible: withBool matched a string that wasn't yes, no or false"
-withBool' _ _ = return Nothing
+withBool' = boolAtom . Just
+
+-- A condition written @= no@ is said as not holding, and under a @NOT@ either is
+-- said the other way about: in the game's words where it has them, and
+-- otherwise by the handler's own message, which says either itself. A handler
+-- with no message of its own writes the statement as script there.
+boolAtom :: (HOI4Info g, Monad m) =>
+    Maybe (Bool -> ScriptMessage) -> GenericStatement -> PPT g m (Maybe IndentedMessages)
+boolAtom mmsg stmt@[pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","false"]
+    = do negated <- getNegated
+         let holds = T.toCaseFold yn == "yes"
+         mgame <- gameSentence stmt ((facts []) { fcHolds = holds })
+         Just <$> case (mgame, mmsg) of
+             (Just game, _) -> return game
+             (Nothing, Just msg) -> msgToPP (msg (holds /= negated))
+             (Nothing, Nothing) -> preStatement stmt
+boolAtom _ _ = return Nothing
 
 -- | Handler for statements whose RHS may be "yes"/"no" or a tag.
 withFlagOrBool :: (HOI4Info g, Monad m) =>
     (Bool -> ScriptMessage)
         -> (Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-withFlagOrBool bmsg _ [pdx| %_ = yes |] = msgToPP (bmsg True)
-withFlagOrBool bmsg _ [pdx| %_ = no  |]  = msgToPP (bmsg False)
+withFlagOrBool bmsg _ stmt@[pdx| %_ = yes |] = withBool bmsg stmt
+withFlagOrBool bmsg _ stmt@[pdx| %_ = no  |] = withBool bmsg stmt
 withFlagOrBool _ tmsg stmt = withFlag tmsg stmt
 
 -- | Handler for statements that have a number and an icon.
@@ -357,16 +451,32 @@ numericIconLoc :: (HOI4Info g, Monad m) =>
         -> (Text -> Text -> Double -> ScriptMessage)
         -> (Text -> Text -> Text -> ScriptMessage)
         -> StatementHandler g m
-numericIconLoc the_icon what msg _ [pdx| %_ = !amt |]
+numericIconLoc the_icon what msg = iconLocAtom the_icon what (Just msg)
+
+-- | As 'numericIconLoc', for an effect the game-text table words wherever it
+-- gives the amount outright. An amount held in a variable still takes the
+-- message given.
+tabledIconLoc :: (HOI4Info g, Monad m) =>
+    Text -> Text -> (Text -> Text -> Text -> ScriptMessage) -> StatementHandler g m
+tabledIconLoc the_icon what = iconLocAtom the_icon what Nothing
+
+iconLocAtom :: (HOI4Info g, Monad m) =>
+    Text
+        -> Text
+        -> Maybe (Text -> Text -> Double -> ScriptMessage)
+        -> (Text -> Text -> Text -> ScriptMessage)
+        -> StatementHandler g m
+-- The amount fills in the game's wording for the effect, where it has one.
+iconLocAtom the_icon what mmsg _ stmt@[pdx| %_ = !amt |]
     = do whatloc <- getGameL10n what
-         msgToPP $ msg (iconText the_icon) whatloc amt
-numericIconLoc the_icon what _ msgvar [pdx| %_ = $amt |]
+         ownOrScript stmt (facts [(SlotNumber, LocNum amt)]) ((\msg -> msg (iconText the_icon) whatloc amt) <$> mmsg)
+iconLocAtom the_icon what _ msgvar [pdx| %_ = $amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msgvar (iconText the_icon) whatloc amt
-numericIconLoc the_icon what _ msgvar [pdx| %_ = $amttag:$amt |]
+iconLocAtom the_icon what _ msgvar [pdx| %_ = $amttag:$amt |]
     = do whatloc <- getGameL10n what
          msgToPP $ msgvar (iconText the_icon) whatloc (amttag <> ":" <> amt)
-numericIconLoc _ _ _ _ stmt = plainMsg $ preStatementText' stmt
+iconLocAtom _ _ _ _ stmt = plainMsg $ preStatementText' stmt
 
 -- | Handler for statements that have a number and a localizable atom.
 numericLoc :: (HOI4Info g, Monad m) =>
@@ -432,10 +542,12 @@ data TextValueComp = TextValueComp
         ,   tvc_value :: Maybe Double
         ,   tvc_var :: Maybe Text
         ,   tvc_comp :: Maybe Text
+        ,   tvc_compare :: Maybe Comparison
+            -- ^ Which way a number given outright is compared; 'Nothing' for @=@.
         }
 
 newTVC :: TextValueComp
-newTVC = TextValueComp Nothing Nothing Nothing Nothing
+newTVC = TextValueComp Nothing Nothing Nothing Nothing Nothing
 
 parseTVC :: Foldable t =>
     Text -> Text -> Text -> Text -> t GenericStatement -> TextValueComp
@@ -445,11 +557,11 @@ parseTVC whatlabel vallabel gt lt = foldl' addLine newTVC
         addLine tvc [pdx| $label = ?what |] | sameKey label whatlabel
             = tvc { tvc_what = Just what }
         addLine tvc [pdx| $label = !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just ("equal to or " <> gt) }
+            = tvc { tvc_value = Just val, tvc_comp = Just ("equal to or " <> gt), tvc_compare = Nothing }
         addLine tvc [pdx| $label > !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just gt }
+            = tvc { tvc_value = Just val, tvc_comp = Just gt, tvc_compare = Just More }
         addLine tvc [pdx| $label < !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just lt  }
+            = tvc { tvc_value = Just val, tvc_comp = Just lt, tvc_compare = Just Less }
         addLine tvc [pdx| $label = $vartag:$val |] | sameKey label vallabel
             = tvc { tvc_var = Just (vartag <> ":" <> val), tvc_comp = Just ("equal to or " <> gt) }
         addLine tvc [pdx| $label > $vartag:$val |] | sameKey label vallabel
@@ -527,6 +639,34 @@ textValueCompare whatlabel vallabel gt lt valmsg varmsg loc stmt@[pdx| %_ = @scr
                 return $ varmsg what_icon what_loc comp var
             _ -> return $ preMessage stmt
 textValueCompare _ _ _ _ _ _ _ stmt = preStatement stmt
+
+-- | As 'textValueCompare', for a statement the game-text table words wherever it
+-- compares a number given outright. The thing compared goes into the game's
+-- words as the slot given, written the way the action given writes it. A
+-- number held in a variable still takes the message given, and a number
+-- compared with @=@, which the game will not read for such a statement, is
+-- written as script.
+tabledTextValueCompare :: forall g m. (HOI4Info g, Monad m) =>
+    Text                                             -- ^ Label for "what"
+        -> Text                                      -- ^ Label for "how much"
+        -> Text
+        -> Text
+        -> (Text -> Text -> Text -> Text -> ScriptMessage) -- ^ Message constructor, for var
+        -> (Text -> PPT g m (Text, Text)) -- ^ Action to localize and get icon, for var
+        -> Slot                           -- ^ Where the thing compared goes in the game's words
+        -> (Text -> PPT g m Text)         -- ^ How the wiki writes the thing compared
+        -> StatementHandler g m
+tabledTextValueCompare whatlabel vallabel gt lt varmsg loc slot wiki stmt@[pdx| %_ = @scr |] =
+    case parseTVC whatlabel vallabel gt lt scr of
+        TextValueComp { tvc_what = Just what, tvc_value = Just value, tvc_compare = Just comparison } -> do
+            shown <- wiki what
+            let fc = facts [(slot, LocWiki shown), (SlotNumber, LocNum value)]
+            ownOrScript stmt fc { fcCompare = Just comparison } Nothing
+        TextValueComp { tvc_what = Just what, tvc_var = Just var, tvc_comp = Just comp } -> do
+            (what_icon, what_loc) <- loc what
+            msgToPP $ varmsg what_icon what_loc comp var
+        _ -> preStatement stmt
+tabledTextValueCompare _ _ _ _ _ _ _ _ stmt = preStatement stmt
 
 withNonlocTextValue :: forall g m. (HOI4Info g, Monad m) =>
     Text                                             -- ^ Label for "what"

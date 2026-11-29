@@ -52,7 +52,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (bareAtom, getbaretraits, limitClause, msgToPP, plainMsg', preStatement)
+import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainMsg', preStatement)
 import HOI4.Handlers.Generic (parseTA, taTypeFlag, textAtom, TextAtom (..), withBool, withFlag, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
@@ -579,7 +579,7 @@ characterListTooltip stmt@[pdx| %_ = @scr |] = do
         amount = case mamount of
             Just [pdx| %_ = !num |] -> T.pack (show (round (num :: Double) :: Int))
             _ -> ""
-    mclause <- maybe (return Nothing) limitClause mlimit
+    mclause <- maybe (return Nothing) relativeClause mlimit
     case mclause of
         Just clause -> msgToPP (MsgCharacterListTooltip amount clause)
         Nothing -> do

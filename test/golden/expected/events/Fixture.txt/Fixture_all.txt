@@ -10,18 +10,18 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 | event_name = The Border Question
 | event_text = Surveyors from both sides have met at the river.
 | trigger = 
-* Is {{flag|German Reich}}<!-- GER -->
-* Is at peace
-* None of: Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set
+* Country is {{flag|German Reich}}<!-- GER -->
+* At peace
+* Not: Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set
 * One of the following must be true:
-:* Has more than '''50%''' {{icon|stability|1}}
-:* Has more than '''100''' {{icon|political power|1}}
+:* More than '''50%''' {{icon|stability|1}}
+:* More {{icon|political power|1}} than '''100'''
 * {{flag|France}}<!-- FRA -->: Exists
 * Owns {{state|1}}
 | mtth = 
 30 days
 <br/>'''Modifiers'''
-* Has more than '''60%''' {{icon|war support|1}}: '''×0.5'''
+* More than '''60%''' {{icon|war support|1}}: '''×0.5'''
 | option conditions = yes
 | options = 
 {{Option
@@ -29,7 +29,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 | effect =
 * Set country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt>
 * {{icon|Political Power|1}}: {{red|−25}}
-* Gain Base {{icon|Stability|1}}: {{green|+5.00%}}
+* Gain Base {{icon|Stability|1}}: {{green|+5%}}
 * {{state|1}}: Add {{green|1}} {{icon|infrastructure|1}}
 * {{flag|France}}<!-- FRA -->:
 :* Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 3 days
@@ -38,13 +38,13 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 | trigger = always
 | aichance = 
 * Base weight: 10
-* Base weight * '''2''' if the following is true: Is a Major country
+* Base weight * '''2''' if the following is true: Is considered a Major Country
 }}
 {{Option
 | option_text = Let them wait.
 | effect =
-* Gain Base {{icon|War Support|1}}: {{red|−2.00%}}
-* If has completed national focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
+* Gain Base {{icon|War Support|1}}: {{red|−2%}}
+* If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * One of the following at random: 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
 {{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
@@ -57,7 +57,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 ::* {{icon|Political Power|1}}: {{green|+15}}
 ::* {{icon|Navy Exp|1}}: {{green|+5}}
 | trigger = 
-* Has the National Spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
+* Has national spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
 }}
 | collapse = no
 }}
@@ -78,8 +78,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 {{Option
 | option_text = So be it.
 | effect =
-* Every owned state that is a coastal state and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
-* One random owned state: {{icon|Manpower|1}}: {{green|+1000}}
+* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
+* One random owned state: Local Population: {{green|+1000}}
 * FROM<!-- check game script for where it points to -->
 :* {{icon|Political Power|1}}: {{green|+10}}
 * Activate Decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->

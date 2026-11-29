@@ -19,7 +19,9 @@ import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Data.Maybe (listToMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
+
+import Language.Haskell.TH.Syntax (nameBase)
 
 import System.Directory (getDirectoryContents, doesFileExist, doesDirectoryExist)
 import System.FilePath ((</>), isExtensionOf)
@@ -31,9 +33,13 @@ import ParseWarnings (ParseWarning (..), warnM)
 import QQ (pdx)
 import SettingsTypes ( PPT, Settings (..)
                      , IsGame (..), IsGameData (..), IsGameState (..)
+                     , getGameL10nRaw
                      , safeIndex, safeLast)
 import HOI4.Types -- everything
 import HOI4.Localization
+import HOI4.GameTextCitations (Citation (..), Relation (..), citations)
+import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..)
+                          , composedText, gameTextTable, ideaSlots, placeholderNames, wordingSentences)
 import HOI4.WikiTables (tagAliases, buildingIconTable)
 import Yaml (LocEntry (..))
 
@@ -172,6 +178,10 @@ instance IsGame HOI4 where
                 ,   hoi4rootIdent = Nothing
                 ,   hoi4fromIdent = Nothing
                 ,   hoi4identStack = []
+                ,   hoi4Negated = False
+                ,   hoi4Junction = AllOf
+                ,   hoi4PendingJunction = AllOf
+                ,   hoi4Dispatched = Nothing
                 }))
     type Scope HOI4 = HOI4Scope
     -- What the new scope stands for is not known here, only its type; whoever
@@ -185,7 +195,10 @@ instance IsGame HOI4 where
     getRootScope = asks $ safeLast . hoi4scopeStack . hoi4s
     getScopeStack = asks $ hoi4scopeStack . hoi4s
     getIsInEffect = asks $ hoi4IsInEffect . hoi4s
-    setIsInEffect b = local $ \(HOI4S st) -> HOI4S $ st { hoi4IsInEffect = b }
+    -- Going into effects, or into a @limit@, leaves any @NOT@ outside behind:
+    -- what a block does, and what it picks from, are not what the NOT denies.
+    setIsInEffect b = local $ \(HOI4S st) -> HOI4S $
+        st { hoi4IsInEffect = b, hoi4Negated = False }
     getExpandedBlocks = asks $ hoi4expandedBlocks . hoi4s
     withExpandedBlock name = local $ \(HOI4S st) -> HOI4S $
         st { hoi4expandedBlocks = name : hoi4expandedBlocks st }
@@ -202,6 +215,14 @@ instance HOI4Info HOI4 where
     withThisIdent mv = local $ \(HOI4S st) -> HOI4S $
         st { hoi4identStack = mv : drop 1 (hoi4identStack st) }
     getPrevIdent = asks $ join . safeIndex 1 . hoi4identStack . hoi4s
+    getNegated = asks $ hoi4Negated . hoi4s
+    withNegated b = local $ \(HOI4S st) -> HOI4S $ st { hoi4Negated = b }
+    getJunction = asks $ hoi4Junction . hoi4s
+    withJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4Junction = j }
+    getPendingJunction = asks $ hoi4PendingJunction . hoi4s
+    withPendingJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4PendingJunction = j }
+    getDispatched = asks $ hoi4Dispatched . hoi4s
+    withDispatched name = local $ \(HOI4S st) -> HOI4S $ st { hoi4Dispatched = name }
     getEventTitle eid = do
         HOI4D ed <- get
         let evts = hoi4events ed
@@ -580,6 +601,76 @@ checkBuildingIcons blds = do
         unless (HM.member bld blds) $
             warnM (StaleEntry "buildingIconTable (HOI4.WikiTables)" bld)
 
+-- | Check the game-text table ('HOI4.GameTextTable.gameTextTable') and the
+-- records of what our own messages were worded after
+-- ('HOI4.GameTextCitations.citations') against the localization the game
+-- ships. Each was written against the game's text as it stood then, so a key
+-- the game renames, a placeholder its text stops naming, a word shown as an
+-- icon it stops saying, and a text of the game's that we overrode or copied
+-- and that now reads differently each get a warning, and a version bump
+-- surfaces them. So does a kind of idea in use that the game has words of its
+-- own for and the table leaves out.
+checkGameText :: Monad m => HashMap Text HOI4Idea -> HashMap Text HOI4Advisor -> PPT HOI4 m ()
+checkGameText ideas advisors = do
+    forM_ (HM.toList gameTextTable) $ \(stmt, e) ->
+        forM_ (wordingSentences (gtWording e)) (checkSentence stmt)
+    -- The game words having an idea by the category it is filed under, or the
+    -- slot an advisor fills. One the table does not list is written with the
+    -- words for any other, which is only right where the game has none.
+    let slotsInUse = HM.keys . HM.fromList $
+            [ (T.toUpper slot, ())
+            | slot <- map id_category (HM.elems ideas) ++ map adv_advisor_slot (HM.elems advisors)
+            , not (T.null slot) ]
+    forM_ slotsInUse $ \slot ->
+        unless (slot `elem` ideaSlots) $ do
+            worded <- isJust <$> getGameL10nRaw ("TRIGGER_HAS_IDEA_" <> slot)
+            when worded $
+                warnM (MissingEntry entryTable ("has_idea: TRIGGER_HAS_IDEA_" <> slot))
+    forM_ citations $ \citation -> forM_ (ciKeys citation) $ \key -> do
+        mtext <- getGameL10nRaw key
+        let what = T.pack (nameBase (ciMessage citation)) <> ": " <> key
+        case (mtext, ciRelation citation) of
+            (Nothing, _) -> warnM (StaleEntry citationTable what)
+            (Just text, SameWords recorded)
+                | text /= recorded -> warnM (ChangedEntry citationTable what)
+            (Just text, Reworded recorded _)
+                | text /= recorded -> warnM (ChangedEntry citationTable what)
+            _ -> return ()
+    where
+        entryTable = "gameTextTable (HOI4.GameTextTable)"
+        citationTable = "citations (HOI4.GameTextCitations)"
+        checkSentence stmt s = do
+            mgame <- getGameL10nRaw (sKey s)
+            let what = stmt <> ": " <> sKey s
+            case mgame of
+                -- A key the game has no text for, whose text is ours.
+                Nothing | Just fix <- sFix s, T.null (oGameText fix) -> return ()
+                Nothing -> warnM (StaleEntry entryTable what)
+                Just gameText -> do
+                    forM_ (sFix s) $ \fix ->
+                        unless (oGameText fix == gameText) $
+                            warnM (ChangedEntry entryTable what)
+                    let text = maybe gameText oText (sFix s)
+                        named = placeholderNames text
+                        filled = map fst (sBinds s) ++ map fst (sParts s)
+                    forM_ filled $ \name ->
+                        unless (name `elem` named) $
+                            warnM (StaleEntry entryTable (what <> " has no $" <> name <> "$"))
+                    -- A placeholder nothing is bound to is left empty, unless it
+                    -- is the flag mark or names another key to be looked up.
+                    forM_ named $ \name ->
+                        unless (name `elem` filled || name == "TAG") $ do
+                            isKey <- isJust <$> getGameL10nRaw name
+                            unless isKey $
+                                warnM (MissingEntry entryTable (what <> " leaves $" <> name <> "$ unfilled"))
+                    -- A word shown as an icon may be in the text of a part.
+                    whole <- fromMaybe text <$> composedText getGameL10nRaw s
+                    forM_ (sIcons s) $ \(word, _) ->
+                        unless (T.toCaseFold word `T.isInfixOf` T.toCaseFold whole) $
+                            warnM (StaleEntry entryTable (what <> " no longer says \"" <> word <> "\""))
+            -- Each part is checked as a sentence of its own.
+            forM_ (sParts s) (checkSentence stmt . snd)
+
 -- | Interpret the script ASTs as usable data.
 parseHOI4Scripts :: Monad m => PPT HOI4 m ()
 parseHOI4Scripts = do
@@ -629,6 +720,7 @@ parseHOI4Scripts = do
     extraScripts <- getExtraScripts
     let extra cat = concat (HM.elems (HM.lookupDefault HM.empty cat extraScripts))
     checkTagAliases (extra "country_tag_aliases")
+    checkGameText ideas chartoken
     let te1 = findTriggeredEventsInEvents HM.empty (HM.elems events)
         te2 = findTriggeredEventsInDecisions te1 (HM.elems decisions)
         te3 = findTriggeredEventsInOnActions te2 (concat (HM.elems on_actions))

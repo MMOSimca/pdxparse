@@ -7,6 +7,7 @@ module HOI4.Types (
         -- * Parser state
         HOI4Data (..), HOI4State (..)
     ,   HOI4Info (..)
+    ,   Junction (..), NegationSupport (..)
         -- * Features
     ,   HOI4EvtTitle (..), HOI4EvtDesc (..), HOI4Event (..), HOI4Option (..)
     ,   HOI4Source (..), HOI4SourceWeight
@@ -150,7 +151,41 @@ data HOI4State = HOI4State {
     -- pushing a scope pushes 'Nothing' here, and the handlers that scope to
     -- something they can name fill the top in.
     ,   hoi4identStack :: [Maybe HOI4ScopeVal]
+    -- | Whether the condition in hand stands under a @NOT@, and so is to be
+    -- written as not holding. See "HOI4.Handlers.GameText".
+    ,   hoi4Negated :: Bool
+    -- | How the list the statement in hand stands in joins its items. A @NOT@
+    -- that comes to several lines can stand among the items only of a list all
+    -- of whose items must hold.
+    ,   hoi4Junction :: Junction
+    -- | How the next list to be written joins its items, as set by the
+    -- statement heading it.
+    ,   hoi4PendingJunction :: Junction
+    -- | The name, in lower case, of the statement 'HOI4.Common.ppOne' is
+    -- writing out. Only that statement is written in the game's words: a
+    -- handler also hands fields of its own block on to other handlers, and a
+    -- field that shares a statement's name -- the @tag@ of
+    -- @white_peace = { tag = … }@ -- says nothing like what that statement says.
+    ,   hoi4Dispatched :: Maybe Text
     } deriving (Show)
+
+-- | How a list of conditions joins its items.
+data Junction
+    = AllOf   -- ^ Every one must hold, as in a plain block or an @AND@.
+    | AnyOf   -- ^ One of them must, as in an @OR@.
+    | CountOf -- ^ A number of them must, as in @count_triggers@.
+    deriving (Eq, Show)
+
+-- | What becomes of a statement standing under a @NOT@.
+data NegationSupport
+    = Native
+        -- ^ Its handler writes it as not holding.
+    | Neutral
+        -- ^ It is no condition, so the @NOT@ does not deny it: a @limit@.
+    | Unsupported
+        -- ^ Its handler cannot say it the other way about, so it is written as
+        -- holding under a heading that denies it.
+    deriving (Eq, Show)
 
 -- | Interface for HOI4 feature handlers. Most of the methods just get data
 -- tables from the parser state. These are empty until the relevant parsing
@@ -176,6 +211,28 @@ class (IsGame g,
     withThisIdent :: Monad m => Maybe HOI4ScopeVal -> PPT g m a -> PPT g m a
     -- | What the previous scope (@PREV@) stands for, where known.
     getPrevIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
+    -- | Whether the condition in hand stands under a @NOT@, and so is to be
+    -- written as not holding.
+    getNegated :: Monad m => PPT g m Bool
+    -- | Say whether conditions are to be written as not holding, for the length
+    -- of the given action.
+    withNegated :: Monad m => Bool -> PPT g m a -> PPT g m a
+    -- | How the list the statement in hand stands in joins its items.
+    getJunction :: Monad m => PPT g m Junction
+    -- | Say how the list being written joins its items, for the length of the
+    -- given action.
+    withJunction :: Monad m => Junction -> PPT g m a -> PPT g m a
+    -- | How the next list to be written joins its items.
+    getPendingJunction :: Monad m => PPT g m Junction
+    -- | Say how the next list to be written joins its items, for the length of
+    -- the given action. The statement heading a list sets this, and the list
+    -- takes it up as it is written ('HOI4.Common.ppMany').
+    withPendingJunction :: Monad m => Junction -> PPT g m a -> PPT g m a
+    -- | The name, in lower case, of the statement being written out.
+    getDispatched :: Monad m => PPT g m (Maybe Text)
+    -- | Say which statement is being written out, for the length of the given
+    -- action ('HOI4.Common.ppOne').
+    withDispatched :: Monad m => Maybe Text -> PPT g m a -> PPT g m a
     -- | Get the title of an event by its ID. Only works if event scripts have
     -- been parsed.
     getEventTitle :: Monad m => Text -> PPT g m (Maybe Text)

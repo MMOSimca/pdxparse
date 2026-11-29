@@ -13,8 +13,8 @@
 {{Option
 | option_text = So be it.
 | effect =
-* Every owned state that is a coastal state and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
-* One random owned state: {{icon|Manpower|1}}: {{green|+1000}}
+* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
+* One random owned state: Local Population: {{green|+1000}}
 * FROM<!-- check game script for where it points to -->
 :* {{icon|Political Power|1}}: {{green|+10}}
 * Activate Decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->

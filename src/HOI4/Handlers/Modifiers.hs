@@ -48,10 +48,12 @@ import StatementUtils -- everything
 import {-# SOURCE #-} HOI4.Common (ppMany)
 import HOI4.Localization
 import HOI4.Messages -- everything
+import HOI4.GameTextTable (Slot (..))
 import HOI4.ModifierTable (modifiersTable)
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (compoundMessage, msgToPP, plainMsg', preStatement, tooltipText)
+import HOI4.Handlers.GameText (facts, ownLines, ownOr)
 import HOI4.Handlers.Generic (numericLoc, textAtom, withLocAtom, withLocAtom')
 import HOI4.Handlers.Research (masteryGainModifier)
 
@@ -496,11 +498,20 @@ specialProjectScope stmt@[pdx| $_:$proj = @_ |] = do
 specialProjectScope stmt = preStatement stmt
 
 hasDynamicModifier :: (HOI4Info g, Monad m) => StatementHandler g m
-hasDynamicModifier stmt@[pdx| %_ = @dyn |] = if length dyn == 2
-    then textAtom "scope" "modifier" MsgHasDynamicModFlag flagMaybeText stmt
-    else case dyn of
-        [stmtd@[pdx| %_ = $txt |]] ->  withLocAtom MsgHasDynamicMod stmtd
-        _-> preStatement stmt
+hasDynamicModifier stmt@[pdx| %_ = @dyn |] = case dyn of
+    [ [pdx| %_ = $key |] ] -> dynamicModifierNamed stmt key
+    -- The game's words name the modifier and nothing more, so where script says
+    -- whose modifier it is, the handler's own message says that.
+    [_, _] -> ownLines (facts []) (textAtom "scope" "modifier" MsgHasDynamicModFlag flagMaybeText stmt)
+    _ -> preStatement stmt
 -- Script also names the modifier on the right with nothing around it.
-hasDynamicModifier stmt@[pdx| %_ = $_ |] = withLocAtom MsgHasDynamicMod stmt
+hasDynamicModifier stmt@[pdx| %_ = $key |] = dynamicModifierNamed stmt key
 hasDynamicModifier stmt = preStatement stmt
+
+-- | Having the dynamic modifier a statement names, in the game's words where
+-- they can be filled in.
+dynamicModifierNamed :: (HOI4Info g, Monad m) =>
+    GenericStatement -> Text -> PPT g m IndentedMessages
+dynamicModifierNamed stmt key = do
+    loc <- getGameL10n key
+    ownOr stmt (facts [(SlotName, LocText loc)]) (MsgHasDynamicMod loc)
