@@ -108,7 +108,6 @@ foldCompound funname s_tyname prefix extraArgs fieldspecs eval = do
     let (recFields, defs, lineclauses, caseheads, casebodies) =
             unzip5 . flip map fieldspecs $ \fieldspec ->
                 let ftype = fieldType fieldspec
-                    fname = fieldName fieldspec
                     varname = '_' : fieldName fieldspec
                     rfname = mkName (prefix ++ varname)
                     def = fieldDefault fieldspec

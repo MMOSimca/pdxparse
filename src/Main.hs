@@ -59,7 +59,7 @@ withExitOnInput theMain = do
       putStrLn "Press any key to exit."
       hSetBuffering stdin NoBuffering
       hSetEcho stdin False
-      getChar
+      _ <- getChar
       exitWith exitCode
 
   run = do

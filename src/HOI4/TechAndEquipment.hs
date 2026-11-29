@@ -210,37 +210,7 @@ ppTechnologies techs = do
 
 ppTechnology :: forall g m. (HOI4Info g, Monad m) => HOI4Technology -> PPT g m Doc
 ppTechnology tech = setCurrentFile (tech_filepath tech) $ do
-    let nfArg :: (HOI4Technology -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
-        nfArg field fmt
-            = maybe (return [])
-                (\field_content -> do
-                    content_pp'd <- fmt field_content
-                    return
-                        [content_pp'd
-                        ,PP.line])
-            (field tech)
-        nfArgExtra :: Doc -> (HOI4Technology -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
-        nfArgExtra extra field fmt
-            = maybe (return [])
-                (\field_content -> do
-                    content_pp'd <- fmt field_content
-                    return
-                        ["{{",extra,"|",PP.line
-                        ,content_pp'd
-                        ,"}}"
-                        ,PP.line])
-            (field tech)
-        nfArgClari :: Doc -> (HOI4Technology -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
-        nfArgClari extra field fmt
-            = maybe (return [])
-                (\field_content -> do
-                    content_pp'd <- fmt field_content
-                    return
-                        [extra, PP.line
-                        ,content_pp'd
-                        ,PP.line])
-            (field tech)
-        unitdesc = case tech_units tech of
+    let unitdesc = case tech_units tech of
             Just unit ->
                 wikifyLocColours <$> getGameL10nDefault "" (head unit <> "_desc")
             Nothing -> return ""
@@ -292,7 +262,7 @@ ppTechnology tech = setCurrentFile (tech_filepath tech) $ do
             , "| style=\"width:1px; text-align: center;\" | [[File:", Doc.strictText gfx, ".png|", Doc.strictText (tech_loc tech),"]]", PP.line
             , "! ", Doc.strictText (tech_loc tech), "<!-- ", Doc.strictText (tech_id tech), " -->", PP.line
             , "| ", Doc.strictText (T.pack $ show $ tech_start_year tech), PP.line
-            , "| ", Doc.strictText (T.pack $ show $ round (tech_cost tech * 100)), " days",PP.line
+            , "| ", Doc.strictText (T.pack $ show (round (tech_cost tech * 100) :: Integer)), " days",PP.line
             , "| ", PP.line
             , "| ", italic $ Doc.strictText desc,PP.line
             , "| <!-- research effects here -->", PP.line

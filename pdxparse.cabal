@@ -152,9 +152,12 @@ executable pdxparse
     hs-source-dirs:    os/unix
 
   default-language:    Haskell2010
-  ghc-options:         -Wincomplete-patterns
-                       -Wunused-imports
-                       -Wdodgy-imports
+  -- Everything -Wall asks for, bar two the code has several hundred of each:
+  -- a name reused for something nearer to hand, and a name bound by a
+  -- pattern and not used.
+  ghc-options:         -Wall
+                       -Wno-name-shadowing
+                       -Wno-unused-matches
                        -haddock
                        -fmax-pmcheck-models=3000000
                        -Werror

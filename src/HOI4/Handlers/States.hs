@@ -589,5 +589,5 @@ anyProvinceBuildingLevel stmt@[pdx| %_ = @scr |] = case apb_building apb of
             ]
         listed = case apb_provinces apb of
             [] -> ""
-            provs -> T.pack (concat ["(", intercalate "), (" (map (show . round) provs), ")"])
+            provs -> T.pack (concat ["(", intercalate "), (" (map (show . (round :: Double -> Integer)) provs), ")"])
 anyProvinceBuildingLevel stmt = preStatement stmt

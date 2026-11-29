@@ -198,16 +198,12 @@ setAutonomy _ stmt = preStatement stmt
 data SetPolitics = SetPolitics
         {   sp_ruling_party :: Text
         ,   sp_ruling_partyvar :: Maybe Text
-        ,   sp_elections_allowed :: Maybe Text
-        ,   sp_last_election :: Maybe Text
         ,   sp_election_frequency :: Maybe Double
         ,   sp_election_frequencyvar :: Maybe Text
-        ,   sp_long_name :: Maybe Text
-        ,   sp_name :: Maybe Text
         }
 
 newSP :: SetPolitics
-newSP = SetPolitics "<!-- Check Script -->" Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+newSP = SetPolitics "<!-- Check Script -->" Nothing Nothing Nothing
 
 setPolitics :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
 setPolitics stmt@[pdx| %_ = @scr |]
@@ -255,7 +251,7 @@ foldCompound "hasCountryLeader" "HasLeader" "hcl"
         let charjust = case (_character, _name, _id) of
                 (Just character, _, _) -> character
                 (_, Just name, _) -> name
-                (_, _, Just id)-> T.pack $ show $ floor id
+                (_, _, Just id)-> T.pack $ show (floor id :: Integer)
                 _ -> "<!-- Check Script -->"
         charloc <- getGameL10n charjust
         return $ MsgHasCountryLeader charloc

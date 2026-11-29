@@ -78,7 +78,7 @@ varName (GenericRhs var []) = Just var
 varName _ = Nothing
 
 toPct :: Double -> Double
-toPct num = fromIntegral (round (num * 1000)) / 10 -- round to one digit after the point
+toPct num = fromIntegral (round (num * 1000) :: Integer) / 10 -- round to one digit after the point
 
 data RandomMod = RandomMod{
      rm_mod  :: GenericScript

@@ -97,7 +97,7 @@ setFlag msgft stmt@[pdx| %_ = @scr |]
             = warn (UnknownSection "set_country_flag" stmt) $ return sf
         pp_sf sf = do
             let value = case sf_value sf of
-                    Just num -> T.pack $ " to " ++ show (round num)
+                    Just num -> T.pack $ " to " ++ show (round num :: Integer)
                     _ -> ""
                 days = case (sf_days sf, sf_dayst sf) of
                     (Just day, _) -> " for " <> formatDays day

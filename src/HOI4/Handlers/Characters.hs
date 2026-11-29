@@ -353,12 +353,6 @@ ppHt trait = do
 -- Handlers for advisor posts --
 -------------------------------
 
--- | Handler for @activate_advisor@ and @deactivate_advisor@, which put someone
--- into one of the country's advisor posts and take them out of it again.
-advisorPost :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> StatementHandler g m
-advisorPost msg [pdx| %_ = $token |] = msgToPP . msg =<< advisorName token
-advisorPost _ stmt = preStatement stmt
-
 -- | Handler for @set_can_be_fired_in_advisor_role@, which decides whether the
 -- player may dismiss someone from a post they hold. Script may leave the
 -- character out, meaning whoever the surrounding scope is about, and may leave

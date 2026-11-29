@@ -242,7 +242,7 @@ plainPcSignPrec places = ppNumWith (fixedNum places) False True False True False
 -- | Round number to eight decimal places to avoid floating point inaccuracies
 -- e.g. 0.55 would be rendered as 0.5500000000000001
 roundEightDecimals :: Double -> Double
-roundEightDecimals num = fromIntegral (round (num * 10000)) / 10000
+roundEightDecimals num = fromIntegral (round (num * 10000) :: Integer) / 10000
 
 -- | Pretty-print a number.
 ppNum :: (Ord n, PPSep n) => Bool -- ^ Whether to apply a colour template (red
@@ -412,9 +412,6 @@ bold = PP.enclose "'''" "'''"
 -- however, does work.
 boldText :: Text -> Text
 boldText = Doc.doc2text . bold . Doc.strictText
-
-typewriter :: Doc -> Doc
-typewriter = PP.enclose "<tt>" "</tt>"
 
 -- | Set a name script calls something by in typewriter face, broken up so
 -- that a long one can wrap. See 'softBreakToken'.

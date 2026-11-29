@@ -153,7 +153,7 @@ characterAddSection hChar stmt
                 Just [pdx| %_ = $ideot |] -> Just ideot
                 _ -> Nothing
 
---getSmallPortrait :: GenericStatement -> HOI4Character -> HOI4Character
+getSmallPortrait :: GenericScript -> Maybe Text
 getSmallPortrait scr = getPortrait scr
     where
         getPortrait [] = Nothing

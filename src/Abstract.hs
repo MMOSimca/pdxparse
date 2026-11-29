@@ -38,7 +38,6 @@ module Abstract (
     ,   GenericStatement
     ,   GenericScript
     ,   Lhs (..)
---    ,   GenericLhs
     ,   Operator (..)
     ,   Rhs (..)
     ,   GenericRhs
@@ -62,7 +61,6 @@ module Abstract (
 import Control.Applicative (Alternative (..))
 import Control.Monad (void)
 
-import qualified Data.Foldable as F
 import Data.Char (isAlphaNum, isDigit, isSpace)
 import Data.List (intersperse)
 import Data.Maybe (fromMaybe)
@@ -127,9 +125,6 @@ data Lhs lhs
     | AtLhs Text                    -- ^ @foo = ...
     | IntLhs Int                    -- ^ 1234 = ...
     deriving (Eq, Ord, Show, Read)
--- | LHS with no custom elements.
-type GenericLhs = Lhs Void
-
 -- | Type of statement right-hand sides (the part after the '='). Since this is
 -- mutually recursive with 'Statement', it also requires the custom LHS type as
 -- a parameter.
@@ -260,8 +255,8 @@ intLit = Ap.signed Ap.decimal
 -- confusion with identifiers that begin with digits. It also reads weird edge cases where the leading 0 is left out.
 floatLit :: Parser Double
 floatLit = Ap.signed (do
-    d <- Ap.option 0 Ap.decimal
-    Ap.char '.'
+    d <- Ap.option 0 (Ap.decimal :: Parser Integer)
+    _ <- Ap.char '.'
     res <- Ap.many1 Ap.digit
     let decimal :: Double = read $ "0." <> res
     pure $ fromIntegral d + decimal)
@@ -405,12 +400,6 @@ compoundRhs customLhs customRhs
       <* (skipSpace *> "}")
     <?> "compound RHS"
 
--- | A statement with no custom elements. Use this as a starting point for
--- scripts that use standard syntax.
-genericStatement :: Parser GenericStatement
-genericStatement = statement parse_generic parse_generic
-    where parse_generic = fail "generic"
-
 -- | A script, i.e. a list of statements separated by space. No custom
 -- elements. This is not guaranteed to parse the entire file; it will stop at a
 -- parse failure.
@@ -421,10 +410,6 @@ genericScript = script parse_generic parse_generic
 --------------------
 -- Pretty-printer --
 --------------------
-
--- | Pretty-printer for a script with no custom elements.
-genericScript2doc :: GenericScript -> Doc
-genericScript2doc = F.fold . intersperse PP.line . map genericStatement2doc
 
 -- | Pretty-printer for a statement with no custom elements.
 genericStatement2doc :: GenericStatement -> Doc
@@ -460,7 +445,3 @@ rhs2doc customLhs customRhs (CompoundRhs rhs)
     = PP.vsep ["{", PP.indent 4 (script2doc customLhs customRhs rhs), PP.text "}"]
 rhs2doc _ _ (DateRhs (Date year month day hour)) =
     mconcat . map (PP.text . TL.pack) $ [show year, ".", show month, ".", show day]
-
--- | Display a script with no custom elements in an 80-column format.
-displayGenericScript :: GenericScript -> Text
-displayGenericScript script = TL.toStrict . PP.displayT . PP.renderPretty 0.8 80 $ genericScript2doc script
