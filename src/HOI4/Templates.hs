@@ -18,7 +18,6 @@ import Abstract
 import HOI4.Messages
 import ParseWarnings (ParseWarning (..), warn)
 import QQ
-import SettingsTypes
 
 import Debug.Trace
 

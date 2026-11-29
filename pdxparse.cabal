@@ -153,6 +153,8 @@ executable pdxparse
 
   default-language:    Haskell2010
   ghc-options:         -Wincomplete-patterns
+                       -Wunused-imports
+                       -Wdodgy-imports
                        -haddock
                        -fmax-pmcheck-models=3000000
                        -Werror

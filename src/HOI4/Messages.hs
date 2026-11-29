@@ -39,11 +39,10 @@ module HOI4.Messages (
     ,   IndentedMessage, IndentedMessages
     ) where
 
-import Data.Monoid ((<>))
 
 import Control.Monad.State (gets)
 
-import Data.Char (isAlphaNum, isDigit, isSpace, toUpper)
+import Data.Char (isAlphaNum, isDigit, toUpper)
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
 import Data.HashSet (HashSet)
@@ -53,14 +52,13 @@ import Data.Maybe (catMaybes, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Text.PrettyPrint.Leijen.Text (Doc)
 import qualified Text.PrettyPrint.Leijen.Text as PP
 import Text.Shakespeare.I18N (RenderMessage (..))
 
 import Abstract (GenericStatement)
 import qualified Doc
 import MessageTools -- import everything
-import SettingsTypes (PPT, getLangs, GameData (..), IsGameData (..), Settings (..))
+import SettingsTypes (PPT, getLangs, GameData, IsGameData (..), Settings (..))
 import Yaml (LocEntry (..))
 
 -- | Dummy type required by the Shakespeare machinery.

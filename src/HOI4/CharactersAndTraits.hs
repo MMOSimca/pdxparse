@@ -11,19 +11,17 @@ module HOI4.CharactersAndTraits (
 import Control.Monad (foldM)
 import Control.Monad.Except (MonadError (..))
 
-import Data.List ( foldl' )
 import Data.Maybe (fromMaybe, mapMaybe)
 
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
-import qualified Data.Text as T
 
 import Abstract -- everything
  -- everything
 import QQ (pdx)
 import SettingsTypes ( PPT
-                     , IsGame (..), IsGameData (..), IsGameState (..)
+                     , IsGame (..), IsGameData (..)
                      , withCurrentFile
                      , hoistErrors)
 import ParseWarnings

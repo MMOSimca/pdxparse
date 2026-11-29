@@ -18,7 +18,7 @@ import Control.Monad (foldM)
 import Data.Foldable (fold)
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
-import Data.List (foldl', groupBy, nub, sortOn)
+import Data.List (groupBy, nub, sortOn)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T

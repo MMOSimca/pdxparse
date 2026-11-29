@@ -73,7 +73,7 @@ import qualified Doc -- everything
 import MessageTools (ClauseShape (..), typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, IsGameState (..), GameState (..), scope, withCurrentIndent
+import SettingsTypes (PPT, IsGameState (..), GameState, scope, withCurrentIndent
                      , alsoIndent', withCurrentFile, unsnoc
                      , getCurrentScope, getPrevScope, getPrevScopeCustom, setIsInEffect
                      , getCurrentIndent, indentUp, indentDown)

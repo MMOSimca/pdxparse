@@ -16,8 +16,7 @@ import Control.Monad.State (gets)
 
 import Data.Foldable (fold)
 import Data.Maybe (fromMaybe)
-import Data.Monoid ((<>))
-import Data.List ( sortOn, foldl', intercalate )
+import Data.List (sortOn, intercalate)
 import Data.Set (toList, fromList)
 
 import Data.HashMap.Strict (HashMap)
@@ -29,16 +28,15 @@ import qualified Data.Text as T
 import Abstract -- everything
 import QQ (pdx)
 import SettingsTypes ( PPT, Settings (..){-, Game (..)-}
-                     {-, IsGame (..)-}, IsGameData (..), IsGameState (..), GameState (..)
+                     {-, IsGame (..)-}, IsGameData (..), IsGameState (..), GameState
                      , withCurrentFile, withCurrentIndent
                      , hoistErrors
                      , getGameInterfaceNamed)
 import ParseWarnings
 import HOI4.Types -- everything
 import HOI4.Localization
-import HOI4.Common (ppMany, HOI4OpinionModifier (HOI4OpinionModifier))
+import HOI4.Common (ppMany)
 import FileIO (Feature (..), writeFeatures)
-import Text.PrettyPrint.Leijen.Text (Doc)
 import qualified Text.PrettyPrint.Leijen.Text as PP
 import qualified Doc
 import HOI4.Messages

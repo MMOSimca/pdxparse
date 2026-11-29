@@ -59,7 +59,7 @@ module Abstract (
     ) where
 
 
-import Control.Applicative (Alternative (..), many)
+import Control.Applicative (Alternative (..))
 import Control.Monad (void)
 
 import qualified Data.Foldable as F

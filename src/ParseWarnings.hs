@@ -40,7 +40,7 @@ import Debug.Trace (trace, traceM)
 import Abstract -- everything
 import QQ (pdx)
 import SettingsTypes ( PPT
-                     , IsGameState (..), GameState (..)
+                     , IsGameState (..), GameState
                      , setCurrentFile, withCurrentFile
                      , hoistExceptions)
 

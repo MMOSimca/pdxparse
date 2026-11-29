@@ -9,7 +9,7 @@ module Localization (
 
 import Control.Monad (filterM, forM)
 
-import Data.List (isInfixOf, foldl')
+import Data.List (isInfixOf)
 import qualified Data.HashMap.Strict.InsOrd as HMO
 
 import qualified Data.Text as T

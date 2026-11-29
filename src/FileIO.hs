@@ -26,7 +26,6 @@ import Control.Exception (try)
 import qualified Data.ByteString as B
 
 import Data.Char (isSpace, isDigit)
-import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -35,7 +34,7 @@ import Data.Text.Encoding.Error (UnicodeException)
 import qualified Data.Text.Encoding as TE
 
 import System.Directory (createDirectoryIfMissing)
-import System.FilePath ((</>), takeDirectory, takeFileName, takeBaseName, dropDrive)
+import System.FilePath ((</>), takeDirectory, takeBaseName, dropDrive)
 import System.IO (withFile, IOMode (..), hPutStrLn, stderr)
 
 import qualified Data.Attoparsec.Text as Ap
@@ -43,9 +42,8 @@ import Text.PrettyPrint.Leijen.Text (Doc)
 import qualified Text.PrettyPrint.Leijen.Text as PP
 
 import Abstract -- everything
-import qualified Doc
-import SettingsTypes (Settings (..), IsGameData (..), GameData (..), PPT, hoistExceptions)
-import Data.List (intercalate, intersperse, sortBy)
+import SettingsTypes (Settings (..), IsGameData (..), GameData, PPT, hoistExceptions)
+import Data.List (intercalate)
 
 -- | Read a file as Text. Unfortunately script files use several incompatible
 -- encodings. Try the following encodings in order:

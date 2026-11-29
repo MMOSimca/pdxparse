@@ -19,14 +19,11 @@ module HOI4.Handlers.Events (
     ,   reduceFocusCompletionCost
     ) where
 
-import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
-import Data.List (foldl')
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 
 import Abstract -- everything
@@ -44,7 +41,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (focusAnchor, focusPage, focusPageTag)
 
 import HOI4.Handlers.Core (getbaretraits, msgToPP, noloc, preMessage, preStatement)
-import HOI4.Handlers.GameText (facts, ownOr, ownOrScript)
+import HOI4.Handlers.GameText (facts, ownOrScript)
 import HOI4.Handlers.Generic (textAtom, withNonlocAtom)
 
 -- Events

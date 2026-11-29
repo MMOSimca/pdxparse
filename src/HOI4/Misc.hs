@@ -22,7 +22,7 @@ import Control.Monad (foldM)
 import Control.Monad.Except (MonadError (..))
 
 import Data.Char (isUpper, isAlphaNum)
-import Data.List ( sortOn, foldl', elemIndex )
+import Data.List (sortOn, elemIndex)
 import Data.Maybe (listToMaybe, mapMaybe)
 
 import System.FilePath (takeFileName)

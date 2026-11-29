@@ -14,7 +14,6 @@ module HOI4.Handlers.Intelligence (
     ) where
 
 import qualified Data.HashMap.Strict as HM
-import Data.List (foldl')
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T

@@ -36,7 +36,6 @@ module HOI4.EventSources (
     ,   findActivatedDecisionsInGenericScripts
     ) where
 
-import Data.List (foldl')
 import Data.Maybe (fromMaybe, mapMaybe)
 
 import Data.HashMap.Strict (HashMap)

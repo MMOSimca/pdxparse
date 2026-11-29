@@ -17,7 +17,7 @@ module Yaml (
     ,   mergeLangs
     ) where
 
-import Control.Applicative (Applicative (..), Alternative (..), liftA2)
+import Control.Applicative (Alternative (..))
 
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict.InsOrd as HMO

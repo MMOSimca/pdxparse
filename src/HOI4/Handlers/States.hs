@@ -23,7 +23,7 @@ module HOI4.Handlers.States (
     ,   anyProvinceBuildingLevel
     ) where
 
-import Data.List (foldl', intercalate, nub, sort)
+import Data.List (intercalate, nub, sort)
 import Data.Maybe
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)

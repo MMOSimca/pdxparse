@@ -60,7 +60,6 @@ module HOI4.Handlers.Generic (
     ) where
 
 import Data.Char (toLower)
-import Data.List (foldl')
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -70,7 +69,7 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, IsGameState (..), GameState (..), LocArg (..), getCurrentScope)
+import SettingsTypes (PPT, IsGameState (..), GameState, LocArg (..))
 import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
@@ -79,7 +78,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, plainMsg, preMessage, preStatement, preStatementText')
-import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOr, ownOrScript)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key

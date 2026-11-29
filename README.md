@@ -9,15 +9,13 @@ Examples of what it currently outputs on the HoI4 wiki
 
 ## Building
 
-The easiest way to get it running is to use [GHCup](https://www.haskell.org/ghcup/). Install it, then `cd` to the directory where you cloned `pdxparse` and type:
+The easiest way to get it running is to use [GHCup](https://www.haskell.org/ghcup/). Install GHC 9.10 and `cabal` with it, then `cd` to the directory where you cloned `pdxparse`, copy `settings_example.yml` to `settings.yml` and type:
 
-    $ stack install --install-ghc
+    $ cabal build
 
-This will automatically install the compiler and all dependencies. (If you already have GHC 8.10.7 installed, you can probably omit `--install-ghc`.)
+To install the program somewhere of your choosing:
 
-You may also be able to just use `cabal-install` if you have it:
-
-    $ cabal install --prefix=/path/to/install
+    $ cabal install --install-method=copy --installdir=/path/to/install
 
 ## Usage
 

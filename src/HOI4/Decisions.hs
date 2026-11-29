@@ -12,8 +12,8 @@ import Control.Monad.Except (ExceptT (..), MonadError (..))
 import Control.Monad.State (gets)
 import Control.Monad.Trans (MonadIO (..))
 
-import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
-import Data.List (intersperse, foldl', intercalate, nubBy, sortBy)
+import Data.Maybe (fromMaybe, mapMaybe)
+import Data.List (intersperse, intercalate, nubBy, sortBy)
 
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
@@ -38,7 +38,7 @@ import SettingsTypes ( PPT, Settings (..)
                      , IsGame (..), IsGameData (..), IsGameState (..)
                      , setCurrentFile, withCurrentFile
                      , hoistErrors
-                     , getGameInterface, getGameInterfaceNamed, getGameInterfaceIfPresent)
+                     , getGameInterface, getGameInterfaceIfPresent)
 import HOI4.Common -- everything
 import HOI4.Localization
 import ParseWarnings

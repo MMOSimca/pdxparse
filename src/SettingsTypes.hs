@@ -41,7 +41,6 @@ module SettingsTypes (
 
 import Debug.Trace (trace)
 
-import Control.Monad (void)
 import Control.Monad.Trans (MonadIO)
 import Control.Monad.Except (ExceptT, runExceptT)
 import Control.Monad.Identity (Identity (..))
@@ -51,7 +50,7 @@ import Control.Monad.State (StateT (..), gets)
 import Control.Applicative (Alternative (..), optional)
 
 import Data.Foldable (fold)
-import Data.Maybe (isJust, isNothing, fromJust, listToMaybe, fromMaybe)
+import Data.Maybe (isJust, isNothing, fromJust, fromMaybe)
 
 import Data.Text (Text)
 import qualified Data.Text as T

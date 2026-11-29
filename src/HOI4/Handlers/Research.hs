@@ -20,7 +20,7 @@ module HOI4.Handlers.Research (
 
 import Data.Char (toUpper)
 import qualified Data.HashMap.Strict as HM
-import Data.List (elemIndex, foldl', sortOn)
+import Data.List (elemIndex, sortOn)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T

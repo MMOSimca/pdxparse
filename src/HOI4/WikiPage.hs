@@ -42,7 +42,7 @@ import HOI4.Messages (wikifyLocColours)
 import HOI4.Types
 import HOI4.WikiTables (expansionOfPrefix)
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..), IsGame (..), IsGameData (..)
+import SettingsTypes ( PPT, Settings (..), IsGameData (..)
                      , getGameL10nIfPresent)
 
 -- | The name each country's script files are likely to be named after, to the

@@ -22,7 +22,6 @@ import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Control.Applicative (liftA2)
 import Control.Monad (foldM)
 
 import Debug.Trace

@@ -9,20 +9,18 @@ module HOI4.TechAndEquipment (
     ) where
 
 import Control.Monad (foldM)
-import Control.Monad.Except (ExceptT (..), MonadError (..))
-import Control.Monad.State (MonadState (..), gets)
+import Control.Monad.Except (MonadError (..))
+import Control.Monad.State (gets)
 import Control.Monad.Trans (MonadIO (..))
 
-import Data.List ( foldl', sortOn )
-import Data.Maybe (fromMaybe, mapMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, mapMaybe, listToMaybe)
 
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
-import Text.PrettyPrint.Leijen.Text (Doc)
 import qualified Text.PrettyPrint.Leijen.Text as PP
-import System.FilePath ((</>), takeBaseName)
+import System.FilePath (takeBaseName)
 
 import Abstract -- everything
 import qualified Doc
@@ -32,9 +30,8 @@ import MessageTools
 import QQ (pdx)
 import SettingsTypes ( PPT, Settings (..)
                      , IsGame (..), IsGameData (..), IsGameState (..)
-                     , withCurrentIndent, getGameInterface
                      , setCurrentFile, withCurrentFile
-                     , hoistErrors, getGameInterfaceIfPresent, concatMapM, indentUp)
+                     , hoistErrors, getGameInterfaceIfPresent, concatMapM)
 import ParseWarnings
 import HOI4.Common -- everything
 import HOI4.Localization

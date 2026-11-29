@@ -16,7 +16,6 @@ module HOI4.Handlers.Ideas (
     ) where
 
 import qualified Data.HashMap.Strict as HM
-import Data.List (foldl')
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -39,7 +38,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainMsg', preStatement, thisContext)
-import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOr, ownOrScript)
+import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOrScript)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..))
 import HOI4.Handlers.Industry (mioTooltip)
 import HOI4.Handlers.Characters (getLeaderTraits)

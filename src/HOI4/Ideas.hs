@@ -15,7 +15,6 @@ import Data.Char (toLower)
 import Data.Maybe (fromMaybe)
 
 import Data.HashMap.Strict (HashMap)
-import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
 import System.FilePath ((</>))
@@ -24,7 +23,7 @@ import Abstract -- everything
  -- everything
 import QQ (pdx)
 import SettingsTypes ( PPT
-                     , IsGame (..), IsGameData (..), IsGameState (..)
+                     , IsGame (..), IsGameState (..)
                      , withCurrentFile)
 import ParseWarnings
 import HOI4.Common -- everything

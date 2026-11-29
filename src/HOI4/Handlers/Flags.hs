@@ -33,7 +33,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preStatement)
-import HOI4.Handlers.GameText (facts, ownOr, ownOrScript, prefixed)
+import HOI4.Handlers.GameText (facts, ownOrScript, prefixed)
 import HOI4.Handlers.Generic (withMaybelocAtom2)
 
 -- DLC

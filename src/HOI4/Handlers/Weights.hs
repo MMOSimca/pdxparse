@@ -15,7 +15,7 @@ module HOI4.Handlers.Weights (
 
 import Data.Char (toUpper)
 import Data.Foldable (fold)
-import Data.List (foldl', intersperse)
+import Data.List (intersperse)
 import Data.Maybe
 import qualified Data.Text as T
 

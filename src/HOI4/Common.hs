@@ -26,7 +26,6 @@ import Control.Monad.State (gets)
 import Debug.Trace (traceM)
 
 import Data.Char (isDigit)
-import Data.List (foldl')
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Void (Void)
 
@@ -50,11 +49,10 @@ import ParseWarnings (ParseWarning (..), warnM)
 import QQ (pdx)
 import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
-import StatementUtils -- everything
 import HOI4.Handlers -- everything
 import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare), deniable, gameTextTable)
-import HOI4.Localization (buildingIcon, flagText, eflag, isTag, getStateLoc, getRegionLoc, pronoun, eGetState
-                         , tryLoc, tryLocAndIcon, tryLocAndIconTitle, tryLocMaybe, flagMaybeText
+import HOI4.Localization (buildingIcon, flagText, isTag, getStateLoc, getRegionLoc, eGetState
+                         , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
                          , advisorName, mioName)
 import HOI4.Types -- everything
 

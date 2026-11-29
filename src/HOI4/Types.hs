@@ -58,7 +58,6 @@ module HOI4.Types (
     ) where
 
 import Control.Applicative ((<|>))
-import Data.List (foldl')
 import Data.Maybe (isJust, isNothing, mapMaybe)
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
@@ -70,7 +69,7 @@ import QQ (pdx)
 import SettingsTypes ( PPT, Settings
                      , IsGame (..), IsGameData (..), IsGameState (..))
 import HOI4.Documentation (GameDocs (..))
-import HOI4.Messages (ScriptMessage, ModifierDisplay)
+import HOI4.Messages (ModifierDisplay)
 --import Doc
 
 --------------------------------------------

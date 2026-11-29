@@ -37,7 +37,7 @@ module HOI4.Handlers.Military (
     ) where
 
 import Data.Foldable (fold)
-import Data.List (findIndex, foldl', partition)
+import Data.List (findIndex, partition)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
