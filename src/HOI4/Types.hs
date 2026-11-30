@@ -1,4 +1,3 @@
-{-# LANGUAGE TypeOperators #-}
 {-|
 Module      : HOI4.Types
 Description : Types specific to Hearts of Iron IV
@@ -6,7 +5,19 @@ Description : Types specific to Hearts of Iron IV
 module HOI4.Types (
         -- * Parser state
         HOI4Data (..), HOI4State (..)
-    ,   HOI4Info (..)
+    ,   PPT, getSettings, getHOI4Data
+    ,   getLangs, withCurrentFile, setCurrentFile
+    ,   scope, getCurrentScope, getPrevScope, getPrevScopeCustom, getRootScope
+    ,   getIsInEffect, setIsInEffect
+    ,   getExpandedBlocks, withExpandedBlock
+    ,   getCurrentCharacter, withCurrentCharacter
+    ,   getRootIdent, withRootIdent, getFromIdent, withFromIdent
+    ,   getThisIdent, withThisIdent, getPrevIdent
+    ,   getNegated, withNegated
+    ,   getJunction, withJunction, getPendingJunction, withPendingJunction
+    ,   getDispatched, withDispatched
+    ,   setEventScripts
+    ,   ModifierDisplay
     ,   getEventScripts, getEvents, getIdeaScripts, getIdeas
     ,   getOpinionModifierScripts, getOpinionModifiers, getDecisioncatScripts, getDecisionScripts
     ,   getDecisioncats, getDecisions, getEventTriggers, getDecisionTriggers
@@ -58,7 +69,10 @@ module HOI4.Types (
     ) where
 
 import Control.Applicative ((<|>))
-import Data.Maybe (isJust, isNothing, mapMaybe)
+import Control.Monad (join)
+import Control.Monad.Reader (ReaderT, asks, local)
+import Control.Monad.State (StateT, get, gets, modify)
+import Data.Maybe (fromJust, isJust, isNothing, listToMaybe, mapMaybe)
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -66,10 +80,10 @@ import Data.HashMap.Strict (HashMap)
 
 import Abstract -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings
-                     , IsGame (..), IsGameData (..), IsGameState (..))
+import SettingsTypes (Settings (..), safeIndex, safeLast)
 import HOI4.Documentation (GameDocs (..))
-import HOI4.Messages (ModifierDisplay)
+import {-# SOURCE #-} HOI4.Messages (ScriptMessage)
+import Text.Shakespeare.I18N (Lang)
 --import Doc
 
 --------------------------------------------
@@ -185,6 +199,14 @@ data HOI4State = HOI4State {
     ,   hoi4Dispatched :: Maybe Text
     } deriving (Show)
 
+-- | How to write out one modifier: the localization that names it, the message
+-- that says what kind of value it carries and whether more of it is good news,
+-- and how many decimal places the game writes it to -- 'Nothing' for as many as
+-- the value happens to have. The three are the same three things the game's own
+-- @common\/modifier_definitions@ gives for a modifier a mod adds.
+-- See "HOI4.ModifierTable".modifiersTable.
+type ModifierDisplay = (Text, Text -> Maybe Int -> Double -> ScriptMessage, Maybe Int)
+
 -- | How a list of conditions joins its items.
 data Junction
     = AllOf   -- ^ Every one must hold, as in a plain block or an @AND@.
@@ -203,306 +225,415 @@ data NegationSupport
         -- holding under a heading that denies it.
     deriving (Eq, Show)
 
--- | Interface for HOI4 feature handlers. Most of the methods just get data
--- tables from the parser state. These are empty until the relevant parsing
--- stages have been done. In order to avoid import loops, handlers don't know
--- the 'HOI4.Settings.HOI4' type itself, only its instances.
-class (IsGame g,
-       Scope g ~ HOI4Scope,
-       IsGameData (GameData g),
-       IsGameState (GameState g)) => HOI4Info g where
-    -- | Everything read and worked out from the game's files. The tables in it
-    -- are empty until the stage that fills each has run.
-    getHOI4Data :: Monad m => PPT g m HOI4Data
-    -- | What @ROOT@ stands for in the script being written out, where known.
-    getRootIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
-    -- | Set what @ROOT@ stands for, for the length of the given action.
-    withRootIdent :: Monad m => Maybe HOI4ScopeVal -> PPT g m a -> PPT g m a
-    -- | What @FROM@ stands for in the script being written out, where known.
-    getFromIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
-    -- | Set what @FROM@ stands for, for the length of the given action.
-    withFromIdent :: Monad m => Maybe HOI4ScopeVal -> PPT g m a -> PPT g m a
-    -- | What the current scope (@THIS@) stands for, where known.
-    getThisIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
-    -- | Say what the scope just entered stands for, for the length of the
-    -- given action. Use just inside 'SettingsTypes.scope', which pushes an
-    -- unknown; this fills it in.
-    withThisIdent :: Monad m => Maybe HOI4ScopeVal -> PPT g m a -> PPT g m a
-    -- | What the previous scope (@PREV@) stands for, where known.
-    getPrevIdent :: Monad m => PPT g m (Maybe HOI4ScopeVal)
-    -- | Whether the condition in hand stands under a @NOT@, and so is to be
-    -- written as not holding.
-    getNegated :: Monad m => PPT g m Bool
-    -- | Say whether conditions are to be written as not holding, for the length
-    -- of the given action.
-    withNegated :: Monad m => Bool -> PPT g m a -> PPT g m a
-    -- | How the list the statement in hand stands in joins its items.
-    getJunction :: Monad m => PPT g m Junction
-    -- | Say how the list being written joins its items, for the length of the
-    -- given action.
-    withJunction :: Monad m => Junction -> PPT g m a -> PPT g m a
-    -- | How the next list to be written joins its items.
-    getPendingJunction :: Monad m => PPT g m Junction
-    -- | Say how the next list to be written joins its items, for the length of
-    -- the given action. The statement heading a list sets this, and the list
-    -- takes it up as it is written ('HOI4.Common.ppMany').
-    withPendingJunction :: Monad m => Junction -> PPT g m a -> PPT g m a
-    -- | The name, in lower case, of the statement being written out.
-    getDispatched :: Monad m => PPT g m (Maybe Text)
-    -- | Say which statement is being written out, for the length of the given
-    -- action ('HOI4.Common.ppOne').
-    withDispatched :: Monad m => Maybe Text -> PPT g m a -> PPT g m a
-    -- | Get the title of an event by its ID. Only works if event scripts have
-    -- been parsed.
-    getEventTitle :: Monad m => Text -> PPT g m (Maybe Text)
-    -- | Save (or amend) the contents of script event files in state.
-    setEventScripts :: Monad m => HashMap FilePath GenericScript -> PPT g m ()
+-- | The monad everything that reads the game's script or writes it out runs
+-- in. Its state is everything read and worked out from the game's files
+-- ('HOI4Data'); what it reads is where the statement in hand stands
+-- ('HOI4State'), which is set for the length of an action and never changed.
+type PPT m = StateT HOI4Data (ReaderT HOI4State m)
+
+-- | The program's settings.
+getSettings :: HOI4Data -> Settings
+getSettings = hoi4settings
+
+-- | Everything read and worked out from the game's files. The tables in it
+-- are empty until the stage that fills each has run.
+getHOI4Data :: Monad m => PPT m HOI4Data
+getHOI4Data = get
+
+-- | Pass the current file to the action. If there is no current file, set it
+-- to "(unknown)".
+withCurrentFile :: Monad m => (String -> PPT m a) -> PPT m a
+withCurrentFile go = do
+    mfile <- asks hoi4currentFile
+    local (\s -> if isNothing mfile
+                    then s { hoi4currentFile = Just "(unknown)" }
+                    else s)
+          -- fromJust guaranteed to succeed
+          (go . fromJust =<< asks hoi4currentFile)
+
+-- | Set the current file for the action.
+setCurrentFile :: Monad m => String -> PPT m a -> PPT m a
+setCurrentFile f = local (\s -> s { hoi4currentFile = Just f })
+
+-- | Get the list of output languages.
+getLangs :: Monad m => PPT m [Lang]
+getLangs = gets (langs . getSettings)
+
+-- | Push a new scope onto the stack, for the length of the given action. What
+-- the new scope stands for is not known here, only its type; whoever does know
+-- calls 'withThisIdent' just inside to fill the unknown in.
+scope :: Monad m => HOI4Scope -> PPT m a -> PPT m a
+scope s = local $ \st ->
+    st { hoi4scopeStack = s : hoi4scopeStack st
+       , hoi4identStack = Nothing : hoi4identStack st }
+
+-- | The current scope.
+getCurrentScope :: Monad m => PPT m (Maybe HOI4Scope)
+getCurrentScope = asks $ listToMaybe . hoi4scopeStack
+
+-- | The previous scope (i.e. the type of PREV).
+getPrevScope :: Monad m => PPT m (Maybe HOI4Scope)
+getPrevScope = getPrevScopeCustom 1
+
+-- | The scope the given number of steps back from the current one.
+getPrevScopeCustom :: Monad m => Int -> PPT m (Maybe HOI4Scope)
+getPrevScopeCustom i = asks $ safeIndex i . hoi4scopeStack
+
+-- | The root scope (i.e. the type of ROOT).
+getRootScope :: Monad m => PPT m (Maybe HOI4Scope)
+getRootScope = asks $ safeLast . hoi4scopeStack
+
+-- | Whether an effect is being written out, rather than a condition.
+getIsInEffect :: Monad m => PPT m Bool
+getIsInEffect = asks hoi4IsInEffect
+
+-- | Say whether an effect is being written out, for the length of the given
+-- action. Going into effects, or into a @limit@, leaves any @NOT@ outside
+-- behind: what a block does, and what it picks from, are not what the NOT
+-- denies.
+setIsInEffect :: Monad m => Bool -> PPT m a -> PPT m a
+setIsInEffect b = local $ \st -> st { hoi4IsInEffect = b, hoi4Negated = False }
+
+-- | The named blocks currently being written out, innermost first.
+getExpandedBlocks :: Monad m => PPT m [Text]
+getExpandedBlocks = asks hoi4expandedBlocks
+
+-- | Note that a named block of script is being written out where it is
+-- invoked, for the length of the given action. A block can invoke another
+-- one, and so in the end itself, which would go on forever; whoever writes
+-- one out consults 'getExpandedBlocks' first to cut that short.
+withExpandedBlock :: Monad m => Text -> PPT m a -> PPT m a
+withExpandedBlock name = local $ \st ->
+    st { hoi4expandedBlocks = name : hoi4expandedBlocks st }
+
+-- | The character the script in hand is about, if it is about one.
+getCurrentCharacter :: Monad m => PPT m (Maybe Text)
+getCurrentCharacter = asks hoi4currentCharacter
+
+-- | Note which character the script in hand is about, for the length of the
+-- given action. Script scopes to a person by name and then says what
+-- happens to them without naming them again, so a statement inside has only
+-- the scope to tell it who is meant.
+withCurrentCharacter :: Monad m => Text -> PPT m a -> PPT m a
+withCurrentCharacter name = local $ \st -> st { hoi4currentCharacter = Just name }
+
+-- | What @ROOT@ stands for in the script being written out, where known.
+getRootIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
+getRootIdent = asks hoi4rootIdent
+
+-- | Set what @ROOT@ stands for, for the length of the given action.
+withRootIdent :: Monad m => Maybe HOI4ScopeVal -> PPT m a -> PPT m a
+withRootIdent mv = local $ \st -> st { hoi4rootIdent = mv }
+
+-- | What @FROM@ stands for in the script being written out, where known.
+getFromIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
+getFromIdent = asks hoi4fromIdent
+
+-- | Set what @FROM@ stands for, for the length of the given action.
+withFromIdent :: Monad m => Maybe HOI4ScopeVal -> PPT m a -> PPT m a
+withFromIdent mv = local $ \st -> st { hoi4fromIdent = mv }
+
+-- | What the current scope (@THIS@) stands for, where known.
+getThisIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
+getThisIdent = asks $ join . listToMaybe . hoi4identStack
+
+-- | Say what the scope just entered stands for, for the length of the given
+-- action. Use just inside 'scope', which pushes an unknown; this fills it in.
+withThisIdent :: Monad m => Maybe HOI4ScopeVal -> PPT m a -> PPT m a
+withThisIdent mv = local $ \st ->
+    st { hoi4identStack = mv : drop 1 (hoi4identStack st) }
+
+-- | What the previous scope (@PREV@) stands for, where known.
+getPrevIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
+getPrevIdent = asks $ join . safeIndex 1 . hoi4identStack
+
+-- | Whether the condition in hand stands under a @NOT@, and so is to be
+-- written as not holding.
+getNegated :: Monad m => PPT m Bool
+getNegated = asks hoi4Negated
+
+-- | Say whether conditions are to be written as not holding, for the length
+-- of the given action.
+withNegated :: Monad m => Bool -> PPT m a -> PPT m a
+withNegated b = local $ \st -> st { hoi4Negated = b }
+
+-- | How the list the statement in hand stands in joins its items.
+getJunction :: Monad m => PPT m Junction
+getJunction = asks hoi4Junction
+
+-- | Say how the list being written joins its items, for the length of the
+-- given action.
+withJunction :: Monad m => Junction -> PPT m a -> PPT m a
+withJunction j = local $ \st -> st { hoi4Junction = j }
+
+-- | How the next list to be written joins its items.
+getPendingJunction :: Monad m => PPT m Junction
+getPendingJunction = asks hoi4PendingJunction
+
+-- | Say how the next list to be written joins its items, for the length of
+-- the given action. The statement heading a list sets this, and the list
+-- takes it up as it is written ('HOI4.Common.ppMany').
+withPendingJunction :: Monad m => Junction -> PPT m a -> PPT m a
+withPendingJunction j = local $ \st -> st { hoi4PendingJunction = j }
+
+-- | The name, in lower case, of the statement being written out.
+getDispatched :: Monad m => PPT m (Maybe Text)
+getDispatched = asks hoi4Dispatched
+
+-- | Say which statement is being written out, for the length of the given
+-- action ('HOI4.Common.ppOne').
+withDispatched :: Monad m => Maybe Text -> PPT m a -> PPT m a
+withDispatched name = local $ \st -> st { hoi4Dispatched = name }
+
+-- | Save (or amend) the contents of script event files in state.
+setEventScripts :: Monad m => HashMap FilePath GenericScript -> PPT m ()
+setEventScripts scr = modify $ \d -> d { hoi4eventScripts = scr }
 
 
 -- The tables of 'HOI4Data', each under the name the handlers ask for it by.
 
 -- | Get the contents of all event script files.
-getEventScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getEventScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getEventScripts = hoi4eventScripts <$> getHOI4Data
 
 -- | Get the parsed events table (keyed on event ID).
-getEvents :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Event)
+getEvents :: Monad m => PPT m (HashMap Text HOI4Event)
 getEvents = hoi4events <$> getHOI4Data
 
 -- | Get the contents of all idea groups files.
-getIdeaScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getIdeaScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getIdeaScripts = hoi4ideaScripts <$> getHOI4Data
 
 -- | Get the parsed idea groups table (keyed on idea group ID).
-getIdeas :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Idea)
+getIdeas :: Monad m => PPT m (HashMap Text HOI4Idea)
 getIdeas = hoi4ideas <$> getHOI4Data
 
 -- | Get the contents of all opinion modifier script files.
-getOpinionModifierScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getOpinionModifierScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getOpinionModifierScripts = hoi4opmodScripts <$> getHOI4Data
 
 -- | Get the parsed opinion modifiers table (keyed on modifier ID).
-getOpinionModifiers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4OpinionModifier)
+getOpinionModifiers :: Monad m => PPT m (HashMap Text HOI4OpinionModifier)
 getOpinionModifiers = hoi4opmods <$> getHOI4Data
 
 -- | Get the contents of all decision categories script files.
-getDecisioncatScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getDecisioncatScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getDecisioncatScripts = hoi4decisioncatScripts <$> getHOI4Data
 
 -- | Get the contents of all decision script files.
-getDecisionScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getDecisionScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getDecisionScripts = hoi4decisionScripts <$> getHOI4Data
 
 -- | Get the parsed decision categories table (keyed on decision category ID).
-getDecisioncats :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Decisioncat)
+getDecisioncats :: Monad m => PPT m (HashMap Text HOI4Decisioncat)
 getDecisioncats = hoi4decisioncats <$> getHOI4Data
 
 -- | Get the parsed decisions table (keyed on decision ID).
-getDecisions :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Decision)
+getDecisions :: Monad m => PPT m (HashMap Text HOI4Decision)
 getDecisions = hoi4decisions <$> getHOI4Data
 
 -- | Get the (known) event triggers
-getEventTriggers :: (HOI4Info g, Monad m) => PPT g m HOI4EventTriggers
+getEventTriggers :: Monad m => PPT m HOI4EventTriggers
 getEventTriggers = hoi4eventTriggers <$> getHOI4Data
 
 -- | Get the (known) event triggers
-getDecisionTriggers :: (HOI4Info g, Monad m) => PPT g m HOI4DecisionTriggers
+getDecisionTriggers :: Monad m => PPT m HOI4DecisionTriggers
 getDecisionTriggers = hoi4decisionTriggers <$> getHOI4Data
 
 -- | Get the on actions script files
-getOnActionsScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getOnActionsScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getOnActionsScripts = hoi4onactionsScripts <$> getHOI4Data
 
 -- | Get the contents of all dynamic modifier script files.
-getDynamicModifierScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getDynamicModifierScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getDynamicModifierScripts = hoi4dynamicmodifierScripts <$> getHOI4Data
 
 -- | Get the parsed dynamic modifiers table (keyed on modifier ID).
-getDynamicModifiers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4DynamicModifier)
+getDynamicModifiers :: Monad m => PPT m (HashMap Text HOI4DynamicModifier)
 getDynamicModifiers = hoi4dynamicmodifiers <$> getHOI4Data
 
 -- | Get the contents of all modifier script files.
-getModifierScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getModifierScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getModifierScripts = hoi4modifierScripts <$> getHOI4Data
 
 -- | Get the parsed modifiers table (keyed on modifier ID).
-getModifiers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Modifier)
+getModifiers :: Monad m => PPT m (HashMap Text HOI4Modifier)
 getModifiers = hoi4modifiers <$> getHOI4Data
 
 -- | Get the content of all national focus files
-getNationalFocusScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getNationalFocusScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getNationalFocusScripts = hoi4nationalfocusScripts <$> getHOI4Data
 
 -- | Get extra scripts parsed from command line arguments
-getNationalFocus :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4NationalFocus)
+getNationalFocus :: Monad m => PPT m (HashMap Text HOI4NationalFocus)
 getNationalFocus = hoi4nationalfocus <$> getHOI4Data
 
 -- | Get the country history files
-getCountryHistoryScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getCountryHistoryScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getCountryHistoryScripts = hoi4countryHistoryScripts <$> getHOI4Data
 
 -- | Get the country history parsed
-getCountryHistory :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4CountryHistory)
+getCountryHistory :: Monad m => PPT m (HashMap Text HOI4CountryHistory)
 getCountryHistory = hoi4countryHistory <$> getHOI4Data
 
 -- | Get the value each variable holds when the game starts, keyed on the
 -- variable's name
-getInitialVariables :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Double)
+getInitialVariables :: Monad m => PPT m (HashMap Text Double)
 getInitialVariables = hoi4initialvariables <$> getHOI4Data
 
 -- | Get character script
-getCharacterScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getCharacterScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getCharacterScripts = hoi4characterScripts <$> getHOI4Data
 
 -- | Get the characters parsed
-getCharacters :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Character)
+getCharacters :: Monad m => PPT m (HashMap Text HOI4Character)
 getCharacters = hoi4characters <$> getHOI4Data
 
 -- | Get leader traits script
-getCountryLeaderTraitScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getCountryLeaderTraitScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getCountryLeaderTraitScripts = hoi4countryleadertraitScripts <$> getHOI4Data
 
 -- | Get the leader traits parsed
-getCountryLeaderTraits :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4CountryLeaderTrait)
+getCountryLeaderTraits :: Monad m => PPT m (HashMap Text HOI4CountryLeaderTrait)
 getCountryLeaderTraits = hoi4countryleadertraits <$> getHOI4Data
 
 -- | Get leader traits script
-getUnitLeaderTraitScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getUnitLeaderTraitScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getUnitLeaderTraitScripts = hoi4unitleadertraitScripts <$> getHOI4Data
 
 -- | Get the leader traits parsed
-getUnitLeaderTraits :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4UnitLeaderTrait)
+getUnitLeaderTraits :: Monad m => PPT m (HashMap Text HOI4UnitLeaderTrait)
 getUnitLeaderTraits = hoi4unitleadertraits <$> getHOI4Data
 
 -- | Get terrain script
-getTerrainScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getTerrainScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getTerrainScripts = hoi4terrainScripts <$> getHOI4Data
 
 -- | Get the terrain parsed
-getTerrain :: (HOI4Info g, Monad m) => PPT g m [Text]
+getTerrain :: Monad m => PPT m [Text]
 getTerrain = hoi4terrain <$> getHOI4Data
 
 -- | Get unittags script
-getUnitTagScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getUnitTagScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getUnitTagScripts = hoi4unittagScripts <$> getHOI4Data
 
 -- | Get the unittags parsed
-getUnitTag :: (HOI4Info g, Monad m) => PPT g m [Text]
+getUnitTag :: Monad m => PPT m [Text]
 getUnitTag = hoi4unittag <$> getHOI4Data
 
 -- | Get unit script
-getUnitScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getUnitScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getUnitScripts = hoi4unitScripts <$> getHOI4Data
 
 -- | Get the unit parsed
-getUnit :: (HOI4Info g, Monad m) => PPT g m [Text]
+getUnit :: Monad m => PPT m [Text]
 getUnit = hoi4unit <$> getHOI4Data
 
 -- | Get leader traits script
-getIdeologyScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getIdeologyScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getIdeologyScripts = hoi4ideologyScripts <$> getHOI4Data
 
 -- | Get the leader traits parsed
-getIdeology :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Text)
+getIdeology :: Monad m => PPT m (HashMap Text Text)
 getIdeology = hoi4ideology <$> getHOI4Data
 
 -- | Get the advisors keyed on ideatoken
-getCharToken :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Advisor)
+getCharToken :: Monad m => PPT m (HashMap Text HOI4Advisor)
 getCharToken = hoi4chartoken <$> getHOI4Data
 
 -- | Get scripted effects script
-getScriptedEffectScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptedEffectScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getScriptedEffectScripts = hoi4scriptedeffectScripts <$> getHOI4Data
 
 -- | Get the scripted effects parsed
-getScriptedEffects :: (HOI4Info g, Monad m) => PPT g m (HashMap Text GenericStatement)
+getScriptedEffects :: Monad m => PPT m (HashMap Text GenericStatement)
 getScriptedEffects = hoi4scriptedeffects <$> getHOI4Data
 
 -- | Get scripted triggers script
-getScriptedTriggerScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptedTriggerScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getScriptedTriggerScripts = hoi4scriptedtriggerScripts <$> getHOI4Data
 
 -- | Get the scripted triggers parsed
-getScriptedTriggers :: (HOI4Info g, Monad m) => PPT g m (HashMap Text GenericStatement)
+getScriptedTriggers :: Monad m => PPT m (HashMap Text GenericStatement)
 getScriptedTriggers = hoi4scriptedtriggers <$> getHOI4Data
 
 -- | Get modifier definition scripts
-getModifierDefintionScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getModifierDefintionScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getModifierDefintionScripts = hoi4modifierdefinitionScripts <$> getHOI4Data
 
 -- | Get the modifier definition  parsed
-getModifierDefinitions :: (HOI4Info g, Monad m) => PPT g m (HashMap Text ModifierDisplay)
+getModifierDefinitions :: Monad m => PPT m (HashMap Text ModifierDisplay)
 getModifierDefinitions = hoi4modifierdefinitions <$> getHOI4Data
 
 -- | Get balance of power script
-getBopScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getBopScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getBopScripts = hoi4bopScripts <$> getHOI4Data
 
 -- | Get the balance of power parsed
-getBops :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4BopRange)
+getBops :: Monad m => PPT m (HashMap Text HOI4BopRange)
 getBops = hoi4bops <$> getHOI4Data
 
 -- | Get technologies script
-getTechnologyScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getTechnologyScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getTechnologyScripts = hoi4techScripts <$> getHOI4Data
 
 -- | Get the technologies parsed
-getTechnologies :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath [HOI4Technology])
+getTechnologies :: Monad m => PPT m (HashMap FilePath [HOI4Technology])
 getTechnologies = hoi4techs <$> getHOI4Data
 
 -- | Get buildings script
-getBuildingScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getBuildingScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getBuildingScripts = hoi4buildingScripts <$> getHOI4Data
 
 -- | Get the buildings parsed
-getBuildings :: (HOI4Info g, Monad m) => PPT g m (HashMap Text HOI4Building)
+getBuildings :: Monad m => PPT m (HashMap Text HOI4Building)
 getBuildings = hoi4buildings <$> getHOI4Data
 
 -- | Get military industrial organization script
-getMioScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getMioScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getMioScripts = hoi4mioScripts <$> getHOI4Data
 
 -- | Get the name every military industrial organization, department trait
 -- and policy is known by, keyed on its token
-getMioNames :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Text)
+getMioNames :: Monad m => PPT m (HashMap Text Text)
 getMioNames = hoi4mionames <$> getHOI4Data
 
-getMioIncludes :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Text)
+getMioIncludes :: Monad m => PPT m (HashMap Text Text)
 getMioIncludes = hoi4mioincludes <$> getHOI4Data
 
 -- | Get scripted localization script
-getScriptedLocScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptedLocScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getScriptedLocScripts = hoi4scriptedlocScripts <$> getHOI4Data
 
 -- | Get the parsed scripted localizations, keyed on the name script calls
 -- each of them by
-getScriptedLoc :: (HOI4Info g, Monad m) => PPT g m (HashMap Text [HOI4ScriptedLocText])
+getScriptedLoc :: Monad m => PPT m (HashMap Text [HOI4ScriptedLocText])
 getScriptedLoc = hoi4scriptedloc <$> getHOI4Data
 
 -- | Get script constant script
-getScriptConstantScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap FilePath GenericScript)
+getScriptConstantScripts :: Monad m => PPT m (HashMap FilePath GenericScript)
 getScriptConstantScripts = hoi4scriptconstantScripts <$> getHOI4Data
 
 -- | Get the numbers script can name instead of writing out, keyed on the
 -- dotted path that names each
-getScriptConstants :: (HOI4Info g, Monad m) => PPT g m (HashMap Text Double)
+getScriptConstants :: Monad m => PPT m (HashMap Text Double)
 getScriptConstants = hoi4scriptconstants <$> getHOI4Data
 
 -- | Get the scripts that are read only to be searched for fired events
 -- and activated decisions, keyed on category
-getExtraScripts :: (HOI4Info g, Monad m) => PPT g m (HashMap String (HashMap FilePath GenericScript))
+getExtraScripts :: Monad m => PPT m (HashMap String (HashMap FilePath GenericScript))
 getExtraScripts = hoi4extraScripts <$> getHOI4Data
 
 -- | Get the lockeys
-getLocKeys :: (HOI4Info g, Monad m) => PPT g m [Text]
+getLocKeys :: Monad m => PPT m [Text]
 getLocKeys = hoi4lockeys <$> getHOI4Data
 
 -- | Get the modkeys parsed
-getModKeys :: (HOI4Info g, Monad m) => PPT g m [Text]
+getModKeys :: Monad m => PPT m [Text]
 getModKeys = hoi4modkeys <$> getHOI4Data
 
 -- | Get what the game's own documentation says of its script
-getGameDocs :: (HOI4Info g, Monad m) => PPT g m GameDocs
+getGameDocs :: Monad m => PPT m GameDocs
 getGameDocs = hoi4gamedocs <$> getHOI4Data
 
 -------------------
@@ -1031,7 +1162,7 @@ decTargetIdent dec = case (dec_targets dec, dec_target_array dec, dec_state_targ
 
 -- | Run an action knowing what the pronouns mean in the given decision's
 -- scripts: ROOT, and THIS at the top, are the taker, and FROM is the target.
-withDecisionIdents :: (HOI4Info g, Monad m) => HOI4Decision -> PPT g m a -> PPT g m a
+withDecisionIdents :: Monad m => HOI4Decision -> PPT m a -> PPT m a
 withDecisionIdents dec action = do
     cats <- getDecisioncats
     let rootIdent = ScopeValTag <$> decTakerTag cats dec
@@ -1041,7 +1172,7 @@ withDecisionIdents dec action = do
 -- | Run an action knowing what the pronouns mean in the given decision
 -- category's own scripts and text: ROOT, and THIS at the top, are the one
 -- country it can appear for, where known.
-withCategoryIdents :: (HOI4Info g, Monad m) => HOI4Decisioncat -> PPT g m a -> PPT g m a
+withCategoryIdents :: Monad m => HOI4Decisioncat -> PPT m a -> PPT m a
 withCategoryIdents cat action =
     let rootIdent = ScopeValTag <$> catTakerTag cat
     in withRootIdent rootIdent $ withThisIdent rootIdent action
@@ -1049,7 +1180,7 @@ withCategoryIdents cat action =
 -- | Run an action knowing what the pronouns mean in the given national
 -- focus's scripts and text: ROOT, and THIS at the top, are the country whose
 -- tree it belongs to, where it belongs to one.
-withFocusIdents :: (HOI4Info g, Monad m) => HOI4NationalFocus -> PPT g m a -> PPT g m a
+withFocusIdents :: Monad m => HOI4NationalFocus -> PPT m a -> PPT m a
 withFocusIdents nf action =
     let rootIdent = ScopeValTag <$> nf_country nf
     in withRootIdent rootIdent $ withThisIdent rootIdent action
@@ -1059,7 +1190,7 @@ withFocusIdents nf action =
 -- is, so an event with a single sender can name it wherever it says FROM. A
 -- source belonging to no one country in particular -- an on_action, another
 -- event's option -- keeps the sender unknown.
-eventFirerTag :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+eventFirerTag :: Monad m => Text -> PPT m (Maybe Text)
 eventFirerTag eid = do
     eventTriggers <- getEventTriggers
     case HM.lookupDefault [] eid eventTriggers of
@@ -1073,7 +1204,7 @@ eventFirerTag eid = do
 -- | The country whose script a source stands in, where the source pins it
 -- down to one: a decision only one country may take, or a focus in one
 -- country's tree.
-sourceFirerTag :: (HOI4Info g, Monad m) => HOI4Source -> PPT g m (Maybe Text)
+sourceFirerTag :: Monad m => HOI4Source -> PPT m (Maybe Text)
 sourceFirerTag src = case src of
     HOI4SrcDecComplete did _ -> decFirer did
     HOI4SrcDecRemove did _ -> decFirer did

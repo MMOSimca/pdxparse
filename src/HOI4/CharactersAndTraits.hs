@@ -20,10 +20,7 @@ import Data.Text (Text)
 import Abstract -- everything
  -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT
-                     , IsGame (..), IsGameData (..)
-                     , withCurrentFile
-                     , hoistErrors)
+import SettingsTypes (hoistErrors)
 import ParseWarnings
 import HOI4.Common -- everything
 import StatementUtils -- everything
@@ -44,8 +41,8 @@ addUnitRole role hChar
     | role `elem` cha_unit_roles hChar = hChar
     | otherwise = hChar { cha_unit_roles = cha_unit_roles hChar ++ [role] }
 
-parseHOI4Characters :: (HOI4Info g, IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Character, HashMap Text HOI4Advisor)
+parseHOI4Characters :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Character, HashMap Text HOI4Advisor)
 parseHOI4Characters scripts = do
     charmap <- keyedBy (characterKey . cha_id) <$>
         parseScriptFiles "characters"
@@ -56,8 +53,8 @@ parseHOI4Characters scripts = do
     chartokmap <- parseCharToken charmap
     return (charmap, chartokmap)
     where
-        parseCharToken :: (HOI4Info g, IsGameData (GameData g), Monad m) =>
-            HashMap Text HOI4Character ->  PPT g m (HashMap Text HOI4Advisor)
+        parseCharToken :: Monad m =>
+            HashMap Text HOI4Character ->  PPT m (HashMap Text HOI4Advisor)
         parseCharToken chas = do
             let chaselem = HM.elems chas
                 chastoken = mapMaybe (\c -> case cha_advisor c of
@@ -69,8 +66,8 @@ parseHOI4Characters scripts = do
             return $ HM.fromList $ concat chastoken
         advisorNamed a c = a { adv_cha_name = cha_name c,adv_cha_id = cha_id c, adv_cha_portrait = cha_portrait c}
 
-character :: (HOI4Info g, IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4Character))
+character :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4Character))
 character = onTopLevelCompound "character" $ \id parts ->
     withCurrentFile $ \file -> do
         locname <- wikifyLocColours <$> getGameL10n id
@@ -78,8 +75,8 @@ character = onTopLevelCompound "character" $ \id parts ->
                             (Just (newHOI4Character id locname file))
                             parts
 
-characterAddSection :: (HOI4Info g, MonadError Text m) =>
-    Maybe HOI4Character -> GenericStatement -> PPT g m (Maybe HOI4Character)
+characterAddSection :: MonadError Text m =>
+    Maybe HOI4Character -> GenericStatement -> PPT m (Maybe HOI4Character)
 characterAddSection Nothing _ = return Nothing
 characterAddSection hChar stmt
     = sequence (characterAddSection' <$> hChar <*> pure stmt)
@@ -174,11 +171,11 @@ traitFromArray stmt = warn (UnknownSection "character trait array" stmt) Nothing
 
 newAI :: HOI4Advisor
 newAI = HOI4Advisor "" "" "" "" Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing True ""
-getAdvinfo :: forall g m. (HOI4Info g, Monad m) => HOI4Character ->
-    [GenericStatement] -> PPT g m HOI4Advisor
+getAdvinfo :: forall m. Monad m => HOI4Character ->
+    [GenericStatement] -> PPT m HOI4Advisor
 getAdvinfo cha = foldM addLine newAI
     where
-        addLine :: HOI4Advisor -> GenericStatement -> PPT g m HOI4Advisor
+        addLine :: HOI4Advisor -> GenericStatement -> PPT m HOI4Advisor
         addLine ai [pdx| slot = $txt |] = return ai { adv_advisor_slot = txt }
         addLine ai [pdx| idea_token = $txt |] = return ai { adv_idea_token = txt}
         addLine ai [pdx| on_add = %rhs |] = case rhs of
@@ -230,8 +227,8 @@ getAdvinfo cha = foldM addLine newAI
             | GenericRhs "yes" [] <- rhs = return ai { adv_can_be_fired = False }
         addLine ai stmt = warn (UnknownSection "advisor info" stmt) $ return ai
 
-parseHOI4CountryLeaderTraits :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4CountryLeaderTrait)
+parseHOI4CountryLeaderTraits :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4CountryLeaderTrait)
 parseHOI4CountryLeaderTraits scripts = keyedBy clt_id <$>
     parseScriptFiles "country leader traits"
         (mapM parseHOI4CountryLeaderTrait . concatMap (\case
@@ -239,8 +236,8 @@ parseHOI4CountryLeaderTraits scripts = keyedBy clt_id <$>
             _ -> []))
         scripts
 
-parseHOI4CountryLeaderTrait :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4CountryLeaderTrait))
+parseHOI4CountryLeaderTrait :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4CountryLeaderTrait))
 parseHOI4CountryLeaderTrait [pdx| $id = @effects |]
     = withCurrentFile $ \file -> do
         mlocid <- fmap wikifyLocColours <$> getGameL10nIfPresent id
@@ -279,8 +276,8 @@ parseHOI4CountryLeaderTrait [pdx| $id = @effects |]
             clt { clt_modifier = Just (oldmod ++ [stmt]) }
 parseHOI4CountryLeaderTrait stmt = rejectForm "country leader trait" stmt
 
-parseHOI4UnitLeaderTraits :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4UnitLeaderTrait)
+parseHOI4UnitLeaderTraits :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4UnitLeaderTrait)
 parseHOI4UnitLeaderTraits scripts = keyedBy ult_id <$>
     parseScriptFiles "unit leader traits"
         (mapM parseHOI4UnitLeaderTrait . concatMap (\case
@@ -288,8 +285,8 @@ parseHOI4UnitLeaderTraits scripts = keyedBy ult_id <$>
             _ -> []))
         scripts
 
-parseHOI4UnitLeaderTrait :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4UnitLeaderTrait))
+parseHOI4UnitLeaderTrait :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4UnitLeaderTrait))
 parseHOI4UnitLeaderTrait [pdx| $id = @effects |]
     = withCurrentFile $ \file -> do
         mlocid <- fmap wikifyLocColours <$> getGameL10nIfPresent id

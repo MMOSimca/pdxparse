@@ -9,11 +9,10 @@ module HOI4.Common (
 import Abstract (GenericScript, GenericStatement)
 import Doc (Doc)
 import HOI4.Messages (Lines, StatementHandler)
-import SettingsTypes (PPT)
-import HOI4.Types (HOI4Info, NegationSupport)
+import HOI4.Types (PPT, NegationSupport)
 
-ppScript :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Doc
-ppScriptAt :: (HOI4Info g, Monad m) => Int -> GenericScript -> PPT g m Doc
-ppMany :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Lines
-ppOne :: (HOI4Info g, Monad m) => StatementHandler g m
-negationSupport :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m NegationSupport
+ppScript :: Monad m => GenericScript -> PPT m Doc
+ppScriptAt :: Monad m => Int -> GenericScript -> PPT m Doc
+ppMany :: Monad m => GenericScript -> PPT m Lines
+ppOne :: Monad m => StatementHandler m
+negationSupport :: Monad m => GenericStatement -> PPT m NegationSupport

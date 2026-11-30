@@ -30,13 +30,12 @@ import qualified Text.PrettyPrint.Leijen.Text as PP
 
 import qualified Doc
 import FileIO (Feature (..), writeFeatures)
-import SettingsTypes (PPT)
 import HOI4.Common (handlerNames)
 import HOI4.ModifierTable (modifiersTable)
 import HOI4.Types -- everything
 
 -- | Write the coverage report, if the game has documentation to report on.
-writeHOI4Coverage :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4Coverage :: MonadIO m => PPT m ()
 writeHOI4Coverage = do
     docs <- getGameDocs
     let documented = not (null (docTriggers docs) && null (docEffects docs)

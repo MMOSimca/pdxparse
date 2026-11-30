@@ -42,7 +42,8 @@ import Text.PrettyPrint.Leijen.Text (Doc)
 import qualified Text.PrettyPrint.Leijen.Text as PP
 
 import Abstract -- everything
-import SettingsTypes (Settings (..), IsGameData (..), GameData, PPT, hoistExceptions)
+import SettingsTypes (Settings (..), hoistExceptions)
+import HOI4.Types (getSettings, PPT)
 import Data.List (intercalate)
 
 -- | Read a file as Text. Unfortunately script files use several incompatible
@@ -194,16 +195,16 @@ data ConsolidatedFeature a = ConsolidatedFeature
 -- written to and every feature belonging in it, in no particular order.
 -- 'Nothing' means the file has nothing to say -- e.g. everything in it is
 -- debug-only -- and is not written at all.
-type ConsolidationRender g m a =
-    FilePath -> [ConsolidatedFeature a] -> PPT g (ExceptT Text m) (Maybe Doc)
+type ConsolidationRender m a =
+    FilePath -> [ConsolidatedFeature a] -> PPT (ExceptT Text m) (Maybe Doc)
 
 -- | How 'writeFeaturesWith' should build consolidated @_all.txt@ files. The
 -- constructor says where each one goes; the function it carries decides
 -- everything about what goes in it.
-data Consolidation g m a
-    = ConsolidateHere (ConsolidationRender g m a)
+data Consolidation m a
+    = ConsolidateHere (ConsolidationRender m a)
         -- ^ One file per feature folder, named after that folder.
-    | ConsolidateInParent (ConsolidationRender g m a)
+    | ConsolidateInParent (ConsolidationRender m a)
         -- ^ One file in the parent of each feature folder, named after the
         -- parent, holding the features of all of its subfolders. For features
         -- written into a subfolder per group -- decisions, in a folder per
@@ -212,12 +213,11 @@ data Consolidation g m a
 
 -- | Given a list of features, present them and output to the appropriate files
 -- under the directory @./output@.
-writeFeatures :: (IsGameData (GameData g), MonadIO m) =>
+writeFeatures :: MonadIO m =>
     Text -- ^ Name of feature (e.g. "idea groups")
         -> [Feature a]
-        -> (a -> PPT g (ExceptT Text m) Doc) -- ^ Rendering function
-        -- PPT g (ExceptT Text IO) = StateT Settings (ReaderT GameState (ExceptT Text IO))
-        -> PPT g m ()
+        -> (a -> PPT (ExceptT Text m) Doc) -- ^ Rendering function
+        -> PPT m ()
 writeFeatures featureName features pprint =
     writeFeaturesWith featureName features pprint Nothing
 
@@ -225,12 +225,12 @@ writeFeatures featureName features pprint =
 -- consolidated @\<dirname\>_all.txt@ files holding every feature of a
 -- directory sorted by id, with wiki headers so the page gets a table of
 -- contents when put on the wiki.
-writeFeaturesWith :: (IsGameData (GameData g), MonadIO m) =>
+writeFeaturesWith :: MonadIO m =>
     Text -- ^ Name of feature (e.g. "idea groups")
         -> [Feature a]
-        -> (a -> PPT g (ExceptT Text m) Doc) -- ^ Rendering function
-        -> Maybe (Consolidation g m a) -- ^ Whether and how to consolidate
-        -> PPT g m ()
+        -> (a -> PPT (ExceptT Text m) Doc) -- ^ Rendering function
+        -> Maybe (Consolidation m a) -- ^ Whether and how to consolidate
+        -> PPT m ()
 writeFeaturesWith featureName features pprint mconsolidate = do
     gamefoldr <- gets (gameOrModFolder . getSettings)
     efeatures_pathed_pp'd <- forM features $ \feature ->

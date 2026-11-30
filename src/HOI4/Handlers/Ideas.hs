@@ -27,8 +27,8 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, concatMapM, getGameInterfaceNamed
-                     , getGameInterfaceIfPresent, LocArg (..))
+import SettingsTypes (concatMapM, LocArg (..))
+import HOI4.GameL10n (getGameInterfaceNamed, getGameInterfaceIfPresent)
 
 import {-# SOURCE #-} HOI4.Common (ppOne)
 import HOI4.GameTextTable (Slot (..))
@@ -47,7 +47,7 @@ import HOI4.Handlers.Modifiers (handleModifier, handleResearchBonus, handleTarge
 -- slots of a kind are filled. An advisor, a theorist and the rest are all ideas
 -- as far as script is concerned, so this is how it asks how many of them a
 -- country has taken on.
-amountTakenIdeas :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+amountTakenIdeas :: forall m. Monad m => StatementHandler m
 amountTakenIdeas stmt@[pdx| %_ = @scr |] = case foldl' addLine (Nothing, []) scr of
     (Just (comp, amt), slots@(_:_)) -> do
         slotlocs <- traverse getGameL10n slots
@@ -70,12 +70,12 @@ amountTakenIdeas stmt = preStatement stmt
 -- handle idea --
 -----------------
 
-handleSwapIdeas :: forall g m. (HOI4Info g, Monad m) =>
-        StatementHandler g m
+handleSwapIdeas :: forall m. Monad m =>
+        StatementHandler m
 handleSwapIdeas stmt@[pdx| %_ = @scr |]
     = pp_si (parseTA "add_idea" "remove_idea" scr)
     where
-        pp_si :: TextAtom -> PPT g m Lines
+        pp_si :: TextAtom -> PPT m Lines
         pp_si ta = case (ta_what ta, ta_atom ta) of
             (Just what, Just atom) -> do
                 add_loc <- handleIdeaWithEffects True what
@@ -106,11 +106,11 @@ handleSwapIdeas stmt = preStatement stmt
 -- | Write out one idea from what 'handleIdea' found of it: the message, with
 -- the idea's effect box under it where it has one. 'Nothing' falls back to the
 -- raw statement.
-ppIdeaMsg :: (HOI4Info g, Monad m) =>
+ppIdeaMsg :: Monad m =>
     (Text -> Text -> Text -> Text -> ScriptMessage)
     -> GenericStatement
     -> Maybe (Text, Text, Text, Text, Maybe Lines)
-    -> PPT g m Lines
+    -> PPT m Lines
 ppIdeaMsg _ stmt Nothing = preStatement stmt
 ppIdeaMsg msg _ (Just (category, ideaIcon, ideaKey, idea_loc, meffectbox)) = do
     idmsg <- msgToPP $ msg category ideaIcon ideaKey idea_loc
@@ -141,11 +141,11 @@ newTI :: TimedIdea
 newTI = TimedIdea Nothing Nothing Nothing InDays
 
 -- | Handler for @add_timed_idea@ and @modify_timed_idea@.
-handleTimedIdeas :: forall g m. (HOI4Info g, Monad m) =>
+handleTimedIdeas :: forall m. Monad m =>
         (Text -> Text -> Text -> Text -> Double -> ScriptMessage) -- ^ Message constructor for a run of days
         -> (Text -> Text -> Text -> Text -> Double -> ScriptMessage) -- ^ Message constructor for a run of months
         -> (Text -> Text -> Text -> Text -> Text -> Text -> ScriptMessage) -- ^ Message constructor for a run held in a variable, told the unit it is counted in
-        -> StatementHandler g m
+        -> StatementHandler m
 handleTimedIdeas msgdays msgmonths msgvar stmt@[pdx| %_ = @scr |]
     = case (ti_idea ti, mrun) of
         (Just what, Just msg) -> ppIdeaMsg msg stmt =<< handleIdea True what
@@ -173,29 +173,29 @@ handleTimedIdeas msgdays msgmonths msgvar stmt@[pdx| %_ = @scr |]
             _ -> Nothing
 handleTimedIdeas _ _ _ stmt = preStatement stmt
 
-handleIdeas :: forall g m. (HOI4Info g, Monad m) =>
+handleIdeas :: forall m. Monad m =>
     Bool ->
     (Text -> Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 handleIdeas addIdea = ideasAtom addIdea . Just
 
 -- | As 'handleIdeas' for @has_idea@, which the game-text table words for the one
 -- idea it names. Script does not write it over several ideas at once, and where
 -- it does, the statement is written as script.
-tabledIdeas :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledIdeas :: Monad m => StatementHandler m
 tabledIdeas = ideasAtom False Nothing
 
-ideasAtom :: forall g m. (HOI4Info g, Monad m) =>
+ideasAtom :: forall m. Monad m =>
     Bool ->
     Maybe (Text -> Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 ideasAtom addIdea mmsg stmt@[pdx| $lhs = %idea |] = case idea of
     CompoundRhs ideas
         | length ideas == 1 -> ideaLine (mconcat $ map getbareidea ideas)
         | Just msg <- mmsg -> ownLines (facts []) $ do
             ideashandle <- mapM (handleIdea addIdea . getbareidea) ideas
             let ideashandled = catMaybes ideashandle
-                ideasmsgd :: [(Text, Text, Text, Text, Maybe Lines)] -> PPT g m [Lines]
+                ideasmsgd :: [(Text, Text, Text, Text, Maybe Lines)] -> PPT m [Lines]
                 ideasmsgd ihs = mapM (\ih ->
                         let (category, ideaIcon, ideaKey, idea_loc, effectbox) = ih in
                         return (Line (msg category ideaIcon ideaKey idea_loc) [] : fromMaybe [] effectbox)
@@ -208,7 +208,7 @@ ideasAtom addIdea mmsg stmt@[pdx| $lhs = %idea |] = case idea of
     where
         -- The game words an idea by the category it is filed under, and the
         -- wiki names it by its picture and name.
-        ideaLine :: Text -> PPT g m Lines
+        ideaLine :: Text -> PPT m Lines
         ideaLine name = do
             mslot <- ideaSlot name
             mfound <- handleIdea addIdea name
@@ -227,9 +227,9 @@ getbareidea (StatementBare (GenericLhs e [])) = e
 getbareidea [pdx| idea = $e |] = e
 getbareidea _ = "<!-- Check Script -->"
 
-handleIdea :: (HOI4Info g, Monad m) =>
+handleIdea :: Monad m =>
         Bool -> Text ->
-           PPT g m (Maybe (Text, Text, Text, Text, Maybe Lines))
+           PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
 handleIdea = handleIdea' False
 
 -- | As 'handleIdea', for an idea named for what it grants rather than to say
@@ -237,15 +237,15 @@ handleIdea = handleIdea' False
 -- while a designer or a company is usually only named -- but where one is
 -- swapped for an improved version, what the new one grants is the whole of what
 -- the swap does, so it is written out whatever kind of idea it is.
-handleIdeaWithEffects :: (HOI4Info g, Monad m) =>
+handleIdeaWithEffects :: Monad m =>
         Bool -> Text ->
-           PPT g m (Maybe (Text, Text, Text, Text, Maybe Lines))
+           PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
 handleIdeaWithEffects = handleIdea' True
 
 -- | The category an idea is filed under, or the slot an advisor's idea fills,
 -- as script names them, which is what the game picks its words for the idea
 -- by. The idea is found the way 'handleIdea' finds it.
-ideaSlot :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+ideaSlot :: Monad m => Text -> PPT m (Maybe Text)
 ideaSlot ide = do
     ides <- getIdeas
     charto <- getCharToken
@@ -259,9 +259,9 @@ lookupAnyCase :: Text -> HM.HashMap Text v -> Maybe v
 lookupAnyCase name table = HM.lookup name table <|>
     listToMaybe [v | (k, v) <- HM.toList table, T.toLower k == T.toLower name]
 
-handleIdea' :: (HOI4Info g, Monad m) =>
+handleIdea' :: Monad m =>
         Bool -> Bool -> Text ->
-           PPT g m (Maybe (Text, Text, Text, Text, Maybe Lines))
+           PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
 handleIdea' always addIdea ide = do
     ides <- getIdeas
     charto <- getCharToken
@@ -306,7 +306,7 @@ handleIdea' always addIdea ide = do
                 return $ Just (slot, "", namekey, name_loc, Nothing)
 
 -- | The picture the game shows an idea with, falling back on the generic one.
-getIdeaIcon :: (HOI4Info g, Monad m) => HOI4Idea -> PPT g m Text
+getIdeaIcon :: Monad m => HOI4Idea -> PPT m Text
 getIdeaIcon iidea = do
     micon <- getGameInterfaceIfPresent ("GFX_idea_" <> id_id iidea)
     case micon of
@@ -317,14 +317,14 @@ getIdeaIcon iidea = do
 -- files gets the same effect box as one that is handed out for good; an advisor
 -- has no such box, since their entry holds little beyond their name and the
 -- trait that comes with the post.
-showIdea :: (HOI4Info g, Monad m) => StatementHandler g m
+showIdea :: Monad m => StatementHandler m
 showIdea stmt = either id id <$> shownIdea stmt
 
 -- | As 'showIdea', saying which way the idea is shown: on the left as an effect
 -- box, which is a block in its own right, and on the right as lines of a list.
 -- Under a heading announcing the idea's slot the two do not stand alike.
-shownIdea :: (HOI4Info g, Monad m) =>
-    GenericStatement -> PPT g m (Either Lines Lines)
+shownIdea :: Monad m =>
+    GenericStatement -> PPT m (Either Lines Lines)
 shownIdea stmt@[pdx| %_ = $idea |] = do
     ides <- getIdeas
     charto <- getCharToken
@@ -347,7 +347,7 @@ shownIdea stmt = Left <$> preStatement stmt
 -- the post grants under them. Which of the modifiers the trait rather than the
 -- advisor's own entry supplies is of no interest on the wiki, so they are shown
 -- as one list.
-showAdvisor :: (HOI4Info g, Monad m) => Text -> HOI4Advisor -> PPT g m Lines
+showAdvisor :: Monad m => Text -> HOI4Advisor -> PPT m Lines
 showAdvisor token adv = do
     let traits = fromMaybe [] (adv_traits adv)
     mloc <- getGameL10nIfPresent (adv_cha_name adv)
@@ -361,7 +361,7 @@ showAdvisor token adv = do
     return [Line (MsgShowAdvisor name_loc token (T.intercalate ", " traitlocs))
                 (traitmsg ++ modmsg ++ resmsg)]
 
-modmessage :: forall g m. (HOI4Info g, Monad m) => HOI4Idea -> Text -> Text -> Text -> PPT g m Lines
+modmessage :: forall m. Monad m => HOI4Idea -> Text -> Text -> Text -> PPT m Lines
 modmessage iidea idea_loc ideaKey ideaIcon = do
         do
             ideaDesc <- case id_desc_loc iidea of

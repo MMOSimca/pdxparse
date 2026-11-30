@@ -35,16 +35,12 @@ import qualified Data.Text as T
 import Abstract -- everything
  -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT
-                     , IsGame (..), IsGameData (..), IsGameState (..)
-
-                     , withCurrentFile
-                     , hoistErrors)
+import SettingsTypes (hoistErrors)
 import ParseWarnings
 import HOI4.Common -- everything
 import StatementUtils -- everything
 import HOI4.ModifierTable (modifiersTable)
-import HOI4.Messages (ScriptMessage (..), ModifierDisplay, modYesNo, modNoYes)
+import HOI4.Messages (ScriptMessage (..), modYesNo, modNoYes)
 
 newHOI4CountryHistory :: Maybe Text -> Text -> HOI4CountryHistory
 newHOI4CountryHistory cosmetic chtag = HOI4CountryHistory chtag chtag cosmetic
@@ -52,9 +48,9 @@ newHOI4CountryHistory cosmetic chtag = HOI4CountryHistory chtag chtag cosmetic
 -- | What the country history says about each country: which party rules it, and
 -- alongside that the value every variable the history writes to starts the game
 -- holding. The two are read off the same files in the one pass over them.
-parseHOI4CountryHistory :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
+parseHOI4CountryHistory :: Monad m =>
     HashMap String GenericScript
-        -> PPT g m (HashMap Text HOI4CountryHistory, HashMap Text Double)
+        -> PPT m (HashMap Text HOI4CountryHistory, HashMap Text Double)
 parseHOI4CountryHistory scripts = (, initialVariables) . keyedBy chTag <$>
     parseScriptFiles "country history"
         (\scr -> case (cosmeticTag scr, concatMap mapHisto scr) of
@@ -121,8 +117,8 @@ parseHOI4CountryHistory scripts = (, initialVariables) . keyedBy chTag <$>
         plainAssignment [pdx| $v = !n |] = Just (v, n)
         plainAssignment _ = Nothing
 
-processPolitics :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    Maybe Text -> GenericStatement -> PPT g m (Either Text (Maybe HOI4CountryHistory))
+processPolitics :: MonadError Text m =>
+    Maybe Text -> GenericStatement -> PPT m (Either Text (Maybe HOI4CountryHistory))
 processPolitics cosmetic = onTopLevelCompound "set_politics" $ \_ parts ->
     withCurrentFile $ \file -> do
         let chtag = T.pack $ take 3 $ takeFileName file
@@ -130,8 +126,8 @@ processPolitics cosmetic = onTopLevelCompound "set_politics" $ \_ parts ->
                             (Just (newHOI4CountryHistory cosmetic chtag))
                             parts
 
-processPoliticsAddSection :: (IsGameState (GameState g), MonadError Text m) =>
-    Maybe HOI4CountryHistory -> GenericStatement -> PPT g m (Maybe HOI4CountryHistory)
+processPoliticsAddSection :: MonadError Text m =>
+    Maybe HOI4CountryHistory -> GenericStatement -> PPT m (Maybe HOI4CountryHistory)
 processPoliticsAddSection Nothing _ = return Nothing
 processPoliticsAddSection cohi stmt
     = sequence (processPoliticsAddSection' <$> cohi <*> pure stmt)
@@ -152,8 +148,8 @@ processPoliticsAddSection cohi stmt
 -- terrain --
 -------------
 
-parseHOI4Terrain :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m [Text]
+parseHOI4Terrain :: Monad m =>
+    HashMap String GenericScript -> PPT m [Text]
 parseHOI4Terrain scripts = flattened <$>
     parseScriptFiles "terrain" (mapM processTerrain . concatMap getcat) scripts
     where
@@ -161,16 +157,16 @@ parseHOI4Terrain scripts = flattened <$>
             [pdx| categories = @cat |] -> cat
             _ -> []
 
-processTerrain :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe Text))
+processTerrain :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe Text))
 processTerrain = onTopLevelCompound "terrain" $ \id _ -> return (Right (Just id))
 
 ----------------
 -- ideologies --
 ----------------
 
-parseHOI4Ideology :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text Text)
+parseHOI4Ideology :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text Text)
 parseHOI4Ideology scripts = mkIdeoMap . flattened <$>
     parseScriptFiles "ideology" (mapM processIdeology . concatMap getideo) scripts
     where
@@ -185,8 +181,8 @@ parseHOI4Ideology scripts = mkIdeoMap . flattened <$>
             [pdx| ideologies = @cat |] -> cat
             _ -> []
 
-processIdeology :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe (Text,[Text])))
+processIdeology :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe (Text,[Text])))
 processIdeology = onTopLevelCompound "ideology" $ \id parts -> do
     let subideos = concat $ mapMaybe (\case
             [pdx| types = @scr |] -> Just $ mapMaybe getsubs scr
@@ -201,8 +197,8 @@ processIdeology = onTopLevelCompound "ideology" $ \id parts -> do
 -- scripted_<> --
 -----------------
 
-parseHOI4Effects :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text GenericStatement)
+parseHOI4Effects :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text GenericStatement)
 parseHOI4Effects scripts = HM.fromList . flattened <$>
     parseScriptFiles "scripted effects" (mapM parseHOI4Effect . concatMap onlyscripts) scripts
     where
@@ -210,14 +206,14 @@ parseHOI4Effects scripts = HM.fromList . flattened <$>
             stmt@[pdx| %_ = @_|] -> [stmt]
             _ -> []
 
-parseHOI4Effect :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe (Text, GenericStatement)))
+parseHOI4Effect :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe (Text, GenericStatement)))
 parseHOI4Effect stmt = onTopLevelCompound "scripted effect"
     (\id _ -> return (Right (Just (id , stmt))))
     stmt
 
-parseHOI4Triggers :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text GenericStatement)
+parseHOI4Triggers :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text GenericStatement)
 parseHOI4Triggers scripts = HM.fromList . flattened <$>
     parseScriptFiles "scripted triggers" (mapM parseHOI4Trigger . concatMap onlyscripts) scripts
     where
@@ -225,8 +221,8 @@ parseHOI4Triggers scripts = HM.fromList . flattened <$>
             stmt@[pdx| %_ = @_|] -> [stmt]
             _ -> []
 
-parseHOI4Trigger :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe (Text, GenericStatement)))
+parseHOI4Trigger :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe (Text, GenericStatement)))
 parseHOI4Trigger stmt = onTopLevelCompound "scripted trigger"
     (\id _ -> return (Right (Just (id , stmt))))
     stmt
@@ -235,8 +231,8 @@ parseHOI4Trigger stmt = onTopLevelCompound "scripted trigger"
 -- Balance of power rangers --
 ------------------------------
 
-parseHOI4BopRanges :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4BopRange)
+parseHOI4BopRanges :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4BopRange)
 parseHOI4BopRanges scripts = keyedBy bop_id <$>
     parseScriptFiles "bop ranges" (mapM parseHOI4BopRange . concatMap getRanges) scripts
     where
@@ -249,8 +245,8 @@ parseHOI4BopRanges scripts = keyedBy bop_id <$>
                 scrs
             _ -> []
 
-parseHOI4BopRange :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement ->PPT g m (Either Text (Maybe HOI4BopRange))
+parseHOI4BopRange :: MonadError Text m =>
+    GenericStatement ->PPT m (Either Text (Maybe HOI4BopRange))
 parseHOI4BopRange stmt@[pdx| range = @scr |]
     = withCurrentFile $ \file ->
         let bop = foldl' addSection (HOI4BopRange {
@@ -279,8 +275,8 @@ parseHOI4BopRange stmt = rejectForm "bop range" stmt
 
 -- Modifier Definitions
 
-parseHOI4ModifierDefinitions :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text ModifierDisplay)
+parseHOI4ModifierDefinitions :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text ModifierDisplay)
 parseHOI4ModifierDefinitions scripts = mkModDefMap . flattened <$>
     parseScriptFiles "modifier definitions" (mapM parseHOI4ModifierDefinition . concatMap onlyscripts) scripts
     where
@@ -300,8 +296,8 @@ data ModDef = ModDef
 newMDF :: ModDef
 newMDF = ModDef "<!--Check Script-->" "<!--Check Script-->" 0 Nothing
 
-parseHOI4ModifierDefinition :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe ModifierDisplay))
+parseHOI4ModifierDefinition :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe ModifierDisplay))
 parseHOI4ModifierDefinition = onTopLevelCompound "modifier definition" $ \id parts -> do
     let mdefdata = getscrmess id =<< foldM addSection newMDF parts
     return $ Right mdefdata
@@ -343,7 +339,7 @@ parseHOI4ModifierDefinition = onTopLevelCompound "modifier definition" $ \id par
 -- | The modifier localization keys that read as headings (all-caps), in the
 -- order the given key list puts them; 'HOI4.Handlers.Modifiers.sortmods' sorts
 -- modifier blocks by them.
-parseHOI4LocKeys :: Monad m => [Text] -> PPT g m [Text]
+parseHOI4LocKeys :: Monad m => [Text] -> PPT m [Text]
 parseHOI4LocKeys order = return $ map fst (sortOn (\x -> elemIndex (snd x) order) . filter (modchk . snd) . HM.toList . HM.map (\(loc,_,_) -> loc) $ modifiersTable)
     where modchk = T.all (\xs -> isUpper xs || not (isAlphaNum xs))
 
@@ -359,8 +355,8 @@ parseHOI4LocKeys order = return $ map fst (sortOn (\x -> elemIndex (snd x) order
 --
 -- The spawn points share the file with the buildings -- a @dam_spawn@ sits
 -- next to the @dam@ -- and are told apart by the @type@ line only they have.
-parseHOI4Buildings :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Building)
+parseHOI4Buildings :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Building)
 parseHOI4Buildings scripts = return $ HM.unions
     [ HM.fromList [(bld_id bld, bld) | bld <- mapMaybe (building sourceFile) (concatMap named scr)]
     | (sourceFile, scr) <- HM.toList scripts ]
@@ -390,8 +386,8 @@ parseHOI4Buildings scripts = return $ HM.unions
 -- and only their entry says which key to use.
 -- Alongside the names, the archetype each organization is built out of, which
 -- is the only thing that says what kind of manufacturer it is.
-parseHOI4MioNames :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text Text, HashMap Text Text)
+parseHOI4MioNames :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text Text, HashMap Text Text)
 parseHOI4MioNames scripts = return (HM.unions (map organization orgs), HM.unions (map archetype orgs))
     where
         orgs = concat (HM.elems scripts)
@@ -436,8 +432,8 @@ parseHOI4MioNames scripts = return (HM.unions (map organization orgs), HM.unions
 --
 -- The texts are kept in the order they are written, since that is the order the
 -- game tries them in and the last of them is usually the one it settles on.
-parseHOI4ScriptedLoc :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text [HOI4ScriptedLocText])
+parseHOI4ScriptedLoc :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text [HOI4ScriptedLocText])
 parseHOI4ScriptedLoc scripts = return $ HM.fromList
     (mapMaybe definedText (concat (HM.elems scripts)))
     where
@@ -457,8 +453,8 @@ parseHOI4ScriptedLoc scripts = return $ HM.fromList
             [key | [pdx| localization_key = $key |] <- txt]
             ++ [key | [pdx| localization_key = ?key |] <- txt]
 
-parseHOI4ScriptConstants :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text Double)
+parseHOI4ScriptConstants :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text Double)
 parseHOI4ScriptConstants scripts = return $ HM.fromList
     (concatMap (constant "") (concat (HM.elems scripts)))
     where

@@ -3,23 +3,24 @@ Module      : HOI4.Settings
 Description : Interface for Hearts of Iron IV backend
 -}
 module HOI4.Settings (
-        HOI4 (..)
+        runWithInitState
+    ,   readHOI4Scripts, parseHOI4Scripts, writeHOI4Scripts
     ,   module HOI4.Types
     ) where
 
 import Debug.Trace (trace)
 
-import Control.Monad (join, when, forM, forM_, filterM, void, unless)
+import Control.Monad (when, forM, forM_, filterM, void, unless)
 import Control.Monad.Trans (MonadIO (..), liftIO)
-import Control.Monad.Reader (MonadReader (..), ReaderT (..), asks)
-import Control.Monad.State (MonadState (..), StateT (..), modify, gets)
+import Control.Monad.Reader (ReaderT (..))
+import Control.Monad.State (StateT (..), modify, gets)
 
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust)
 
 import Language.Haskell.TH.Syntax (nameBase)
 
@@ -31,10 +32,8 @@ import Abstract -- everything
 import FileIO (buildPath, readScript)
 import ParseWarnings (ParseWarning (..), warnM)
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..)
-                     , IsGame (..), IsGameData (..), IsGameState (..)
-                     , getGameL10nRaw
-                     , safeIndex, safeLast)
+import SettingsTypes (Settings (..))
+import HOI4.GameL10n (getGameL10nRaw)
 import HOI4.Types -- everything
 import HOI4.Localization
 import HOI4.GameTextCitations (Citation (..), Relation (..), citations)
@@ -98,166 +97,97 @@ fixLocalization s =
         else
             trace "Warning: fixLocalization hack for CHI/PRC in HOI4/Settings.hs no longer needed!" s
 
--- | HOI4 game type. This is only interesting for its instances.
-data HOI4 = HOI4
-instance IsGame HOI4 where
-    readScripts  = readHOI4Scripts
-    parseScripts = parseHOI4Scripts
-    writeScripts = writeHOI4Scripts
-    data GameData HOI4 = HOI4D { hoi4d :: HOI4Data }
-    data GameState HOI4 = HOI4S { hoi4s :: HOI4State }
-    runWithInitState HOI4 settings st =
-        void (runReaderT
-                (runStateT st (HOI4D $ HOI4Data {
-                    hoi4settings = fixLocalization settings
-                ,   hoi4events = HM.empty
-                ,   hoi4eventScripts = HM.empty
-                ,   hoi4decisioncatScripts = HM.empty
-                ,   hoi4decisioncats = HM.empty
-                ,   hoi4decisions = HM.empty
-                ,   hoi4decisionScripts = HM.empty
-                ,   hoi4ideas = HM.empty
-                ,   hoi4ideaScripts = HM.empty
-                ,   hoi4opmods = HM.empty
-                ,   hoi4opmodScripts = HM.empty
-                ,   hoi4eventTriggers = HM.empty
-                ,   hoi4decisionTriggers = HM.empty
-                ,   hoi4onactionsScripts = HM.empty
-                ,   hoi4dynamicmodifiers = HM.empty
-                ,   hoi4dynamicmodifierScripts = HM.empty
-                ,   hoi4modifiers = HM.empty
-                ,   hoi4modifierScripts = HM.empty
-                ,   hoi4nationalfocusScripts = HM.empty
-                ,   hoi4nationalfocus = HM.empty
-                ,   hoi4countryHistory = HM.empty
-                ,   hoi4initialvariables = HM.empty
-                ,   hoi4countryHistoryScripts = HM.empty
-                ,   hoi4characterScripts = HM.empty
-                ,   hoi4characters = HM.empty
-                ,   hoi4countryleadertraitScripts = HM.empty
-                ,   hoi4countryleadertraits = HM.empty
-                ,   hoi4unitleadertraitScripts = HM.empty
-                ,   hoi4unitleadertraits = HM.empty
-                ,   hoi4terrainScripts = HM.empty
-                ,   hoi4terrain = []
-                ,   hoi4unittagScripts = HM.empty
-                ,   hoi4unittag = []
-                ,   hoi4unitScripts = HM.empty
-                ,   hoi4unit = []
-                ,   hoi4ideologyScripts = HM.empty
-                ,   hoi4ideology = HM.empty
-                ,   hoi4chartoken = HM.empty
+-- | Run an action over the game, starting with nothing read from its files.
+runWithInitState :: Settings -> PPT IO () -> IO ()
+runWithInitState settings st =
+    void (runReaderT
+            (runStateT st (HOI4Data {
+                hoi4settings = fixLocalization settings
+            ,   hoi4events = HM.empty
+            ,   hoi4eventScripts = HM.empty
+            ,   hoi4decisioncatScripts = HM.empty
+            ,   hoi4decisioncats = HM.empty
+            ,   hoi4decisions = HM.empty
+            ,   hoi4decisionScripts = HM.empty
+            ,   hoi4ideas = HM.empty
+            ,   hoi4ideaScripts = HM.empty
+            ,   hoi4opmods = HM.empty
+            ,   hoi4opmodScripts = HM.empty
+            ,   hoi4eventTriggers = HM.empty
+            ,   hoi4decisionTriggers = HM.empty
+            ,   hoi4onactionsScripts = HM.empty
+            ,   hoi4dynamicmodifiers = HM.empty
+            ,   hoi4dynamicmodifierScripts = HM.empty
+            ,   hoi4modifiers = HM.empty
+            ,   hoi4modifierScripts = HM.empty
+            ,   hoi4nationalfocusScripts = HM.empty
+            ,   hoi4nationalfocus = HM.empty
+            ,   hoi4countryHistory = HM.empty
+            ,   hoi4initialvariables = HM.empty
+            ,   hoi4countryHistoryScripts = HM.empty
+            ,   hoi4characterScripts = HM.empty
+            ,   hoi4characters = HM.empty
+            ,   hoi4countryleadertraitScripts = HM.empty
+            ,   hoi4countryleadertraits = HM.empty
+            ,   hoi4unitleadertraitScripts = HM.empty
+            ,   hoi4unitleadertraits = HM.empty
+            ,   hoi4terrainScripts = HM.empty
+            ,   hoi4terrain = []
+            ,   hoi4unittagScripts = HM.empty
+            ,   hoi4unittag = []
+            ,   hoi4unitScripts = HM.empty
+            ,   hoi4unit = []
+            ,   hoi4ideologyScripts = HM.empty
+            ,   hoi4ideology = HM.empty
+            ,   hoi4chartoken = HM.empty
 
-                ,   hoi4scriptedeffectScripts = HM.empty
-                ,   hoi4scriptedeffects = HM.empty
-                ,   hoi4scriptedtriggerScripts = HM.empty
-                ,   hoi4scriptedtriggers = HM.empty
-                ,   hoi4modifierdefinitionScripts = HM.empty
-                ,   hoi4modifierdefinitions = HM.empty
-                ,   hoi4bopScripts = HM.empty
-                ,   hoi4bops = HM.empty
-                ,   hoi4techScripts = HM.empty
-                ,   hoi4techs = HM.empty
-                ,   hoi4buildingScripts = HM.empty
-                ,   hoi4buildings = HM.empty
-                ,   hoi4mioScripts = HM.empty
-                ,   hoi4mionames = HM.empty
-                ,   hoi4mioincludes = HM.empty
-                ,   hoi4scriptedlocScripts = HM.empty
-                ,   hoi4scriptedloc = HM.empty
-                ,   hoi4scriptconstantScripts = HM.empty
-                ,   hoi4scriptconstants = HM.empty
-                ,   hoi4extraScripts = HM.empty
-                ,   hoi4lockeys = []
-                ,   hoi4modkeys = []
-                ,   hoi4gamedocs = noGameDocs
-                }))
-                (HOI4S $ HOI4State {
-                    hoi4currentFile = Nothing
-                ,   hoi4scopeStack = []
-                ,   hoi4IsInEffect = False
-                ,   hoi4expandedBlocks = []
-                ,   hoi4currentCharacter = Nothing
-                ,   hoi4rootIdent = Nothing
-                ,   hoi4fromIdent = Nothing
-                ,   hoi4identStack = []
-                ,   hoi4Negated = False
-                ,   hoi4Junction = AllOf
-                ,   hoi4PendingJunction = AllOf
-                ,   hoi4Dispatched = Nothing
-                }))
-    type Scope HOI4 = HOI4Scope
-    -- What the new scope stands for is not known here, only its type; whoever
-    -- does know calls 'withThisIdent' just inside to fill the unknown in.
-    scope s = local $ \(HOI4S st) -> HOI4S $
-        st { hoi4scopeStack = s : hoi4scopeStack st
-           , hoi4identStack = Nothing : hoi4identStack st }
-    getCurrentScope = asks $ listToMaybe . hoi4scopeStack . hoi4s
-    getPrevScope = asks $ safeIndex 1 . hoi4scopeStack . hoi4s
-    getPrevScopeCustom i = asks $ safeIndex i . hoi4scopeStack . hoi4s
-    getRootScope = asks $ safeLast . hoi4scopeStack . hoi4s
-    getScopeStack = asks $ hoi4scopeStack . hoi4s
-    getIsInEffect = asks $ hoi4IsInEffect . hoi4s
-    -- Going into effects, or into a @limit@, leaves any @NOT@ outside behind:
-    -- what a block does, and what it picks from, are not what the NOT denies.
-    setIsInEffect b = local $ \(HOI4S st) -> HOI4S $
-        st { hoi4IsInEffect = b, hoi4Negated = False }
-    getExpandedBlocks = asks $ hoi4expandedBlocks . hoi4s
-    withExpandedBlock name = local $ \(HOI4S st) -> HOI4S $
-        st { hoi4expandedBlocks = name : hoi4expandedBlocks st }
-    getCurrentCharacter = asks $ hoi4currentCharacter . hoi4s
-    withCurrentCharacter name = local $ \(HOI4S st) -> HOI4S $
-        st { hoi4currentCharacter = Just name }
-
-instance HOI4Info HOI4 where
-    getHOI4Data = gets hoi4d
-    getRootIdent = asks $ hoi4rootIdent . hoi4s
-    withRootIdent mv = local $ \(HOI4S st) -> HOI4S $ st { hoi4rootIdent = mv }
-    getFromIdent = asks $ hoi4fromIdent . hoi4s
-    withFromIdent mv = local $ \(HOI4S st) -> HOI4S $ st { hoi4fromIdent = mv }
-    getThisIdent = asks $ join . listToMaybe . hoi4identStack . hoi4s
-    withThisIdent mv = local $ \(HOI4S st) -> HOI4S $
-        st { hoi4identStack = mv : drop 1 (hoi4identStack st) }
-    getPrevIdent = asks $ join . safeIndex 1 . hoi4identStack . hoi4s
-    getNegated = asks $ hoi4Negated . hoi4s
-    withNegated b = local $ \(HOI4S st) -> HOI4S $ st { hoi4Negated = b }
-    getJunction = asks $ hoi4Junction . hoi4s
-    withJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4Junction = j }
-    getPendingJunction = asks $ hoi4PendingJunction . hoi4s
-    withPendingJunction j = local $ \(HOI4S st) -> HOI4S $ st { hoi4PendingJunction = j }
-    getDispatched = asks $ hoi4Dispatched . hoi4s
-    withDispatched name = local $ \(HOI4S st) -> HOI4S $ st { hoi4Dispatched = name }
-    getEventTitle eid = do
-        HOI4D ed <- get
-        let evts = hoi4events ed
-            mevt = HM.lookup eid evts
-        case mevt of
-            Nothing -> return Nothing
-            Just evt -> case hoi4evt_title evt of
-                [] -> return Nothing
-                [HOI4EvtTitleSimple key] -> getGameL10nIfPresent key
-                _titles -> return Nothing
-    setEventScripts scr = modify $ \(HOI4D ed) -> HOI4D $ ed {
-            hoi4eventScripts = scr
-        }
-
-instance IsGameData (GameData HOI4) where
-    getSettings (HOI4D ed) = hoi4settings ed
-
-instance IsGameState (GameState HOI4) where
-    currentFile (HOI4S es) = hoi4currentFile es
-    modifyCurrentFile cf (HOI4S es) = HOI4S $ es {
-            hoi4currentFile = cf
-        }
+            ,   hoi4scriptedeffectScripts = HM.empty
+            ,   hoi4scriptedeffects = HM.empty
+            ,   hoi4scriptedtriggerScripts = HM.empty
+            ,   hoi4scriptedtriggers = HM.empty
+            ,   hoi4modifierdefinitionScripts = HM.empty
+            ,   hoi4modifierdefinitions = HM.empty
+            ,   hoi4bopScripts = HM.empty
+            ,   hoi4bops = HM.empty
+            ,   hoi4techScripts = HM.empty
+            ,   hoi4techs = HM.empty
+            ,   hoi4buildingScripts = HM.empty
+            ,   hoi4buildings = HM.empty
+            ,   hoi4mioScripts = HM.empty
+            ,   hoi4mionames = HM.empty
+            ,   hoi4mioincludes = HM.empty
+            ,   hoi4scriptedlocScripts = HM.empty
+            ,   hoi4scriptedloc = HM.empty
+            ,   hoi4scriptconstantScripts = HM.empty
+            ,   hoi4scriptconstants = HM.empty
+            ,   hoi4extraScripts = HM.empty
+            ,   hoi4lockeys = []
+            ,   hoi4modkeys = []
+            ,   hoi4gamedocs = noGameDocs
+            }))
+            (HOI4State {
+                hoi4currentFile = Nothing
+            ,   hoi4scopeStack = []
+            ,   hoi4IsInEffect = False
+            ,   hoi4expandedBlocks = []
+            ,   hoi4currentCharacter = Nothing
+            ,   hoi4rootIdent = Nothing
+            ,   hoi4fromIdent = Nothing
+            ,   hoi4identStack = []
+            ,   hoi4Negated = False
+            ,   hoi4Junction = AllOf
+            ,   hoi4PendingJunction = AllOf
+            ,   hoi4Dispatched = Nothing
+            }))
 
 -- | Read all scripts in a directory.
 --
 -- Return: for each file, its path relative to the game root and the parsed
 --         script.
-readHOI4Scripts :: forall m. MonadIO m => PPT HOI4 m ()
+readHOI4Scripts :: forall m. MonadIO m => PPT m ()
 readHOI4Scripts = do
     settings <- gets getSettings
-    let readOneScript :: String -> String -> PPT HOI4 m (String, GenericScript)
+    let readOneScript :: String -> String -> PPT m (String, GenericScript)
         readOneScript category target = do
             content <- liftIO $ readScript settings target
             --traceM (show target)
@@ -268,7 +198,7 @@ readHOI4Scripts = do
                         ++ category
             return (target, content)
 
-        readHOI4Script :: String -> PPT HOI4 m (HashMap String GenericScript)
+        readHOI4Script :: String -> PPT m (HashMap String GenericScript)
         readHOI4Script category = do
             let sourceSubdir = case category of
                     "ideas" -> "common" </> "ideas"
@@ -357,7 +287,7 @@ readHOI4Scripts = do
     lockeys <- gets (gameL10nKeys . getSettings)
     gamedocs <- liftIO $ readGameDocs settings
 
-    modify $ \(HOI4D s) -> HOI4D $ s {
+    modify $ \s -> s {
             hoi4ideaScripts = ideasScripts
         ,   hoi4decisioncatScripts = decisioncats
         ,   hoi4decisionScripts = decisions
@@ -400,7 +330,7 @@ readHOI4Scripts = do
 -- as a bare tag wherever the script names it as a country, and a table entry
 -- the game no longer defines means the game's file moved on while the table
 -- did not; both get a warning so a version bump surfaces them.
-checkTagAliases :: Monad m => GenericScript -> PPT HOI4 m ()
+checkTagAliases :: Monad m => GenericScript -> PPT m ()
 checkTagAliases scr = do
     let defined = [ (tag, stmt) | stmt@[pdx| $tag = %_ |] <- scr ]
     forM_ defined $ \(tag, stmt) ->
@@ -418,7 +348,7 @@ checkTagAliases scr = do
 -- in it is certainly not one, so such a building gets a warning and surfaces
 -- on a version bump. A table entry for a building the game no longer defines
 -- gets one as well. The landmarks all share one icon and need no entry.
-checkBuildingIcons :: Monad m => HashMap Text HOI4Building -> PPT HOI4 m ()
+checkBuildingIcons :: Monad m => HashMap Text HOI4Building -> PPT m ()
 checkBuildingIcons blds = do
     forM_ (HM.keys blds) $ \bld ->
         unless (HM.member bld buildingIconTable || isLandmark bld || not ("_" `T.isInfixOf` bld)) $
@@ -436,7 +366,7 @@ checkBuildingIcons blds = do
 -- and that now reads differently each get a warning, and a version bump
 -- surfaces them. So does a kind of idea in use that the game has words of its
 -- own for and the table leaves out.
-checkGameText :: Monad m => HashMap Text HOI4Idea -> HashMap Text HOI4Advisor -> PPT HOI4 m ()
+checkGameText :: Monad m => HashMap Text HOI4Idea -> HashMap Text HOI4Advisor -> PPT m ()
 checkGameText ideas advisors = do
     forM_ (HM.toList gameTextTable) $ \(stmt, e) ->
         forM_ (wordingSentences (gtWording e)) (checkSentence stmt)
@@ -498,7 +428,7 @@ checkGameText ideas advisors = do
             forM_ (sParts s) (checkSentence stmt . snd)
 
 -- | Interpret the script ASTs as usable data.
-parseHOI4Scripts :: Monad m => PPT HOI4 m ()
+parseHOI4Scripts :: Monad m => PPT m ()
 parseHOI4Scripts = do
     -- The country history has to be read and stored before anything else, since
     -- it says which party rules each country at the start of the game and so
@@ -508,7 +438,7 @@ parseHOI4Scripts = do
     -- stored it under the wrong one.
     (countryHistory, initialVariables) <- parseHOI4CountryHistory =<< getCountryHistoryScripts
     scriptedLoc <- parseHOI4ScriptedLoc =<< getScriptedLocScripts
-    modify $ \(HOI4D s) -> HOI4D $
+    modify $ \s ->
             s { hoi4countryHistory = countryHistory
             ,   hoi4initialvariables = initialVariables
             ,   hoi4scriptedloc = scriptedLoc
@@ -572,7 +502,7 @@ parseHOI4Scripts = do
         td10 = findActivatedDecisionsInGenericScripts HOI4SrcOperation td9 (extra "operations")
         td11 = findActivatedDecisionsInGenericScripts HOI4SrcRaid td10 (extra "raids")
         td12 = findActivatedDecisionsInGenericScripts HOI4SrcComplianceMod td11 (extra "resistance_compliance_modifiers")
-    modify $ \(HOI4D s) -> HOI4D $
+    modify $ \s ->
             s { hoi4events = events
             ,   hoi4decisioncats = decisioncats
             ,   hoi4decisions = decisions
@@ -611,7 +541,7 @@ parseHOI4Scripts = do
             }
 
 -- | Output the game data as wiki text.
-writeHOI4Scripts :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4Scripts :: MonadIO m => PPT m ()
 writeHOI4Scripts = do
 --        liftIO $ putStrLn "Writing ideas."
 --        writeHOI4Ideas

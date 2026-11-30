@@ -58,7 +58,8 @@ import Text.Shakespeare.I18N (RenderMessage (..))
 import Abstract (GenericStatement)
 import qualified Doc
 import MessageTools -- import everything
-import SettingsTypes (PPT, getLangs, GameData, IsGameData (..), Settings (..))
+import SettingsTypes (Settings (..))
+import HOI4.Types (PPT, ModifierDisplay, getLangs, getSettings)
 import Yaml (LocEntry (..))
 
 -- | Dummy type required by the Shakespeare machinery.
@@ -5995,7 +5996,7 @@ data Line
 type Lines = [Line]
 
 -- | Convenience synonym.
-type StatementHandler g m = GenericStatement -> PPT g m Lines
+type StatementHandler m = GenericStatement -> PPT m Lines
 
 -- | Each message of some lines with the level it is written at, in the order
 -- they are written, the outermost of them standing at the level given.
@@ -6007,14 +6008,6 @@ levelled level = concatMap at
             (0, msg) : levelled 1 lists
             ++ [(0, MsgEffectBoxEnd level)]
             ++ levelled (level + 1) under
-
--- | How to write out one modifier: the localization that names it, the message
--- that says what kind of value it carries and whether more of it is good news,
--- and how many decimal places the game writes it to -- 'Nothing' for as many as
--- the value happens to have. The three are the same three things the game's own
--- @common\/modifier_definitions@ gives for a modifier a mod adds.
--- See "HOI4.ModifierTable".modifiersTable.
-type ModifierDisplay = (Text, Text -> Maybe Int -> Double -> ScriptMessage, Maybe Int)
 
 -- | A modifier that is only ever on or off writes no number, so it has no
 -- decimal places to write it to.
@@ -6028,7 +6021,7 @@ modNoYes what _ = MsgModifierNoYes what
 -- arrived here as a @{{color}}@ template. Buildings are picked out of those
 -- first, because the colour is how the localization names one; the rest are
 -- rewritten the way the wiki writes the same emphasis.
-messageText :: (IsGameData (GameData g), Monad m) => ScriptMessage -> PPT g m Text
+messageText :: Monad m => ScriptMessage -> PPT m Text
 messageText msg = do
     mlangs <- getLangs
     wikifyLocColours <$> buildingsToIcons (renderMessage Script mlangs msg)
@@ -6102,7 +6095,7 @@ isLandmark = T.isPrefixOf "landmark_"
 -- always shows the icon for a building instead, never its name in colour. The
 -- name is kept as the icon's key, so a description saying "Railways" gets the
 -- icon for railways rather than the one for a single railway.
-buildingsToIcons :: (IsGameData (GameData g), Monad m) => Text -> PPT g m Text
+buildingsToIcons :: Monad m => Text -> PPT m Text
 buildingsToIcons t
     | not ("{{color|" `T.isInfixOf` t) = return t
     | otherwise = do
@@ -6180,7 +6173,7 @@ bopMoreLess comp i
     | otherwise = comp
 
 -- | Convert a single message to Doc.
-message :: (IsGameData (GameData g), Monad m) => ScriptMessage -> PPT g m Doc
+message :: Monad m => ScriptMessage -> PPT m Doc
 message msg = Doc.strictText <$> messageText msg
 
 templateColor :: Doc -> Doc
@@ -6204,13 +6197,13 @@ capitalise t = case T.uncons t of
     Nothing -> t
 
 -- | Write lines out as a wiki list.
-imsg2doc :: (IsGameData (GameData g), Monad m) => Lines -> PPT g m Doc
+imsg2doc :: Monad m => Lines -> PPT m Doc
 imsg2doc = imsg2docAt 1
 
 -- | As 'imsg2doc', for a list whose outermost lines are written at the level
 -- given rather than at the first: one that goes on under an item the caller
 -- writes for itself.
-imsg2docAt :: (IsGameData (GameData g), Monad m) => Int -> Lines -> PPT g m Doc
+imsg2docAt :: Monad m => Int -> Lines -> PPT m Doc
 imsg2docAt level msgs = do
     said <- saidLines level msgs
     return . PP.vsep $
@@ -6224,7 +6217,7 @@ imsg2docAt level msgs = do
 -- opens it holding what it lists and the one that closes it holding whatever
 -- stands under the box. Every other line is written one level in from the line
 -- it stands under, and at no other.
-saidLines :: (IsGameData (GameData g), Monad m) => Int -> Lines -> PPT g m [SaidLine]
+saidLines :: Monad m => Int -> Lines -> PPT m [SaidLine]
 saidLines level ls = concat <$> traverse at ls
     where
         leaf (i, msg) = do
@@ -6466,11 +6459,11 @@ oneState line = case T.breakOn stateOpen line of
 -- with the lines it lists and the message that closes it.
 data HtmlItem = HtmlMsg ScriptMessage | HtmlBox ScriptMessage [(Int, ScriptMessage)] [ScriptMessage]
 
-imsg2doc_html :: forall g m. (IsGameData (GameData g), Monad m) => Lines -> PPT g m Doc
+imsg2doc_html :: forall m. Monad m => Lines -> PPT m Doc
 imsg2doc_html = levelled2html . levelled 1
 
 -- | 'imsg2doc_html' for messages already given the levels they are written at.
-levelled2html :: forall g m. (IsGameData (GameData g), Monad m) => [(Int, ScriptMessage)] -> PPT g m Doc
+levelled2html :: forall m. Monad m => [(Int, ScriptMessage)] -> PPT m Doc
 levelled2html [] = return mempty
 levelled2html msgs
     | base > 0  = PP.enclose "<ul>" "</ul>" <$> items base grouped
@@ -6505,7 +6498,7 @@ levelled2html msgs
         group lvl ((_, msg@MsgEffectBoxEnd {}) : rest) = (lvl, HtmlMsg msg) : group lvl rest
         group _ ((i, msg) : rest) = (i, HtmlMsg msg) : group i rest
 
-        entry :: HtmlItem -> PPT g m Doc
+        entry :: HtmlItem -> PPT m Doc
         entry (HtmlMsg msg) = message msg
         entry (HtmlBox msg inner end) = do
             headd <- message msg
@@ -6516,7 +6509,7 @@ levelled2html msgs
         -- Format every entry at the given level, each with the deeper ones
         -- following it nested underneath, and stop at the first one shallower
         -- than the level, which belongs to whoever asked.
-        items :: Int -> [(Int, HtmlItem)] -> PPT g m Doc
+        items :: Int -> [(Int, HtmlItem)] -> PPT m Doc
         items _ [] = return mempty
         items lvl ((i, it):its)
             | i < lvl = return mempty

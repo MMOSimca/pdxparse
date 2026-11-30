@@ -44,7 +44,6 @@ import qualified Doc -- everything
 import MessageTools (plural, iquotes, typewriterText, colourNumSign)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import HOI4.Localization
@@ -78,11 +77,11 @@ newAddOpinion = AddOpinion Nothing Nothing Nothing
 -- names, not by the effect, so the modifier is looked up to tell them apart.
 -- The trade wording says nothing of how long it lasts, so it is used however
 -- long script asks for.
-opinion :: (HOI4Info g, Monad m) =>
+opinion :: Monad m =>
     (Text -> Text -> Text -> ScriptMessage)
         -> (Text -> Text -> Text -> Double -> ScriptMessage)
         -> (Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 opinion msgIndef msgDur msgTrade stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_add_opinion (foldl' addLine newAddOpinion scr)
     where
@@ -121,9 +120,9 @@ data HasOpinion = HasOpinion
 newHasOpinion :: HasOpinion
 newHasOpinion = HasOpinion Nothing Nothing Nothing undefined
 
-hasOpinion :: forall g m. (HOI4Info g, Monad m) =>
+hasOpinion :: forall m. Monad m =>
     (Text -> Text -> Text -> ScriptMessage) ->
-    StatementHandler g m
+    StatementHandler m
 hasOpinion msg stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_hasOpinion (foldl' addLine newHasOpinion scr)
     where
@@ -136,7 +135,7 @@ hasOpinion msg stmt@[pdx| %_ = @scr |]
         addLine hop [pdx| value > $val |] = hop { hop_valuevar = Just val, hop_ltgt = "more than" } -- at least
         addLine hop [pdx| value < $val |] = hop { hop_valuevar = Just val, hop_ltgt = "less than" } -- less than
         addLine hop _ = warn (UnknownSection "has_opinion" stmt) hop
-        pp_hasOpinion :: HasOpinion -> PPT g m ScriptMessage
+        pp_hasOpinion :: HasOpinion -> PPT m ScriptMessage
         pp_hasOpinion hop = case (hop_target hop, hop_value hop, hop_valuevar hop, hop_ltgt hop) of
             (Just target, Just value, _, ltgt) -> do
                 target_flag <- flagText (Just HOI4Country) target
@@ -181,10 +180,10 @@ data WarGoal = WarGoal
     ,   war_states :: [Text]
     } deriving Show
 
-parseWarGoal :: forall g m. (HOI4Info g, Monad m) => String -> GenericScript -> PPT g m WarGoal
+parseWarGoal :: forall m. Monad m => String -> GenericScript -> PPT m WarGoal
 parseWarGoal what = foldM addLine (WarGoal Nothing Nothing Nothing Nothing Nothing [])
     where
-        addLine :: WarGoal -> GenericStatement -> PPT g m WarGoal
+        addLine :: WarGoal -> GenericStatement -> PPT m WarGoal
         addLine wg [pdx| type = $wargoal |]
             = (\wgtype_loc -> wg
                    { war_type = Just wargoal
@@ -220,7 +219,7 @@ parseWarGoal what = foldM addLine (WarGoal Nothing Nothing Nothing Nothing Nothi
         stateFromArray (StatementBare (IntLhs e)) = Just e
         stateFromArray stmt = warn (UnknownSection "generator array" stmt) Nothing
 
-createWargoal :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createWargoal :: forall m. Monad m => StatementHandler m
 createWargoal stmt@[pdx| %_ = @scr |] =
     msgToPP . pp_create_wg =<< parseWarGoal "create_wargoal" scr
     where
@@ -243,7 +242,7 @@ createWargoal stmt = preStatement stmt
 
 -- | Takes away a war goal the country holds. It names the goal and whoever it
 -- is held against exactly as @create_wargoal@ does.
-removeWargoal :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+removeWargoal :: forall m. Monad m => StatementHandler m
 removeWargoal stmt@[pdx| %_ = @scr |] =
     msgToPP . pp_remove_wg =<< parseWarGoal "remove_wargoal" scr
     where
@@ -255,7 +254,7 @@ removeWargoal stmt@[pdx| %_ = @scr |] =
             (Just wgtype, Nothing, Just target_flag) -> MsgRemoveWargoal wgtype target_flag
 removeWargoal stmt = preStatement stmt
 
-declareWarOn :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+declareWarOn :: forall m. Monad m => StatementHandler m
 declareWarOn stmt@[pdx| %_ = @scr |] =
     msgToPP . pp_declare_war =<< parseWarGoal "declare_war_on" scr
     where
@@ -316,7 +315,7 @@ foldCompound "addToWar" "AddToWar" "atw"
         return $ MsgAddToWar ally enemy reason
     |]
 
-hasWarGoalAgainst :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasWarGoalAgainst :: forall m. Monad m => StatementHandler m
 hasWarGoalAgainst stmt@[pdx| %_ = $txt |] = withFlag MsgHasWargoalAgainst stmt
 -- A war goal of no named type is only the country it is held against, which is
 -- what the trigger's plain form says of it.
@@ -371,11 +370,11 @@ data StartBorderWar = StartBorderWar
 newSBW :: StartBorderWar
 newSBW = StartBorderWar False "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->"
 
-startBorderWar :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+startBorderWar :: forall m. Monad m => StatementHandler m
 startBorderWar stmt@[pdx| %_ = @scr |]
     = ppSBW =<< foldM addLine newSBW scr
     where
-        addLine :: StartBorderWar -> GenericStatement -> PPT g m StartBorderWar
+        addLine :: StartBorderWar -> GenericStatement -> PPT m StartBorderWar
         addLine sbw [pdx| change_state_after_war = %rhs |]
             | GenericRhs "yes" [] <- rhs = return sbw { sbw_change_state_after_war = True }
             | otherwise = return sbw
@@ -387,7 +386,7 @@ startBorderWar stmt@[pdx| %_ = @scr |]
         addLine sbw [pdx| terrain_factor = %_ |] = return sbw
         addLine sbw stmt = warn (UnknownSection "startBorderWar" stmt) $ return sbw
 
-        addLine' :: Bool -> StartBorderWar -> GenericStatement -> PPT g m StartBorderWar
+        addLine' :: Bool -> StartBorderWar -> GenericStatement -> PPT m StartBorderWar
         addLine' atde sbw [pdx| state = !num |] = do
             stateloc <- getStateLoc num
             if atde
@@ -419,7 +418,7 @@ startBorderWar stmt@[pdx| %_ = @scr |]
         addLine' _ sbw [pdx| terrain_factor = %_ |] = return sbw
         addLine' _ sbw [pdx| modifier = %_ |] = return sbw
         addLine' _ sbw stmt = warn (UnknownSection "startBorderWar@attdef" stmt) $ return sbw
-        ppSBW :: StartBorderWar -> PPT g m Lines
+        ppSBW :: StartBorderWar -> PPT m Lines
         ppSBW sbw = do
             headMsg <- msgToPP $ MsgStartBorderWar (sbw_state_attacker sbw) (sbw_state_defender sbw) (sbw_change_state_after_war sbw)
             bordEventMsgs <- do
@@ -449,8 +448,8 @@ startBorderWar stmt = preStatement stmt
 
 -- | The two states a border war is fought between, as every effect that works
 -- on an ongoing one names them, along with whatever else the block held.
-borderWarSides :: (HOI4Info g, Monad m) =>
-    GenericScript -> PPT g m (Text, Text, GenericScript)
+borderWarSides :: Monad m =>
+    GenericScript -> PPT m (Text, Text, GenericScript)
 borderWarSides scr = do
     let (matt, rest) = extractStmt (matchLhsText "attacker") scr
         (mdef, rest') = extractStmt (matchLhsText "defender") rest
@@ -458,7 +457,7 @@ borderWarSides scr = do
     def <- statedFrom mdef
     return (att, def, rest')
 
-cancelBorderWar :: (HOI4Info g, Monad m) => StatementHandler g m
+cancelBorderWar :: Monad m => StatementHandler m
 cancelBorderWar [pdx| %_ = @scr |] = do
     (att, def, _) <- borderWarSides scr
     msgToPP $ MsgCancelBorderWar att def
@@ -467,7 +466,7 @@ cancelBorderWar stmt = preStatement stmt
 -- | Ends a border war with one side declared the winner. Where neither side is
 -- named the winner the war is called off instead, which is what cancelling it
 -- comes to.
-finalizeBorderWar :: (HOI4Info g, Monad m) => StatementHandler g m
+finalizeBorderWar :: Monad m => StatementHandler m
 finalizeBorderWar [pdx| %_ = @scr |] = do
     (att, def, rest) <- borderWarSides scr
     let attwin = not (null [() | [pdx| attacker_win = yes |] <- rest])
@@ -479,13 +478,13 @@ finalizeBorderWar stmt = preStatement stmt
 
 -- | Changes the terms an ongoing border war is fought on. What it changes is
 -- listed under the two states, the way the game's own tooltip lists it.
-setBorderWarData :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setBorderWarData :: forall m. Monad m => StatementHandler m
 setBorderWarData [pdx| %_ = @scr |] = do
     (att, def, rest) <- borderWarSides scr
     changes <- concat <$> traverse change rest
     return [Line (MsgSetBorderWarData att def) changes]
     where
-        change :: GenericStatement -> PPT g m Lines
+        change :: GenericStatement -> PPT m Lines
         change [pdx| combat_width = !num |] = msgToPP $ MsgBorderWarCombatWidth num
         change [pdx| attacker_modifier = !num |] = msgToPP $ MsgBorderWarSideModifier "Attacker" num
         change [pdx| defender_modifier = !num |] = msgToPP $ MsgBorderWarSideModifier "Defender" num
@@ -504,7 +503,7 @@ setBorderWarData stmt = preStatement stmt
 -- | Handler for @create_faction_from_template@, which starts a faction already
 -- set up rather than an empty one. The template is named bare, or given inside a
 -- block along with the name the faction is to go by.
-createFactionFromTemplate :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createFactionFromTemplate :: forall m. Monad m => StatementHandler m
 createFactionFromTemplate stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing) scr of
         (Just tmpl, mname) -> do
@@ -526,7 +525,7 @@ createFactionFromTemplate stmt = preStatement stmt
 -------------------------
 -- | Handler for @set_truce@, which bars the two countries from going to war with
 -- one another for a time.
-setTruce :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setTruce :: forall m. Monad m => StatementHandler m
 setTruce stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing) scr of
         (Just target, mdays) -> do
@@ -546,7 +545,7 @@ setTruce stmt = preStatement stmt
 -- | Handler for @white_peace@, which ends the war between the two countries with
 -- neither taking anything. The other side is named bare, or given as @tag@
 -- inside a block where a @message@ may name the event that tells it so.
-whitePeace :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+whitePeace :: forall m. Monad m => StatementHandler m
 whitePeace stmt@[pdx| %_ = @scr |] =
     case [inner | inner@[pdx| tag = %_ |] <- scr] of
         (tagstmt : _) -> withFlag MsgMakeWhitePeace tagstmt
@@ -559,7 +558,7 @@ whitePeace stmt = withFlag MsgMakeWhitePeace stmt
 -- | Handler for @puppet@, which makes the target a subject. Written as a block
 -- it also says whether the subject's wars are ended along with it, which they
 -- are unless the script says otherwise.
-puppetCountry :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+puppetCountry :: forall m. Monad m => StatementHandler m
 puppetCountry stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, True, True) scr of
         (Just target, endwars, endcivil) -> do
@@ -594,8 +593,8 @@ endWarText endwars endcivil = case (endwars, endcivil) of
 -- each other; a relation modifier is one of the static modifiers, and what it
 -- grants holds for as long as the relation between the two does, so that is
 -- written out under it.
-relationModifier :: forall g m. (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> Bool -> StatementHandler g m
+relationModifier :: forall m. Monad m =>
+    (Text -> Text -> ScriptMessage) -> Bool -> StatementHandler m
 relationModifier msg witheffects stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing) scr of
         (Just ewhom, Just modid) -> do
@@ -630,7 +629,7 @@ relationModifier _ _ stmt = preStatement stmt
 -- Script may hang the override on a trigger rather than on one named country, and
 -- where it does it writes out a line of its own saying when the rule applies;
 -- that says it better than anything assembled from the rule names would.
-addRelationRuleOverride :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addRelationRuleOverride :: forall m. Monad m => StatementHandler m
 addRelationRuleOverride stmt@[pdx| %_ = @scr |] =
     case (mdesc, rules) of
         (Just desc, _) -> tooltipText MsgRelationRuleOverrideDesc =<< locKeyText HM.empty desc

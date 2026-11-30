@@ -28,7 +28,6 @@ import qualified Doc -- everything
 import MessageTools (plural, boldText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
 
 import {-# SOURCE #-} HOI4.Common (ppScript, ppScriptAt, ppMany)
 import HOI4.Localization
@@ -64,7 +63,7 @@ newMTTHMod :: MTTHModifier
 newMTTHMod = MTTHModifier Nothing []
 
 -- | Format a @mean_time_to_happen@ clause as wiki text.
-ppMtth :: (HOI4Info g, Monad m) => Bool -> GenericScript -> PPT g m Doc
+ppMtth :: Monad m => Bool -> GenericScript -> PPT m Doc
 ppMtth isTriggeredOnly = ppMtth' . foldl' addField newMTTH
     where
         addField mtth [pdx| years    = !n   |] = mtth { mtth_years = Just n }
@@ -142,7 +141,7 @@ ppMtth isTriggeredOnly = ppMtth' . foldl' addField newMTTH
 -- building or a kind of equipment instead. A kind that names nothing at all --
 -- how heavily to garrison, what to hold factories back for -- is about the
 -- country's own doings, and is said on its own.
-addAiStrategy :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addAiStrategy :: forall m. Monad m => StatementHandler m
 addAiStrategy stmt@[pdx| %_ = @scr |] = case aiKind of
     Just kind -> do
         about <- aiAbout kind aiAbout'
@@ -191,7 +190,7 @@ addAiStrategy stmt = preStatement stmt
 -- AI decision factors
 
 -- | Extract the appropriate message(s) from an @ai_will_do@ clause.
-ppAiWillDo :: (HOI4Info g, Monad m) => AIWillDo -> PPT g m Lines
+ppAiWillDo :: Monad m => AIWillDo -> PPT m Lines
 ppAiWillDo (AIWillDo mbase mods) = do
     mods_pp'd <- fold <$> traverse ppAiMod mods
     let baseWtMsg = maybe MsgNoBaseWeight MsgAIBaseWeight mbase
@@ -200,7 +199,7 @@ ppAiWillDo (AIWillDo mbase mods) = do
 
 -- | Extract the appropriate message(s) from a @modifier@ section within an
 -- @ai_will_do@ clause.
-ppAiMod :: (HOI4Info g, Monad m) => AIModifier -> PPT g m Lines
+ppAiMod :: Monad m => AIModifier -> PPT m Lines
 ppAiMod (AIModifier (Just multiplier) Nothing triggers) = do
     triggers_pp'd <- ppMany triggers
     case triggers_pp'd of

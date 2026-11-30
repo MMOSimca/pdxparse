@@ -31,7 +31,8 @@ import qualified Doc -- everything
 import MessageTools (iquotes, typewriterText, plainPc, reducedNum, formatHours)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, concatMapM, getGameInterface, getGameInterfaceIfPresent, LocArg (..))
+import SettingsTypes (concatMapM, LocArg (..))
+import HOI4.GameL10n (getGameInterface, getGameInterfaceIfPresent)
 import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
@@ -64,11 +65,11 @@ newTriggerEvent = TriggerEvent Nothing Nothing Nothing Nothing Nothing Nothing N
 -- | Handler for effects that fire an event. The Bool says whether ROOT inside
 -- the event being fired is the scope it is fired in -- true of country and
 -- state events, while a news event's ROOT is each country viewing it.
-triggerEvent :: forall g m. (HOI4Info g, Monad m) => Bool -> ScriptMessage -> StatementHandler g m
+triggerEvent :: forall m. Monad m => Bool -> ScriptMessage -> StatementHandler m
 triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_trigger_event =<< foldM addLine newTriggerEvent scr
     where
-        addLine :: TriggerEvent -> GenericStatement -> PPT g m TriggerEvent
+        addLine :: TriggerEvent -> GenericStatement -> PPT m TriggerEvent
         addLine evt [pdx| id = ?!eeid |]
             | Just eid <- either (\n -> T.pack (show (n::Int))) id <$> eeid
             = do
@@ -97,7 +98,7 @@ triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = @scr |]
         addLine evt [pdx| set_from_from = %_ |] = return evt
         addLine evt [pdx| set_from = %_ |] = return evt
         addLine evt stmt = warn (UnknownSection "trigger event" stmt) (return evt)
-        pp_trigger_event :: TriggerEvent -> PPT g m ScriptMessage
+        pp_trigger_event :: TriggerEvent -> PPT m ScriptMessage
         pp_trigger_event evt = do
             evtType_msgt <- messageText evtType
             -- Script may delay the event in months; the wiki counts a month
@@ -118,14 +119,14 @@ triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = @scr |]
 triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = ?!rid |]
     = msgToPP =<< pp_trigger_event =<< addLine newTriggerEvent rid
     where
-        addLine :: TriggerEvent -> Maybe (Either Int Text) -> PPT g m TriggerEvent
+        addLine :: TriggerEvent -> Maybe (Either Int Text) -> PPT m TriggerEvent
         addLine evt eeid
             | Just eid <- either (\n -> T.pack (show (n::Int))) id <$> eeid
             = do
                 mevt_t <- firedEventContext rootIsRecipient (getEventTitle eid)
                 return evt { e_id = Just eid, e_title_loc = mevt_t }
         addLine evt _ = return evt
-        pp_trigger_event :: TriggerEvent -> PPT g m ScriptMessage
+        pp_trigger_event :: TriggerEvent -> PPT m ScriptMessage
         pp_trigger_event evt = do
             evtType_t <- messageText evtType
             case e_id evt of
@@ -141,7 +142,7 @@ triggerEvent _ _ stmt = preStatement stmt
 -- its FROM is whoever is firing -- the ROOT of the script in hand. What the
 -- pronouns meant out here must not leak into text that is not written for
 -- here, so both are set even when the answer is that nothing is known.
-firedEventContext :: (HOI4Info g, Monad m) => Bool -> PPT g m a -> PPT g m a
+firedEventContext :: Monad m => Bool -> PPT m a -> PPT m a
 firedEventContext rootIsRecipient action = do
     firer <- getRootIdent
     recip <- if rootIsRecipient then getThisIdent else return Nothing
@@ -153,7 +154,7 @@ firedEventContext rootIsRecipient action = do
 
 -- | The icon, key and localized name of the national focus given, or 'Nothing'
 -- for a focus we know nothing about.
-focusIconKeyLoc :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe (Text, Text, Text))
+focusIconKeyLoc :: Monad m => Text -> PPT m (Maybe (Text, Text, Text))
 focusIconKeyLoc nf = do
     nfs <- getNationalFocus
     case HM.lookup nf nfs of
@@ -178,9 +179,9 @@ focusIconKeyLoc nf = do
             nf_loc <- getGameL10n nfKey
             return $ Just (nfIcon, nfKey, nf_loc)
 
-focusProgress :: (HOI4Info g, Monad m) =>
+focusProgress :: Monad m =>
     (Text -> Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 focusProgress msg stmt@[pdx| $lhs = @compa |] = do
     let nf = fromMaybe "<!-- Check Script -->" (getfoc compa)
         compare = fromMaybe "<!-- Check Script -->" (getcomp compa)
@@ -202,9 +203,9 @@ focusProgress msg stmt@[pdx| $lhs = @compa |] = do
         getcomp (_ : ss) = getcomp ss
 focusProgress _ stmt = preStatement stmt
 
-handleFocus :: (HOI4Info g, Monad m) =>
+handleFocus :: Monad m =>
     (Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 handleFocus msg = handleFocusAnchor (\icon key loc _ -> msg icon key loc)
 
 -- | 'handleFocus' for a message that links to the row the focus stands in, and
@@ -213,21 +214,21 @@ handleFocus msg = handleFocusAnchor (\icon key loc _ -> msg icon key loc)
 -- not be the name the focus was read with, and never carries the letters that
 -- tell it from a focus of the same name. A focus of no tree we read has no row,
 -- and keeps its localized name.
-handleFocusAnchor :: (HOI4Info g, Monad m) =>
+handleFocusAnchor :: Monad m =>
     (Text -> Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 handleFocusAnchor msg stmt = focusAtom (Just msg) stmt stmt
 
 -- | As 'handleFocus', for a statement the game-text table words in every form.
-tabledFocus :: (HOI4Info g, Monad m) => StatementHandler g m
+tabledFocus :: Monad m => StatementHandler m
 tabledFocus stmt = focusAtom Nothing stmt stmt
 
 -- Given the statement being written out, and the one naming the focus: the
 -- statement itself, or a field of its block. The game's wording is the written
 -- statement's.
-focusAtom :: (HOI4Info g, Monad m) =>
+focusAtom :: Monad m =>
     Maybe (Text -> Text -> Text -> Text -> ScriptMessage)
-        -> GenericStatement -> StatementHandler g m
+        -> GenericStatement -> StatementHandler m
 focusAtom mmsg outer stmt@[pdx| $_ = $nf |] = do
     nfs <- getNationalFocus
     mfoc <- focusIconKeyLoc nf
@@ -261,9 +262,9 @@ data UncFoc = UncFoc
 newUF :: UncFoc
 newUF = UncFoc "<!-- Check Game Script -->" False
 
-focusUncomplete :: (HOI4Info g, Monad m) =>
+focusUncomplete :: Monad m =>
     (Text -> Text -> Text -> Bool -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 focusUncomplete msg stmt@[pdx| $lhs = @scr |] = do
     msgToPP =<< ppuf (foldl' addLine newUF scr)
     where
@@ -287,7 +288,7 @@ focusUncomplete _ stmt = preStatement stmt
 -- Handler for load_focus_tree --
 ---------------------------------
 
-loadFocusTree :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+loadFocusTree :: forall m. Monad m => StatementHandler m
 loadFocusTree stmt@[pdx| %_ = $txt |] = withNonlocAtom MsgLoadFocusTree stmt
 loadFocusTree stmt@[pdx| %_ = @scr |] = case extractStmt (matchLhsText "keep_completed") scr of
     (Just keep,_)-> textAtom "tree" "keep_completed" MsgLoadFocusTreeKeep noloc stmt
@@ -300,15 +301,15 @@ loadFocusTree stmt = preStatement stmt
 -- handler for add_history_entry --
 -----------------------------------
 
-addHistoryEntry :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addHistoryEntry :: forall m. Monad m => StatementHandler m
 addHistoryEntry stmt@[pdx| %_ = @scr |] =
     case fst (extractStmt (matchLhsText "key") scr) of
         Just [pdx| %_ = ?key |] -> msgToPP . MsgAddHistoryEntry =<< getGameL10n key
         _ -> preStatement stmt
 addHistoryEntry stmt = preStatement stmt
 
-locandid :: (Monad m, HOI4Info g) =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler g m
+locandid :: Monad m =>
+    (Text -> Text -> ScriptMessage) -> StatementHandler m
 locandid msg [pdx| %_ = ?key |] = do
     -- The name is the other decision's: its FROM is that decision's own
     -- target, and it is drawn for whoever the script in hand works it for --
@@ -323,7 +324,7 @@ locandid _ stmt = preStatement stmt
 
 -- unlock decision tooltip
 
-unlockDecisionTooltip :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+unlockDecisionTooltip :: forall m. Monad m => StatementHandler m
 unlockDecisionTooltip stmt@[pdx| %_ = $_ |] = locandid MsgUnlockDecisionTooltip stmt
 unlockDecisionTooltip stmt@[pdx| %_ = @scr |] = do
     let (mname, _) = extractStmt (matchLhsText "decision") scr
@@ -339,7 +340,7 @@ unlockDecisionTooltip stmt = preStatement stmt
 -- | Handler for @reduce_focus_completion_cost@, which takes days off however many
 -- focuses are named in it. The focuses are written as links to where each stands
 -- in its tree, so that a reader can go and see which ones were sped up.
-reduceFocusCompletionCost :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+reduceFocusCompletionCost :: forall m. Monad m => StatementHandler m
 reduceFocusCompletionCost stmt@[pdx| %_ = @scr |] = case cost of
     Nothing -> preStatement stmt
     Just days -> do
@@ -357,7 +358,7 @@ reduceFocusCompletionCost stmt = preStatement stmt
 -- the wiki looks the focuses of its page up under ('focusPageTag') and the focus
 -- itself. A focus on no page of the wiki falls back to its icon and name written
 -- out, which is how focuses are named everywhere else.
-focusLink :: (HOI4Info g, Monad m) => Text -> PPT g m Lines
+focusLink :: Monad m => Text -> PPT m Lines
 focusLink theid = do
     focuses <- getNationalFocus
     case HM.lookup theid focuses of

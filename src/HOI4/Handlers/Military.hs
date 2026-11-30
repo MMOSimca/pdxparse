@@ -50,7 +50,6 @@ import qualified Doc -- everything
 import MessageTools (boldText, typewriterText, plainNum, plainPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -63,11 +62,11 @@ import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preMessage, preStateme
 -- | Handler for @gain_xp@, which hands experience to whoever the surrounding
 -- scope is about. The trigger of the same name, which asks about a combat, is a
 -- block and is left to fall through.
-gainXp :: (HOI4Info g, Monad m) => StatementHandler g m
+gainXp :: Monad m => StatementHandler m
 gainXp [pdx| %_ = !amt |] = msgToPP $ MsgGainXp amt
 gainXp stmt = preStatement stmt
 
-hasArmySize :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasArmySize :: forall m. Monad m => StatementHandler m
 hasArmySize stmt@[pdx| %_ = @scr |] = do
     let (_size, _) = extractStmt (matchLhsText "size") scr
         (_type, _) = extractStmt (matchLhsText "type") scr
@@ -85,7 +84,7 @@ hasArmySize stmt = preStatement stmt
 -- handlers for the country-wide division template locks --
 --------------------------------------------------------
 
-countryLockAllDivisionTemplate :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+countryLockAllDivisionTemplate :: forall m. Monad m => StatementHandler m
 -- The reason the lock is given is a localization key the game shows in place of
 -- the wording it would otherwise use, which says nothing of what changes.
 countryLockAllDivisionTemplate [pdx| %_ = @scr |] =
@@ -96,7 +95,7 @@ countryLockAllDivisionTemplate stmt = preStatement stmt
 
 -- | Which template a division is built to. Script writes the name either bare
 -- or in a field of a block.
-changeDivisionTemplate :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+changeDivisionTemplate :: forall m. Monad m => StatementHandler m
 changeDivisionTemplate stmt@[pdx| %_ = @scr |] =
     case fst (extractStmt (matchLhsText "division_template") scr) of
         Just [pdx| %_ = ?tmpl |] -> msgToPP $ MsgChangeDivisionTemplate tmpl
@@ -111,7 +110,7 @@ changeDivisionTemplate stmt = preStatement stmt
 -- | Hurts the units somewhere without a word from the game about it. The
 -- @limit@ is a condition on whoever owns them, so it keeps a block of its own
 -- under the line saying what is damaged.
-damageUnits :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+damageUnits :: forall m. Monad m => StatementHandler m
 damageUnits [pdx| %_ = @scr |] = do
     let isField st = any (`matchLhsText` st)
             ["province", "state", "region", "damage", "org_damage", "str_damage"
@@ -148,7 +147,7 @@ damageUnits stmt = preStatement stmt
 -- handler for num_divisions_in_states --
 -----------------------------------------
 
-numDivisionsInStates :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+numDivisionsInStates :: forall m. Monad m => StatementHandler m
 numDivisionsInStates stmt@[pdx| %_ = @scr |] = do
     let (mcount, s1) = extractStmt (matchLhsText "count") scr
         (mstates, _) = extractStmt (matchLhsText "states") s1
@@ -171,7 +170,7 @@ numDivisionsInStates stmt = preStatement stmt
 -- handler for create_railway_gun --
 ------------------------------------
 
-createRailwayGun :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createRailwayGun :: forall m. Monad m => StatementHandler m
 createRailwayGun stmt@[pdx| %_ = @scr |] = do
     let (mequip, rest) = extractStmt (matchLhsText "equipment") scr
         (mloc, _) = extractStmt (matchLhsText "location") rest
@@ -192,7 +191,7 @@ createRailwayGun stmt = preStatement stmt
 -- handler for num_planes_stationed_in_regions   --
 --------------------------------------------------
 
-numPlanesStationedInRegions :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+numPlanesStationedInRegions :: forall m. Monad m => StatementHandler m
 numPlanesStationedInRegions stmt@[pdx| %_ = @scr |] = do
     let (mvalue, rest) = extractStmt (matchLhsText "value") scr
         (mregions, _) = extractStmt (matchLhsText "regions") rest
@@ -213,7 +212,7 @@ numPlanesStationedInRegions stmt = preStatement stmt
 ----------------------------
 
 -- | Mines laid in a strategic region, which is named by its id.
-addMines :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addMines :: forall m. Monad m => StatementHandler m
 addMines stmt@[pdx| %_ = @scr |] = do
     let (mregion, rest) = extractStmt (matchLhsText "region") scr
         (mamount, _) = extractStmt (matchLhsText "amount") rest
@@ -231,7 +230,7 @@ addMines stmt = preStatement stmt
 -- handler for set_division_force_allow_recruiting    --
 -------------------------------------------------------
 
-setDivisionForceAllowRecruiting :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setDivisionForceAllowRecruiting :: forall m. Monad m => StatementHandler m
 setDivisionForceAllowRecruiting stmt@[pdx| %_ = @scr |] = do
     let (mtemplate, rest) = extractStmt (matchLhsText "division_template") scr
         allowed = null [() | [pdx| force_allow_recruiting = no |] <- rest]
@@ -253,11 +252,11 @@ data AddAce = AddAce
 newAA :: AddAce
 newAA = AddAce undefined undefined undefined
 
-addAce  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addAce  :: forall m. Monad m => StatementHandler m
 addAce stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppAa =<< foldM addLine newAA scr
     where
-        addLine :: AddAce -> GenericStatement -> PPT g m AddAce
+        addLine :: AddAce -> GenericStatement -> PPT m AddAce
         addLine aa [pdx| name = ?txt |] = return aa { aa_name = txt }
         addLine aa [pdx| surname = ?txt |] = return aa { aa_surname = txt }
         addLine aa [pdx| callsign = ?txt |] = return aa { aa_callsign = txt }
@@ -283,11 +282,11 @@ data NavySize = NavySize
 newNS :: NavySize
 newNS = NavySize Nothing Nothing undefined Nothing Nothing
 
-hasNavySize :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasNavySize :: forall m. Monad m => StatementHandler m
 hasNavySize stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppNS =<< foldM addLine newNS scr
     where
-        addLine :: NavySize -> GenericStatement -> PPT g m NavySize
+        addLine :: NavySize -> GenericStatement -> PPT m NavySize
         addLine ns [pdx| size < !num |] = return ns { ns_comp = "less than", ns_size = Just num}
         addLine ns [pdx| size > !num |] = return ns { ns_comp = "more than", ns_size = Just num }
         addLine ns [pdx| size < $num |] = return ns { ns_comp = "less than", ns_sizevar = Just num}
@@ -325,11 +324,11 @@ newAFS = AirForceSize Nothing Nothing "least" Nothing
 -- country has in the air. The game reads the comparison as a bound rather than
 -- a strict one -- at least so many, at most so many -- and names the kind of
 -- aircraft where the trigger is given one.
-hasDeployedAirForceSize :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasDeployedAirForceSize :: forall m. Monad m => StatementHandler m
 hasDeployedAirForceSize stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppAFS =<< foldM addLine newAFS scr
     where
-        addLine :: AirForceSize -> GenericStatement -> PPT g m AirForceSize
+        addLine :: AirForceSize -> GenericStatement -> PPT m AirForceSize
         addLine afs [pdx| size < !num |] = return afs { afs_comp = "most", afs_size = Just num }
         addLine afs [pdx| size > !num |] = return afs { afs_comp = "least", afs_size = Just num }
         addLine afs [pdx| size = !num |] = return afs { afs_comp = "least", afs_size = Just num }
@@ -350,7 +349,7 @@ hasDeployedAirForceSize stmt = preStatement stmt
 -- Handler for division_template --
 -----------------------------------
 
-divisionTemplate :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+divisionTemplate :: forall m. Monad m => StatementHandler m
 divisionTemplate stmt@[pdx| %_ = @scr |] = do
     let (mname, _) = extractStmt (matchLhsText "name") scr
     case mname of
@@ -362,7 +361,7 @@ divisionTemplate  stmt = preStatement stmt
 -- Handler for create_unit --
 -----------------------------
 
-createUnit :: (Monad m, HOI4Info g) => StatementHandler g m
+createUnit :: Monad m => StatementHandler m
 createUnit stmt@[pdx| %_ = @scr |] = do
     let (division,rest) = extractStmt (matchLhsText "division") scr
         (owner, _) = extractStmt (matchLhsText "owner") rest
@@ -398,12 +397,12 @@ data DivisionsInState = DivisionsInState
 newDS :: DivisionsInState
 newDS = DivisionsInState undefined undefined Nothing Nothing Nothing Nothing Nothing
 
-divisionsInState :: forall g m. (HOI4Info g, Monad m) =>
-    (Text -> Double -> Text -> Text -> Text -> ScriptMessage) -> StatementHandler g m
+divisionsInState :: forall m. Monad m =>
+    (Text -> Double -> Text -> Text -> Text -> ScriptMessage) -> StatementHandler m
 divisionsInState msg stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppDS =<< foldM addLine newDS scr
     where
-        addLine :: DivisionsInState -> GenericStatement -> PPT g m DivisionsInState
+        addLine :: DivisionsInState -> GenericStatement -> PPT m DivisionsInState
         addLine ds [pdx| size > !num |] = return ds { ds_comp = "more than", ds_size = num }
         addLine ds [pdx| size < !num |] = return ds { ds_comp = "less than", ds_size = num }
         addLine ds [pdx| amount > !num |] = return ds { ds_comp = "more than", ds_size = num }
@@ -418,7 +417,7 @@ divisionsInState msg stmt@[pdx| %_ = @scr |]
         addLine ds [pdx| border_state = $vartag:$var |] = return ds { ds_border_statevar = Just (Right (vartag,var))}
         addLine ds [pdx| border_state = $var |] = return ds { ds_border_statevar = Just (Left var)}
         addLine ds stmt = warn (UnknownSection "divisionsInState" stmt) $ return ds
-        ppDS :: DivisionsInState -> PPT g m ScriptMessage
+        ppDS :: DivisionsInState -> PPT m ScriptMessage
         ppDS ds = do
             borderstate <- case (ds_border_state ds, ds_border_statevar ds) of
                 (Just state,_) -> getStateLoc state
@@ -451,12 +450,12 @@ data DeleteUnits = DeleteUnits
 newDU :: DeleteUnits
 newDU = DeleteUnits Nothing False Nothing Nothing
 
-deleteUnits :: forall g m. (HOI4Info g, Monad m) =>
-    (Bool -> Text -> Text -> ScriptMessage) -> StatementHandler g m
+deleteUnits :: forall m. Monad m =>
+    (Bool -> Text -> Text -> ScriptMessage) -> StatementHandler m
 deleteUnits msg stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppDU =<< foldM addLine newDU scr
     where
-        addLine :: DeleteUnits -> GenericStatement -> PPT g m DeleteUnits
+        addLine :: DeleteUnits -> GenericStatement -> PPT m DeleteUnits
         addLine du [pdx| division_template = ?txt |] = return du { du_division_template = Just txt }
         addLine du [pdx| disband = %rhs |]
             | GenericRhs "yes" [] <- rhs = return du { du_disband = True }
@@ -472,7 +471,7 @@ deleteUnits msg stmt@[pdx| %_ = @scr |]
         -- variable (the game gives ids out at run time).
         addLine du [pdx| id = $var |] = return du { du_id = Just var }
         addLine du stmt = warn (UnknownSection "deleteUnits" stmt) $ return du
-        ppDU :: DeleteUnits -> PPT g m ScriptMessage
+        ppDU :: DeleteUnits -> PPT m ScriptMessage
         ppDU du = case du_id du of
             Just divid -> return $ MsgDeleteUnitById (du_disband du) (typewriterText divid)
             _ -> return $ msg (du_disband du) (fromMaybe "" (du_division_template du)) (fromMaybe "" (du_state du))
@@ -485,7 +484,7 @@ deleteUnits _ stmt = preStatement stmt
 -- | Moves the armies in a state elsewhere. The @limit@ is a condition on
 -- whoever owns them rather than a narrowing of the destination, so it keeps a
 -- block of its own under the line saying where they go.
-teleportArmies :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+teleportArmies :: forall m. Monad m => StatementHandler m
 teleportArmies [pdx| %_ = @scr |] = do
     let isTo st = any (`matchLhsText` st) ["to_state", "to_state_array", "to_province"]
         -- Script sometimes names a state and a province both. The first named
@@ -508,7 +507,7 @@ teleportArmies stmt = preStatement stmt
 -- handler for transfer_navy       --
 -------------------------------------
 
-transferNavy :: (HOI4Info g, Monad m) => StatementHandler g m
+transferNavy :: Monad m => StatementHandler m
 transferNavy stmt@[pdx| %_ = @scr |] = do
     let (mtarget, rest) = extractStmt (matchLhsText "target") scr
         exile = not (null [() | [pdx| is_government_in_exile = yes |] <- rest])
@@ -536,15 +535,15 @@ newSI = ShipsIn 0 "at least" Nothing Nothing
 -- | How many ships of a kind the country has somewhere: a strategic region for
 -- @ships_in_area@, a state's ports for @ships_in_state_ports@. The two are
 -- written alike but for the field naming the place.
-shipsIn :: forall g m. (HOI4Info g, Monad m) =>
+shipsIn :: forall m. Monad m =>
     Text -- ^ Label of the field naming the place
-        -> (Int -> PPT g m Text) -- ^ How to name the place from its id
+        -> (Int -> PPT m Text) -- ^ How to name the place from its id
         -> (Text -> Double -> Text -> Text -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 shipsIn wherelabel wherelocof msg stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppSI =<< foldM addLine newSI scr
     where
-        addLine :: ShipsIn -> GenericStatement -> PPT g m ShipsIn
+        addLine :: ShipsIn -> GenericStatement -> PPT m ShipsIn
         addLine si [pdx| size > !num |] = return si { si_comp = "more than", si_size = num }
         addLine si [pdx| size < !num |] = return si { si_comp = "less than", si_size = num }
         addLine si [pdx| size = !num |] = return si { si_comp = "at least", si_size = num }
@@ -557,7 +556,7 @@ shipsIn wherelabel wherelocof msg stmt@[pdx| %_ = @scr |]
                 whereloc <- statedFrom (Just st)
                 return si { si_where = Just whereloc }
         addLine si st = warn (UnknownSection "shipsIn" st) $ return si
-        ppSI :: ShipsIn -> PPT g m ScriptMessage
+        ppSI :: ShipsIn -> PPT m ScriptMessage
         ppSI si = do
             -- With no kind named the trigger counts every ship there is.
             typeloc <- maybe (return "ships") getGameL10n (si_type si)
@@ -579,11 +578,11 @@ data NavalStrengthComparison = NavalStrengthComparison
 newNSC :: NavalStrengthComparison
 newNSC = NavalStrengthComparison "<!--Check Script-->" 0 "<!--Check Script-->" []
 
-navalStrengthComparison :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+navalStrengthComparison :: forall m. Monad m => StatementHandler m
 navalStrengthComparison stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppNSC =<< foldM addLine newNSC scr
     where
-        addLine :: NavalStrengthComparison -> GenericStatement -> PPT g m NavalStrengthComparison
+        addLine :: NavalStrengthComparison -> GenericStatement -> PPT m NavalStrengthComparison
         addLine nsc [pdx| other = ?txt |] = return nsc { nsc_other = txt }
         addLine nsc [pdx| ratio > !amt |] = return nsc { nsc_ratio = amt, nsc_comp = "more" }--right
         addLine nsc [pdx| ratio < !amt |] = return nsc { nsc_ratio = amt, nsc_comp = "less" }--left
@@ -595,7 +594,7 @@ navalStrengthComparison stmt@[pdx| %_ = @scr |]
             nsc { nsc_sub_unit_def_weights = oldweight ++ [(shiptype, weight)]}
         addLine' nsc stmt = warn (UnknownSection "navalStrengthComparison weights" stmt) nsc
 
-        ppNSC :: NavalStrengthComparison -> PPT g m ScriptMessage
+        ppNSC :: NavalStrengthComparison -> PPT m ScriptMessage
         ppNSC nsc = do
             otherflag <- flagText (Just HOI4Country) (nsc_other nsc)
             weighttext <- case nsc_sub_unit_def_weights nsc of
@@ -613,7 +612,7 @@ navalStrengthComparison stmt = preStatement stmt
 
 -- | Handler for @set_division_template_lock@, which stops a template being edited
 -- and its divisions being trained or disbanded, or lets them be again.
-setDivisionTemplateLock :: (HOI4Info g, Monad m) => StatementHandler g m
+setDivisionTemplateLock :: Monad m => StatementHandler m
 setDivisionTemplateLock stmt@[pdx| %_ = @scr |] = case (template, locked) of
     (Just name, Just yn) -> msgToPP (MsgSetDivisionTemplateLock name yn)
     _ -> preStatement stmt
@@ -627,7 +626,7 @@ setDivisionTemplateLock stmt = preStatement stmt
 
 -- | Handler for @clear_division_template_cap@, which lifts the limit on how many
 -- divisions of a template the country may hold.
-clearDivisionTemplateCap :: (HOI4Info g, Monad m) => StatementHandler g m
+clearDivisionTemplateCap :: Monad m => StatementHandler m
 clearDivisionTemplateCap stmt@[pdx| %_ = @scr |] =
     case [name | [pdx| division_template = ?name |] <- scr] of
         (name : _) -> msgToPP (MsgClearDivisionTemplateCap name)
@@ -651,7 +650,7 @@ newCS = CreateShip Nothing Nothing Nothing Nothing 1
 -- | Handler for @create_ship@, which puts a ship straight into the reserve
 -- fleet. @creator@ names whose design it is built to, which is what decides
 -- what the ship can do; left out, it is the country's own.
-createShip :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createShip :: forall m. Monad m => StatementHandler m
 createShip stmt@[pdx| %_ = @scr |] = case cs_type cs of
         Just shiptype -> do
             shiploc <- T.strip <$> getGameL10n shiptype
@@ -681,7 +680,7 @@ createShip stmt = preStatement stmt
 -- | Handler for @transfer_ship@, which hands one ship of a kind over to another
 -- country. @prefer_name@ picks which one, where the fleet has a ship by that
 -- name to give.
-transferShip :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+transferShip :: forall m. Monad m => StatementHandler m
 transferShip stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing) scr of
         (Just shiptype, target, name) -> do
@@ -705,7 +704,7 @@ transferShip stmt = preStatement stmt
 ----------------------------------------------
 -- | Handler for @add_units_to_division_template@, which adds battalions or
 -- support companies to a template, and so to every division already built to it.
-addUnitsToDivisionTemplate :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addUnitsToDivisionTemplate :: forall m. Monad m => StatementHandler m
 addUnitsToDivisionTemplate stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, []) scr of
         (Just name, units@(_:_)) -> do
@@ -729,7 +728,7 @@ addUnitsToDivisionTemplate stmt = preStatement stmt
 -- | Handler for @set_division_template_cap@, which limits how many divisions of
 -- a template the country may hold. The cap is often a script constant rather
 -- than a number written out.
-setDivisionTemplateCap :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setDivisionTemplateCap :: forall m. Monad m => StatementHandler m
 setDivisionTemplateCap stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing) scr of
         (Just name, mcap, mcapvar) -> do
@@ -766,7 +765,7 @@ newTU = TransferUnits Nothing Nothing Nothing Nothing Nothing Nothing False
 -- | Handler for @transfer_units_fraction@, which hands part of the country's
 -- forces to another. @size@ sets the share for everything not given a share of
 -- its own, so each arm is written out with whichever of the two applies to it.
-transferUnitsFraction :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+transferUnitsFraction :: forall m. Monad m => StatementHandler m
 transferUnitsFraction stmt@[pdx| %_ = @scr |] = case tu_target tu of
         Just target -> do
             targetloc <- fromMaybe "" <$> eflag (Just HOI4Country) target

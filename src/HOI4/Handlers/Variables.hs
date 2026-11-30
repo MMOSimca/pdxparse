@@ -27,7 +27,7 @@ import qualified Doc -- everything
 import MessageTools (typewriterText, plainNum, plainNumMin)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, LocArg (..))
+import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -51,10 +51,10 @@ data SetVariable = SetVariable
 newSV :: SetVariable
 newSV = SetVariable Nothing Nothing Nothing Nothing
 
-setVariable :: forall g m. (HOI4Info g, Monad m) =>
+setVariable :: forall m. Monad m =>
     (Text -> Text -> ScriptMessage) ->
     (Text -> Double -> ScriptMessage) ->
-    StatementHandler g m
+    StatementHandler m
 setVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
     = pp_sv =<< resolveConstant (foldl' addLine newSV scr)
     where
@@ -88,7 +88,7 @@ setVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
         -- A value script names as a script constant is a number like any other,
         -- and the same number every time, so it is written as that number rather
         -- than as a name only the script knows the meaning of.
-        resolveConstant :: SetVariable -> PPT g m SetVariable
+        resolveConstant :: SetVariable -> PPT m SetVariable
         resolveConstant sv = case T.stripPrefix "constant:" =<< sv_which2 sv of
             Just path -> do
                 mval <- constantValue path
@@ -104,7 +104,7 @@ setVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
             (Just val, _) -> HM.singleton "RIGHT" (LocNum val)
             (_, Just var) -> HM.singleton "RIGHT" (LocText (toTT var))
             _ -> HM.empty
-        pp_sv :: SetVariable -> PPT g m Lines
+        pp_sv :: SetVariable -> PPT m Lines
         pp_sv sv = case (sv_which sv, sv_which2 sv, sv_value sv) of
             (Just v1, Just v2, Nothing) -> withTooltip sv (msgWW (toTT v1) (toTT v2)) (msgWW v1 v2)
             (Just v,  Nothing, Just val) -> withTooltip sv (msgWV (toTT v) val) (msgWV v val)
@@ -115,7 +115,7 @@ setVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
         -- literal reading goes behind a hover after it, for whoever wants the
         -- variable itself -- written without markup, like every other hover,
         -- since it ends up in a title attribute where tags don't render.
-        withTooltip :: SetVariable -> ScriptMessage -> ScriptMessage -> PPT g m Lines
+        withTooltip :: SetVariable -> ScriptMessage -> ScriptMessage -> PPT m Lines
         withTooltip sv marked plain = case sv_tooltip sv of
             Nothing -> msgToPP marked
             Just tt -> do
@@ -135,12 +135,12 @@ data ClampVariable = ClampVariable
 newCLV :: ClampVariable
 newCLV = ClampVariable undefined Nothing Nothing Nothing Nothing
 
-clampVariable :: forall g m. (HOI4Info g, Monad m) =>
+clampVariable :: forall m. Monad m =>
     (Text -> Double -> Double -> ScriptMessage) ->
     (Text -> Double -> Text -> ScriptMessage) ->
     (Text -> Text -> Double -> ScriptMessage) ->
     (Text -> Text -> Text -> ScriptMessage) ->
-    StatementHandler g m
+    StatementHandler m
 clampVariable msgVV msgVW msgWV msgWW stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_clv (foldl' addLine newCLV scr)
     where
@@ -160,7 +160,7 @@ clampVariable msgVV msgVW msgWV msgWW stmt@[pdx| %_ = @scr |]
         addLine clv stmt = warn (UnknownSection "clamp_variable" stmt) clv
         toTT :: Text -> Text
         toTT = typewriterText
-        pp_clv :: ClampVariable -> PPT g m ScriptMessage
+        pp_clv :: ClampVariable -> PPT m ScriptMessage
         pp_clv clv = case (clv_value clv,  clv_value2 clv,
                              clv_var clv, clv_var2 clv) of
             (Just val, Just val2, Nothing, Nothing) -> do return $ msgVV (clv_which clv) val val2
@@ -180,10 +180,10 @@ data CheckVariable = CheckVariable
 newCV :: CheckVariable
 newCV = CheckVariable Nothing Nothing Nothing "greater than or equals"
 
-checkVariable :: forall g m. (HOI4Info g, Monad m) =>
+checkVariable :: forall m. Monad m =>
     (Text -> Text -> Text -> ScriptMessage) ->
     (Text -> Text -> Double -> ScriptMessage) ->
-    StatementHandler g m
+    StatementHandler m
 checkVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_cv (foldl' addLine newCV scr)
     where
@@ -261,7 +261,7 @@ checkVariable msgWW msgWV stmt@[pdx| %_ = @scr |]
         addLine cv stmt = warn (UnknownSection "check_variable" stmt) cv
         toTT :: Text -> Text
         toTT = typewriterText
-        pp_cv :: CheckVariable -> PPT g m ScriptMessage
+        pp_cv :: CheckVariable -> PPT m ScriptMessage
         pp_cv cv = case (cv_which cv, cv_which2 cv, cv_value cv, cv_comp cv) of
             (Just v1, Just v2, Nothing, comp) -> do
                 mconst <- if "constant:" `T.isPrefixOf` v2
@@ -287,7 +287,7 @@ data ExportVariable = ExportVariable
 newEV :: ExportVariable
 newEV = ExportVariable Nothing Nothing Nothing
 
-exportVariable :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+exportVariable :: forall m. Monad m => StatementHandler m
 exportVariable stmt@[pdx| %_ = @scr |] = msgToPP =<< pp_ev (foldl' addLine newEV scr)
     where
         addLine :: ExportVariable -> GenericStatement -> ExportVariable
@@ -302,7 +302,7 @@ exportVariable stmt@[pdx| %_ = @scr |] = msgToPP =<< pp_ev (foldl' addLine newEV
         addLine ev stmt = warn (UnknownSection "export_to_variable" stmt) ev
         toTT :: Text -> Text
         toTT = typewriterText
-        pp_ev :: ExportVariable -> PPT g m ScriptMessage
+        pp_ev :: ExportVariable -> PPT m ScriptMessage
         pp_ev ExportVariable { ev_which = Just which, ev_value = Just value, ev_who = Nothing } =
             return $ MsgExportVariable (toTT which) value
         pp_ev ExportVariable { ev_which = Just which, ev_value = Just value, ev_who = Just who } = do
@@ -317,7 +317,7 @@ exportVariable stmt = warn (UnknownSection "export_to_variable" stmt) $ preState
 
 -- | Puts a random number in a variable. Written bare it is a number from 0 up
 -- to 1; the block form gives the range and says whether it is a whole number.
-setVariableToRandom :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setVariableToRandom :: forall m. Monad m => StatementHandler m
 setVariableToRandom [pdx| %_ = @scr |] = do
     let (mvar, s1) = extractStmt (matchLhsText "var") scr
         (mmin, s2) = extractStmt (matchLhsText "min") s1
@@ -347,9 +347,9 @@ setVariableToRandom stmt = preStatement stmt
 -- @for_each_loop@. Which temporary variables the loop writes its value and its
 -- index into says nothing about what it does with them, and the script under it
 -- names them itself wherever it reads them.
-arrayLoop :: (HOI4Info g, Monad m) =>
+arrayLoop :: Monad m =>
     (Text -> ScriptMessage) -- ^ Message to use as the block header
-        -> StatementHandler g m
+        -> StatementHandler m
 arrayLoop header [pdx| %_ = @scr |] = do
     let (marray, s1) = extractStmt (matchLhsText "array") scr
         (_, s2) = extractStmt (matchLhsText "value") s1
@@ -368,7 +368,7 @@ arrayLoop _ stmt = preStatement stmt
 -- | How many things a collection gathers. The collection is either named or
 -- written out in full; where it is written out, saying so is as much as the
 -- line can carry, since the whole of it stands in the script beside.
-collectionSize :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+collectionSize :: forall m. Monad m => StatementHandler m
 collectionSize stmt@[pdx| %_ = @scr |] = do
     let (minput, rest) = extractStmt (matchLhsText "input") scr
         (mvalue, _) = extractStmt (matchLhsText "value") rest
@@ -413,8 +413,8 @@ arrayAndValue scr = case foldl' addLine (Nothing, Nothing, Nothing) scr of
 
 -- | Handler for @add_to_array@ and @is_in_array@, which take an array and a
 -- value. A value left out of @add_to_array@ means whatever is in scope.
-arrayValue :: (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler g m
+arrayValue :: Monad m =>
+    (Text -> Text -> ScriptMessage) -> StatementHandler m
 arrayValue msg stmt@[pdx| %_ = @scr |] = case arrayAndValue scr of
     Just (arr, val) -> msgToPP (msg arr (fromMaybe "" val))
     Nothing -> preStatement stmt

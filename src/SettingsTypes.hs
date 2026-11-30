@@ -1,70 +1,44 @@
 {- |
 Module      : SettingsTypes
-Description : Types for program configuration and structure
+Description : The program's settings, and how a value is written into game text
 -}
 module SettingsTypes (
         L10n
     ,   CLArgs (..)
-    ,   IsGame (..)
-    ,   IsGameData (..)
-    ,   IsGameState (..)
     ,   Settings (..)
     ,   setGameL10n
-    ,   PP, PPT
     ,   hoistErrors, hoistExceptions
     ,   LocArg (..)
     ,   LocColours (..)
-    ,   handleLocFormatArgs
-    ,   handleLocFormatArgsWith
-    ,   getGameL10n
-    ,   getGameL10nRaw
-    ,   getGameL10nArgs
-    ,   getGameL10nDefault
-    ,   getGameL10nIfPresent
-    ,   getGameInterface
-    ,   getGameInterfaceNamed
-    ,   getGameInterfaceIfPresent
     ,   formatLocValue
     ,   formatLocNumber
     ,   formatOwnNumber
     ,   locColourCodes
-    ,   setCurrentFile, withCurrentFile
-    ,   getLangs
     ,   unfoldM, concatMapM
     ,   fromReaderT, toReaderT
     ,   unsnoc, safeLast, safeIndex
     ) where
 
-import Debug.Trace (trace)
-
-import Control.Monad.Trans (MonadIO)
 import Control.Monad.Except (ExceptT, runExceptT)
 import Control.Monad.Identity (Identity (..))
-import Control.Monad.Reader (Reader, ReaderT (..), MonadReader (..), asks)
-import Control.Monad.State (StateT (..), gets)
-
-import Control.Applicative (Alternative (..), optional)
+import Control.Monad.Reader (Reader, ReaderT (..), asks)
+import Control.Monad.State (StateT (..))
 
 import Data.Foldable (fold)
-import Data.Maybe (isJust, isNothing, fromJust, fromMaybe)
+import Data.Maybe (fromMaybe)
 
 import Data.Text (Text)
 import qualified Data.Text as T
 import Text.Shakespeare.I18N (Lang)
---import qualified Text.PrettyPrint.Leijen.Text as PP
 
 import Data.HashMap.Strict(HashMap)
-import qualified Data.HashMap.Strict as HM
 
-import Data.Attoparsec.Text (Parser, (<?>))
-import qualified Data.Attoparsec.Text as Ap
-import Data.Char (digitToInt, isAlpha, isDigit)
+import Data.Char (digitToInt, isDigit)
 
 import Doc (doc2text)
 import MessageTools (PPSep (..), fixedNumText)
 
-import Abstract () -- everything
-import Yaml (L10n, L10nLang,LocEntry (..))
+import Yaml (L10n)
 
 -- | Command line arguments.
 data CLArgs
@@ -74,80 +48,6 @@ data CLArgs
     | Nowait
     | SettingsFile FilePath -- ^ Read this settings file instead of the usual one.
     deriving (Show, Eq)
-
-----------------------------
--- Game specific settings --
-----------------------------
-
--- | Type for the Reader. This should include a scope stack if the game needs
--- one (most PDS games do). The top of a scope stack indicates the current
--- scope, which affects the interpretation of some statements.
-class IsGameState s where
-    currentFile :: s -> Maybe FilePath
-    modifyCurrentFile :: Maybe FilePath -> s -> s
-
--- | Type for the State. This should include fields for all the raw (AST)
--- scripts and processed data needed by the feature handlers.
-class IsGameData d where
-    getSettings :: d -> Settings
-
--- | Top level handlers for the game scripts, features etc.
-class IsGame g where
-    -- | Action to read the game scripts and parse to AST. They should be
-    -- stored with 'Control.Monad.State.modify'.
-    readScripts :: MonadIO m => PPT g (ExceptT Text m) ()
-    -- | Action to interpret the game scripts as usable data. The data should
-    -- be stored with 'Control.Monad.State.modify'.
-    parseScripts :: Monad m => PPT g m ()
-    -- | Action to output the game scripts.
-    writeScripts :: MonadIO m => PPT g m ()
-    -- | Game data type. Should be an instance of 'IsGameData' and include all
-    -- parsed data needed by the game's statement handlers.
-    data GameData g
-    -- | Parser state type. Should be an instance of 'IsGameState' and include
-    -- a stack of context types (e.g. bonus, country, province, trade node,
-    -- etc.). The topmost element indicates the current scope, which affects
-    -- the interpretation of some statements.
-    data GameState g
-    runWithInitState :: g -> Settings -> PPT g IO () -> IO ()
-    -- | Scopes for the scope stack. This is an associated type synonym rather
-    -- than an associated data type, because the statement handlers need to
-    -- know it; you should define this type in the game's @Types@ module.
-    type Scope g
-    -- | Push a new scope onto the stack.
-    scope :: Monad m => Scope g -> PPT g m a -> PPT g m a
-    -- | Query the current scope.
-    getCurrentScope :: Monad m => PPT g m (Maybe (Scope g))
-    -- | Query the previous scope (i.e. the type of PREV).
-    getPrevScope :: Monad m => PPT g m (Maybe (Scope g))
-    -- | Query the previous scope (i.e. the type of PREV).
-    getPrevScopeCustom :: Monad m => Int -> PPT g m (Maybe (Scope g))
-    -- | Query the root scope (i.e. the type of ROOT).
-    getRootScope :: Monad m => PPT g m (Maybe (Scope g))
-    -- | Get the entire scope stack. Wanted only for debugging purposes.
-    getScopeStack :: Monad m => PPT g m [Scope g]
-    -- | Set that an effect is currently being processed
-    setIsInEffect :: Monad m => Bool -> PPT g m a -> PPT g m a
-    -- | Get wheter in effect or trigger scope
-    getIsInEffect :: Monad m => PPT g m Bool
-    -- | Note that a named block of script is being written out where it is
-    -- invoked, for the length of the given action. A block can invoke another
-    -- one, and so in the end itself, which would go on forever; whoever writes
-    -- one out consults 'getExpandedBlocks' first to cut that short.
-    withExpandedBlock :: Monad m => Text -> PPT g m a -> PPT g m a
-    withExpandedBlock _ = id
-    -- | The named blocks currently being written out, innermost first.
-    getExpandedBlocks :: Monad m => PPT g m [Text]
-    getExpandedBlocks = return []
-    -- | Note which character the script in hand is about, for the length of the
-    -- given action. Script scopes to a person by name and then says what
-    -- happens to them without naming them again, so a statement inside has only
-    -- the scope to tell it who is meant.
-    withCurrentCharacter :: Monad m => Text -> PPT g m a -> PPT g m a
-    withCurrentCharacter _ = id
-    -- | The character the script in hand is about, if it is about one.
-    getCurrentCharacter :: Monad m => PPT g m (Maybe Text)
-    getCurrentCharacter = return Nothing
 
 ----------------------
 -- Generic settings --
@@ -205,34 +105,18 @@ data Settings = Settings {
 setGameL10n :: Settings -> L10n -> [Text] -> HashMap Text Text -> Settings
 setGameL10n settings l10n l10nkeys interface = settings { gameL10n = l10n, gameL10nKeys = l10nkeys, gameInterface = interface}
 
-data FormattedTextFragment
-  = PlainText Text -- ^ unformatted text and text that isn't handled
-  | ColoredText Text FormatText -- ^ contains the color key and text that is formatted using §
-  | IconText Text -- ^ key to text icon using £
-  | KeyText Text (Maybe Text) -- ^ contains text enclosed by $ for EU4 it's scalar identifiers for HOI4 it's another localization key,
-                 --   $$ is for the actual dollar sign being displayed. A placeholder may ask for
-                 --   a format after a @|@, e.g. @$STATE|Y$@, see 'formatLocValue'.
-
-type FormatText = [FormattedTextFragment]
-
--- | Output monad.
-type PP g = StateT (GameData g) (Reader (GameState g)) -- equal to PPT g Identity a
--- | Transformer version of 'PP'. All statement handlers should be in it.
-type PPT g m = StateT (GameData g) (ReaderT (GameState g) m)
-
--- TODO: generalize
--- | Convert a 'PP' action wrapping errors (the @'Either' e@ monad) into a 'PP'
--- action returning 'Either'.
-hoistErrors :: Monad m => PPT g (Either e) a -> PPT g m (Either e a)
+-- | Convert an action wrapping errors (the @'Either' e@ monad) into one
+-- returning 'Either'.
+hoistErrors :: Monad m => StateT s (ReaderT r (Either e)) a -> StateT s (ReaderT r m) (Either e a)
 hoistErrors (StateT rd) =
     StateT $ \settings ->
         ReaderT $ \st -> case runReaderT (rd settings) st of
             Left err -> return (Left err, settings)
             Right (res, settings') -> return (Right res, settings')
 
--- | Convert a 'PP' action wrapping exceptions (the @'ExceptT' e m@ monad, for
--- some monad @m@) into a 'PP' action returning 'Either'.
-hoistExceptions :: Monad m => PPT g (ExceptT e m) a -> PPT g m (Either e a)
+-- | Convert an action wrapping exceptions (the @'ExceptT' e m@ monad, for
+-- some monad @m@) into one returning 'Either'.
+hoistExceptions :: Monad m => StateT s (ReaderT r (ExceptT e m)) a -> StateT s (ReaderT r m) (Either e a)
 hoistExceptions (StateT rd) =
     StateT $ \settings ->
         ReaderT $ \st -> do
@@ -240,24 +124,6 @@ hoistExceptions (StateT rd) =
             case result of
                 Left e -> return (Left e, settings)
                 Right (r, settings') -> return (Right r, settings')
-
--- | Get the current game language.
-getCurrentLang :: (IsGameData (GameData g), Monad m) => PPT g m L10nLang
-getCurrentLang = gets (HM.findWithDefault HM.empty . language . getSettings) <*> gets (gameL10n . getSettings)
-
--- | Remove or handle formatting markers from a localisation text.
--- £ and § are used for text icons and colors respectively,
--- $ is used for nested localization keys.
-handleLocFormat :: (IsGameData (GameData g), Monad m) => Text -> PPT g m Text
-handleLocFormat = handleLocFormatArgs HM.empty
-
--- | As 'handleLocFormat', but with values for the arguments the text names.
--- Most localization stands on its own, and its @$NAME$@ placeholders are keys to
--- other localization; a tooltip that is written with arguments
--- (@custom_effect_tooltip = { localization_key = … STATE = … }@) says in the
--- script what to put in each of its own placeholders instead.
-handleLocFormatArgs :: (IsGameData (GameData g), Monad m) => HashMap Text LocArg -> Text -> PPT g m Text
-handleLocFormatArgs = handleLocFormatArgsWith GameColours
 
 -- | How a localization's colours are carried over into wiki text.
 data LocColours
@@ -272,48 +138,6 @@ data LocColours
         -- out bold. A value the wiki writes with a template of its own -- a
         -- flag, a state -- is not coloured at all, not even where the game
         -- colours everything that stands in its place.
-
--- | As 'handleLocFormatArgs', carrying the text's colours over as asked.
-handleLocFormatArgsWith :: (IsGameData (GameData g), Monad m) =>
-    LocColours -> HashMap Text LocArg -> Text -> PPT g m Text
-handleLocFormatArgsWith colours args t = case parseFormat t of
-    Left err -> return $ trace ("parse failed on: " ++ err) t
-    Right tformat -> mconcat <$> traverse (unpackTextfragment colours args) tformat
-
-unpackTextfragment :: (IsGameData (GameData g), Monad m) =>
-    LocColours -> HashMap Text LocArg -> FormattedTextFragment -> PPT g m Text
-unpackTextfragment colours args = \case
-    PlainText t -> return t
-    ColoredText _ [KeyText k _]
-        | SentenceColours <- colours
-        , Just (LocWiki val) <- HM.lookup k args
-        -> return val
-    ColoredText k t -> do
-        thandled <- mconcat <$> traverse (unpackTextfragment colours args) t
-        let k' = case colours of
-                SentenceColours | k == "H" -> "Y"
-                _ -> k
-        return $ "{{color|" <> k' <> "|" <> thandled <> "}}"
-    IconText k -> do
-        let kpref = if "GFX_" `T.isPrefixOf` k then k else "GFX_" <> k
-        gfx <- getGameInterfaceIfPresent kpref
-        case gfx of
-            Just f -> return $ "[[File:" <> f <> ".png|22px]]"
-            Nothing -> return $ "£" <> k
-    KeyText k mfmt -> case HM.lookup k args of
-        Just val -> return $ formatLocValue colours mfmt val
-        Nothing -> do
-            mloc <- getGameL10nIfPresent k
-            case mloc of
-                Just t -> return $ formatLocValue colours mfmt (LocText t)
-                -- A placeholder that asks for a format is a slot for a value the
-                -- game works out as it draws the text, and the words around it
-                -- are written to be read with the value in place. Where we have
-                -- no value to put there, leaving the slot empty reads better than
-                -- printing the name of it -- and script that borrows one of these
-                -- texts often writes the value itself, just after the slot.
-                Nothing | isJust mfmt -> return ""
-                        | otherwise -> return $ "$" <> k <> "$"
 
 -- | A value to write into one of a localization's placeholders. Text goes in as
 -- it is; a number is written the way the placeholder asks for it, which is the
@@ -363,11 +187,6 @@ formatLocValue colours mfmt arg = case colour of
         sentenceColour 'H' | SentenceColours <- colours = 'Y'
         sentenceColour c = c
 
--- | The text a localization key comes to as the game writes it -- placeholders,
--- colour codes and all -- if the language has the key.
-getGameL10nRaw :: (IsGameData (GameData g), Monad m) => Text -> PPT g m (Maybe Text)
-getGameL10nRaw key = fmap content . HM.lookup key <$> getCurrentLang
-
 -- | Write a number the way a placeholder's format asks for it. A digit says how
 -- many decimal places to write it to. A @%@ marks a factor to be read as a
 -- percentage, so it is scaled; @%%@ marks a value that is a percentage already
@@ -415,106 +234,6 @@ formatNumberWith percentPlaces fmt n = sign <> written <> pcSign
 -- placeholder's format.
 locColourCodes :: String
 locColourCodes = "YGRHLTWObgB"
-
-parseFormat :: Text -> Either String FormatText
-parseFormat = Ap.parseOnly parseFormat'
-
-parseFormat' :: Parser FormatText
-parseFormat' = many (PlainText  <$> Ap.takeWhile1 (not . \c -> '§' == c || '£' == c || '$' == c)
-        <|> PlainText   <$> (Ap.string "$$" *> "$")
-        <|> ColoredText <$> colKey <*> colText
-        <|> uncurry KeyText <$> keyText
-        <|> IconText    <$> iconText)
-    <?> "format characters"
-
-colKey :: Parser Text
-colKey = "§" *> (T.singleton <$> Ap.satisfy (Ap.inClass "a-zA-Z0-9"))
-
-colText :: Parser FormatText
-colText = many (PlainText <$> Ap.takeWhile1 (not . \c -> '§' == c || '£' == c || '$' == c)
-        <|> PlainText   <$> (Ap.string "$$" *> "$")
-        <|> ColoredText <$> colKey <*> colText
-        <|> uncurry KeyText <$> keyText
-        <|> IconText    <$> iconText) <* Ap.option "e" (Ap.string "§!")
-
--- | A @$NAME$@ placeholder, with the format it asks for if it names one:
--- @$NAME|Y$@ wants its text in yellow. The format is kept rather than dropped
--- because a placeholder that is not recognised as one takes the rest of the
--- text down with it -- nothing else in 'parseFormat'' can begin with a @$@, so
--- the parse stops there and everything after is lost. So every character the
--- game's formats are written with is taken, including the @^@ of
--- @$VALUE|^+1$@ and the @~@ of @$VALUE|~2H$@, whose meaning is not known and
--- which is otherwise ignored.
-keyText :: Parser (Text, Maybe Text)
-keyText = (,) <$> ("$" *> Ap.takeWhile1 (Ap.inClass "a-zA-Z._0-9-"))
-              <*> optional (Ap.char '|' *> Ap.takeWhile (Ap.inClass "a-zA-Z0-9%+*=.|~^-"))
-              <* Ap.char '$'
-
-iconText :: Parser Text
-iconText = "£" *> Ap.takeWhile1 (Ap.inClass "a-zA-Z._0-9|-")
-    <* Ap.option 'e' (Ap.satisfy (not . \c -> isAlpha c || Ap.isHorizontalSpace c)) -- can be end of line or a special character directly after the key
-
--- | Get the localization string for a given key. If it doesn't exist, use the
--- key itself.
-getGameL10n :: (IsGameData (GameData g), Monad m) => Text -> PPT g m Text
-getGameL10n key = getGameL10nDefault key key
-
--- | Get the localization string for a given key, substituting the given values
--- for the arguments it names. If it doesn't exist, use the key itself.
-getGameL10nArgs :: (IsGameData (GameData g), Monad m) =>
-    HashMap Text LocArg -> Text -> PPT g m Text
-getGameL10nArgs args key =
-    handleLocFormatArgs args . content . HM.findWithDefault (LocEntry 0 key) key
-        =<< getCurrentLang
-
--- | Get the localization string for a given key. If it doesn't exist, use the
--- given default (the first argument) instead.
-getGameL10nDefault :: (IsGameData (GameData g), Monad m) => Text -> Text -> PPT g m Text
-getGameL10nDefault def key = handleLocFormat . content . HM.findWithDefault (LocEntry 0 def) key =<< getCurrentLang
-
--- | Get the localization string for a given key, if it exists.
-getGameL10nIfPresent :: (IsGameData (GameData g), Monad m) => Text -> PPT g m (Maybe Text)
-getGameL10nIfPresent key = traverse handleLocFormat . fmap content . HM.lookup key =<< getCurrentLang
-
--- | Pass the current file to the action. If there is no current file, set it
--- to "(unknown)".
-withCurrentFile :: (IsGameState (GameState g), Monad m) => (String -> PPT g m a) -> PPT g m a
-withCurrentFile go = do
-    mfile <- asks currentFile
-    local (\s -> if isNothing mfile
-                    then modifyCurrentFile (Just "(unknown)") s
-                    else s)
-          -- fromJust guaranteed to succeed
-          (go . fromJust =<< asks currentFile)
-
--- | Set the current file for the action.
-setCurrentFile :: (IsGameState (GameState g), Monad m) => String -> PPT g m a -> PPT g m a
-setCurrentFile f = local (modifyCurrentFile (Just f))
-
--- | Get the list of output languages.
-getLangs :: (IsGameData (GameData g), Monad m) => PPT g m [Lang]
-getLangs = gets (langs . getSettings)
-
--- | Get the image name for a given key. If it doesn't exist, use the
--- given default (the first argument) instead.
-getGameInterface :: (IsGameData (GameData g), Monad m) => Text -> Text -> PPT g m Text
-getGameInterface def key = do
-    gfx <- gets (gameInterface . getSettings)
-    return $ HM.findWithDefault def key gfx
-
--- | As 'getGameInterface', falling back on what the image would have been
--- called. A key the game defines no sprite for is script asking for a picture
--- the game does not have, and naming the picture it asked for points at what is
--- missing; a stand-in picture only hides it. The game names a sprite for its
--- image with @GFX_@ on the front, so taking that off gives the image back.
-getGameInterfaceNamed :: (IsGameData (GameData g), Monad m) => Text -> PPT g m Text
-getGameInterfaceNamed key = getGameInterface (fromMaybe key (T.stripPrefix "GFX_" key)) key
-
--- | Get the image name for a given key, if it exists.
-getGameInterfaceIfPresent :: (IsGameData (GameData g), Monad m) => Text -> PPT g m (Maybe Text)
-getGameInterfaceIfPresent key = do
-    gfx <- gets (gameInterface . getSettings)
-    return $ HM.lookup key gfx
 
 -- Misc. utilities
 

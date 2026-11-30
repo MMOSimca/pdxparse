@@ -22,9 +22,6 @@ import System.FilePath ((</>))
 import Abstract -- everything
  -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT
-                     , IsGame (..), IsGameState (..)
-                     , withCurrentFile)
 import ParseWarnings
 import HOI4.Common -- everything
 import HOI4.Localization
@@ -32,8 +29,8 @@ import HOI4.Messages (wikifyLocColours)
 
 -- | Take the idea group scripts from game data and parse them into idea group
 -- data structures.
-parseHOI4Ideas :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Idea)
+parseHOI4Ideas :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Idea)
 parseHOI4Ideas scripts = keyedBy id_id <$>
     parseScriptFiles "ideas"
         (\scr -> concat <$> mapM parseHOI4IdeaGroup (case scr of
@@ -42,8 +39,8 @@ parseHOI4Ideas scripts = keyedBy id_id <$>
         scripts
 
 -- | Parse one file's idea groups scripts into idea data structures.
-parseHOI4IdeaGroup :: (HOI4Info g, Monad m) =>
-    GenericStatement -> PPT g (ExceptT Text m) [Either Text (Maybe HOI4Idea)]
+parseHOI4IdeaGroup :: Monad m =>
+    GenericStatement -> PPT (ExceptT Text m) [Either Text (Maybe HOI4Idea)]
 parseHOI4IdeaGroup [pdx| $left = @scr |]
     = forM scr $ \stmt -> (Right <$> parseHOI4Idea stmt left isLaw)
                             `catchError` (return . Left)
@@ -64,8 +61,8 @@ newIdea :: HOI4Idea
 newIdea = HOI4Idea undefined undefined "<!-- Check Script -->" undefined "GFX_idea_unknown" Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing False undefined undefined
 
 -- | Parse one idea script into a idea data structure.
-parseHOI4Idea :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Text -> Bool -> PPT g (ExceptT Text m) (Maybe HOI4Idea)
+parseHOI4Idea :: Monad m =>
+    GenericStatement -> Text -> Bool -> PPT (ExceptT Text m) (Maybe HOI4Idea)
 parseHOI4Idea stmt@[pdx| $ideaName = %rhs |] category isLaw = case rhs of
     CompoundRhs parts -> do
         idName_loc <- wikifyLocColours <$> getGameL10n ideaName
@@ -95,8 +92,8 @@ parseHOI4Idea stmt _ _ = rejectForm "idea" stmt
 
 -- | Interpret one section of an opinion modifier. If understood, add it to the
 -- event data. If not understood, throw an exception.
-ideaAddSection :: (IsGameState (GameState g), MonadError Text m) =>
-    Maybe HOI4Idea -> GenericStatement -> PPT g m (Maybe HOI4Idea)
+ideaAddSection :: MonadError Text m =>
+    Maybe HOI4Idea -> GenericStatement -> PPT m (Maybe HOI4Idea)
 ideaAddSection Nothing _ = return Nothing
 ideaAddSection iidea stmt
     = return $ (`ideaAddSection'` stmt) <$> iidea

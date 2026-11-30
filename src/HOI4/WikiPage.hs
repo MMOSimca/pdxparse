@@ -42,8 +42,8 @@ import HOI4.Messages (wikifyLocColours)
 import HOI4.Types
 import HOI4.WikiTables (expansionOfPrefix)
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..), IsGameData (..)
-                     , getGameL10nIfPresent)
+import SettingsTypes (Settings (..))
+import HOI4.GameL10n (getGameL10nIfPresent)
 
 -- | The name each country's script files are likely to be named after, to the
 -- tag that country goes by. Built once and carried into every page, since
@@ -54,7 +54,7 @@ type CountryIndex = HashMap Text Text
 -- own names are already indexed by 'casualNameTag', which is tried first, so
 -- these only fill in the plain names it doesn't use -- @GER@ is \"Germany\" to
 -- a file name where the wiki calls it the German Reich.
-buildCountryIndex :: (HOI4Info g, Monad m) => PPT g m CountryIndex
+buildCountryIndex :: Monad m => PPT m CountryIndex
 buildCountryIndex = do
     tags <- HM.keys <$> getCountryHistory
     paths <- HM.keys <$> getCountryHistoryScripts
@@ -87,11 +87,11 @@ onlyOneEach entries = HM.mapMaybe onlyOne $
 -- | The opening of a consolidated page: the version it was written from, the
 -- expansion its content belongs to where its file names one, and a line
 -- saying whose features these are and which script file they come from.
-ppPageIntro :: (HOI4Info g, Monad m) =>
+ppPageIntro :: Monad m =>
     CountryIndex -- ^ The countries, by the names their files go by
     -> Text      -- ^ What the page lists, as the wiki links it (e.g. @events@)
     -> FilePath  -- ^ Path of the script file the page is written from
-    -> PPT g m Doc
+    -> PPT m Doc
 ppPageIntro countries featureName srcPath = do
     version <- gets (gameVersion . getSettings)
     let base = T.pack (takeBaseName srcPath)

@@ -27,11 +27,8 @@ import qualified Data.Text as T
 
 import Abstract -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..){-, Game (..)-}
-                     {-, IsGame (..)-}, IsGameData (..), IsGameState (..), GameState
-                     , withCurrentFile
-                     , hoistErrors
-                     , getGameInterfaceNamed)
+import SettingsTypes (Settings (..), hoistErrors)
+import HOI4.GameL10n (getGameInterfaceNamed)
 import ParseWarnings
 import HOI4.Types -- everything
 import HOI4.Localization
@@ -45,8 +42,8 @@ import MessageTools
 import HOI4.Handlers.Modifiers (modifierMSG)
 import System.FilePath (takeBaseName)
 
-parseHOI4OpinionModifiers :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4OpinionModifier)
+parseHOI4OpinionModifiers :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4OpinionModifier)
 parseHOI4OpinionModifiers scripts = keyedBy omodName <$>
     parseScriptFiles "opinion modifiers"
         (\scr -> mapM parseHOI4OpinionModifier (unwrapOpinionModifiers scr))
@@ -65,8 +62,8 @@ newHOI4OpinionModifier id locid path = HOI4OpinionModifier id locid path Nothing
 
 -- | Parse a statement in an opinion modifiers file. Some statements aren't
 -- modifiers; for those, and for any obvious errors, return Right Nothing.
-parseHOI4OpinionModifier :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4OpinionModifier))
+parseHOI4OpinionModifier :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4OpinionModifier))
 parseHOI4OpinionModifier = onTopLevelCompound "opinion modifier" $ \id parts ->
     withCurrentFile $ \file -> do
         locid <- getGameL10nIfPresent id
@@ -76,8 +73,8 @@ parseHOI4OpinionModifier = onTopLevelCompound "opinion modifier" $ \id parts ->
 
 -- | Interpret one section of an opinion modifier. If understood, add it to the
 -- event data. If not understood, throw an exception.
-opinionModifierAddSection :: (IsGameState (GameState g), MonadError Text m) =>
-    Maybe HOI4OpinionModifier -> GenericStatement -> PPT g m (Maybe HOI4OpinionModifier)
+opinionModifierAddSection :: MonadError Text m =>
+    Maybe HOI4OpinionModifier -> GenericStatement -> PPT m (Maybe HOI4OpinionModifier)
 opinionModifierAddSection Nothing _ = return Nothing
 opinionModifierAddSection mmod stmt
     = sequence (opinionModifierAddSection' <$> mmod <*> pure stmt)
@@ -109,7 +106,7 @@ opinionModifierAddSection mmod stmt
         opinionModifierAddSection' mod stmt
             = warn (UnknownSection "opinion modifier" stmt) $ return mod
 
-writeHOI4OpinionModifiers :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4OpinionModifiers :: MonadIO m => PPT m ()
 writeHOI4OpinionModifiers = do
     opinionModifiers <- getOpinionModifiers
     writeFeatures "opinion_modifiers"
@@ -119,7 +116,7 @@ writeHOI4OpinionModifiers = do
                            }]
                   ppOpinionModifiers
 
-writeHOI4OpinionModifiers' :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4OpinionModifiers' :: MonadIO m => PPT m ()
 writeHOI4OpinionModifiers' = do
     opinionModifiers <- getOpinionModifierScripts
     pathOmod <- parseHOI4NationalFocusesPath opinionModifiers
@@ -133,8 +130,8 @@ writeHOI4OpinionModifiers' = do
                   pathedOmods
                   ppOpinionModifiers
 
-parseHOI4NationalFocusesPath :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap FilePath [HOI4OpinionModifier])
+parseHOI4NationalFocusesPath :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap FilePath [HOI4OpinionModifier])
 parseHOI4NationalFocusesPath scripts = HM.filter (not . null) <$>
     parseScriptFiles "opinion modifiers"
         (\scr -> mapM parseHOI4OpinionModifier (unwrapOpinionModifiers scr))
@@ -145,7 +142,7 @@ parseHOI4NationalFocusesPath scripts = HM.filter (not . null) <$>
 -- takes its numbers from [[Module:Opinion/List]] -- the table written here.
 -- The module looks a modifier up by the lowercased id it is handed, so the keys
 -- are lowercased to match.
-ppOpinionModifiers :: (HOI4Info g, Monad m) => [HOI4OpinionModifier] -> PPT g m Doc
+ppOpinionModifiers :: Monad m => [HOI4OpinionModifier] -> PPT m Doc
 ppOpinionModifiers modifiers = do
     version <- gets (gameVersion . getSettings)
     modifiers_pp'd <- mapM ppOpinionModifier (sortOn (T.toCaseFold . omodName) modifiers)
@@ -172,7 +169,7 @@ ppOpinionModifiers modifiers = do
         slash '\\' = '/'
         slash c = c
 
-ppOpinionModifier :: (HOI4Info g, Monad m) => HOI4OpinionModifier -> PPT g m Doc
+ppOpinionModifier :: Monad m => HOI4OpinionModifier -> PPT m Doc
 ppOpinionModifier mod = do
     locName <- wikifyLocColours <$> getGameL10n (omodName mod)
     return . mconcat $
@@ -224,13 +221,13 @@ luaString = T.concatMap escape
         escape '\r' = ""
         escape c = T.singleton c
 
-parseHOI4DynamicModifiers :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4DynamicModifier)
+parseHOI4DynamicModifiers :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4DynamicModifier)
 parseHOI4DynamicModifiers scripts = keyedBy dmodName <$>
     parseScriptFiles "dynamic modifiers" (mapM parseHOI4DynamicModifier) scripts
 
-parseHOI4DynamicModifier :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4DynamicModifier))
+parseHOI4DynamicModifier :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4DynamicModifier))
 parseHOI4DynamicModifier [pdx| $modid = @effects |]
     = withCurrentFile $ \file -> do
         mlocid <- fmap wikifyLocColours <$> getGameL10nIfPresent modid
@@ -255,7 +252,7 @@ parseHOI4DynamicModifier [pdx| $modid = @effects |]
         addSection dmd stmt = dmd { dmodEffects = dmodEffects dmd ++ [stmt] }
 parseHOI4DynamicModifier stmt = rejectForm "dynamic modifier" stmt
 
-writeHOI4DynamicModifiers :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4DynamicModifiers :: MonadIO m => PPT m ()
 writeHOI4DynamicModifiers = do
     dynamicModifiers <- getDynamicModifiers
     writeFeatures "dynamic_modifiers"
@@ -265,7 +262,7 @@ writeHOI4DynamicModifiers = do
                            }]
                   pp_dynamic_modifiers
     where
-        pp_dynamic_modifiers :: (HOI4Info g, Monad m) => [HOI4DynamicModifier] -> PPT g m Doc
+        pp_dynamic_modifiers :: Monad m => [HOI4DynamicModifier] -> PPT m Doc
         pp_dynamic_modifiers mods = do
             version <- gets (gameVersion . getSettings)
             modDoc <- mapM pp_dynamic_modifier (sortOn (sortName . dmodLocName) mods)
@@ -286,7 +283,7 @@ writeHOI4DynamicModifiers = do
             in fromMaybe ln nn
         sortName _ = ""
 
-        pp_dynamic_modifier :: (HOI4Info g, Monad m) => HOI4DynamicModifier -> PPT g m Doc
+        pp_dynamic_modifier :: Monad m => HOI4DynamicModifier -> PPT m Doc
         pp_dynamic_modifier mod = do
             req <- imsg2doc =<< ppMany (dmodEnable mod)
             icon <- maybe (return mempty) (\i -> do
@@ -314,13 +311,13 @@ writeHOI4DynamicModifiers = do
                 ]
 
 
-parseHOI4Modifiers :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Modifier)
+parseHOI4Modifiers :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Modifier)
 parseHOI4Modifiers scripts = keyedBy modName <$>
     parseScriptFiles "modifiers" (mapM parseHOI4Modifier) scripts
 
-parseHOI4Modifier :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4Modifier))
+parseHOI4Modifier :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4Modifier))
 parseHOI4Modifier [pdx| $modid = @effects |]
     = withCurrentFile $ \file -> do
         mlocid <- fmap wikifyLocColours <$> getGameL10nIfPresent modid

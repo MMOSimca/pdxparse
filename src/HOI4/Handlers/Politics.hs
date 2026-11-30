@@ -48,7 +48,7 @@ import qualified Doc -- everything
 import MessageTools (iquotes, typewriterText, colourPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, LocArg (..))
+import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
@@ -89,7 +89,7 @@ beliefIcon = iconText . beliefTerm
 -- to. An atom that names no ideology at all can stand where one does -- a
 -- pronoun for whichever party rules, a country whose government is being
 -- matched -- and is left to the icon template as it is written.
-partyIconOf :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+partyIconOf :: Monad m => Text -> PPT m Text
 partyIconOf atom = do
     subideos <- getIdeology
     if atom `elem` HM.elems subideos
@@ -101,21 +101,21 @@ partyIconOf atom = do
 -- in the ideology's place means whichever party rules the country in question,
 -- which has no one icon to show, so none is given and the message says so in
 -- words.
-ideologyIconLoc :: (HOI4Info g, Monad m) => Text -> PPT g m (Text,Text)
+ideologyIconLoc :: Monad m => Text -> PPT m (Text,Text)
 ideologyIconLoc atom = do
     (_, what) <- tryLocAndIcon atom
     return (if isPronoun atom then mempty else beliefIcon atom, what)
 
 -- | As 'ideologyIconLoc', for a line about the party rather than the belief.
-partyIconLoc :: (HOI4Info g, Monad m) => Text -> PPT g m (Text,Text)
+partyIconLoc :: Monad m => Text -> PPT m (Text,Text)
 partyIconLoc atom = do
     (_, what) <- tryLocAndIcon atom
     ico <- partyIconOf atom
     return (if isPronoun atom then mempty else ico, what)
 
 -- | Handler for a statement whose RHS names the ideology of a party.
-withPartyIcon :: (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler g m
+withPartyIcon :: Monad m =>
+    (Text -> Text -> ScriptMessage) -> StatementHandler m
 -- A variable holding the ideology names no one party, so there is no icon to
 -- show for it and the message says so in words.
 withPartyIcon msg stmt@[pdx| %_ = $vartag:$var |] = do
@@ -149,12 +149,12 @@ data SetAutonomy = SetAutonomy
 newSA :: SetAutonomy
 newSA = SetAutonomy Nothing Nothing Nothing True True
 
-setAutonomy :: forall g m. (HOI4Info g, Monad m) =>
-    (Text -> Text -> Text -> Double -> Text -> ScriptMessage) -> StatementHandler g m
+setAutonomy :: forall m. Monad m =>
+    (Text -> Text -> Text -> Double -> Text -> ScriptMessage) -> StatementHandler m
 setAutonomy msg stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_sa =<< foldM addLine newSA scr
     where
-        addLine :: SetAutonomy -> GenericStatement -> PPT g m SetAutonomy
+        addLine :: SetAutonomy -> GenericStatement -> PPT m SetAutonomy
         addLine sa [pdx| target = $vartag:$var |] = do
             flagd <- eflag (Just HOI4Country) (Right (vartag,var))
             return sa { sa_target = flagd }
@@ -205,11 +205,11 @@ data SetPolitics = SetPolitics
 newSP :: SetPolitics
 newSP = SetPolitics "<!-- Check Script -->" Nothing Nothing Nothing
 
-setPolitics :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setPolitics :: forall m. Monad m => StatementHandler m
 setPolitics stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_sp =<< foldM addLine newSP scr
     where
-        addLine :: SetPolitics -> GenericStatement -> PPT g m SetPolitics
+        addLine :: SetPolitics -> GenericStatement -> PPT m SetPolitics
         addLine sp [pdx| ruling_party = $txt |] = return sp { sp_ruling_party = txt }
         -- The party is picked at run time from a variable holding an ideology
         -- group; there is no name to localize, only the variable to show.
@@ -274,7 +274,7 @@ foldCompound "setPartyName" "SetPartyName" "spn"
         return $ MsgSetPartyName ideoicon short_loc long_loc
     |]
 
-startCivilWar :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+startCivilWar :: forall m. Monad m => StatementHandler m
 startCivilWar stmt@[pdx| %_ = @scr |] = do
     let (_ideology, _) = extractStmt (matchLhsText "ideology") scr
         (_size, _) = extractStmt (matchLhsText "size") scr
@@ -289,9 +289,9 @@ startCivilWar stmt@[pdx| %_ = @scr |] = do
 startCivilWar stmt = preStatement stmt
 
 -- | Handler for set_rule
-setRule :: forall g m. (HOI4Info g, Monad m) =>
+setRule :: forall m. Monad m =>
     (Double -> ScriptMessage) -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 setRule header [pdx| %_ = @scr |]
     = do
         -- @desc@ names a piece of text the game shows in place of the wording a
@@ -302,9 +302,9 @@ setRule header [pdx| %_ = @scr |]
         let numrules = fromIntegral $ length rules
         return [Line (header numrules) rules_pp'd]
     where
-        ppRules :: GenericScript -> PPT g m Lines
+        ppRules :: GenericScript -> PPT m Lines
         ppRules scr = concat <$> mapM ppRule scr
-        ppRule :: StatementHandler g m
+        ppRule :: StatementHandler m
         ppRule stmt@[pdx| $lhs = ?yn |] =
             case yn of
                 "yes" -> do
@@ -319,8 +319,8 @@ setRule header [pdx| %_ = @scr |]
         ppRule stmt = warn (UnknownSection "set_rule" stmt) (preStatement stmt)
 setRule _ stmt = preStatement stmt
 
-addAutonomyRatio :: forall g m. (HOI4Info g, Monad m) =>
-    (Text -> Text -> Double -> ScriptMessage) -> (Text -> Text -> Text -> ScriptMessage) -> StatementHandler g m
+addAutonomyRatio :: forall m. Monad m =>
+    (Text -> Text -> Double -> ScriptMessage) -> (Text -> Text -> Text -> ScriptMessage) -> StatementHandler m
 addAutonomyRatio valmsg varmsg stmt@[pdx| %_ = @scr |] = case length scr of
     2 -> textValue "localization" "value" valmsg varmsg tryLocMaybe stmt
     1 -> do
@@ -332,8 +332,8 @@ addAutonomyRatio valmsg varmsg stmt@[pdx| %_ = @scr |] = case length scr of
     _ -> preStatement stmt
 addAutonomyRatio _ _ stmt = preStatement stmt
 
-setCapital :: forall g m. (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler g m
+setCapital :: forall m. Monad m =>
+    (Text -> Text -> ScriptMessage) -> StatementHandler m
 setCapital msg stmt@[pdx| %_ = @scr |] =
         let (_, rest) = extractStmt (matchLhsText "remember_old_capital") scr in
         case rest of
@@ -349,7 +349,7 @@ setCapital msg stmt@[pdx| %_ = @scr |] =
             _ -> preStatement stmt
 setCapital msg stmt = withFlag msg stmt
 
-setPopularities :: (HOI4Info g, Monad m) => StatementHandler g m
+setPopularities :: Monad m => StatementHandler m
 setPopularities [pdx| %_ = @scr |] = do
     popmsg <- fold <$> traverse getpops scr
     return [Line MsgSetPopularities popmsg]
@@ -370,8 +370,8 @@ setPopularities stmt = preStatement stmt
 -- | Turns resistance on in a state whatever the game would otherwise make of
 -- it. Whoever the occupier has to be for that is the only part of it a reader
 -- needs; @clear@ only says whether what was set before is thrown away first.
-forceEnableResistance :: forall g m. (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler g m
+forceEnableResistance :: forall m. Monad m =>
+    (Text -> Text -> ScriptMessage) -> StatementHandler m
 forceEnableResistance msg [pdx| %_ = @scr |] = do
     let (moccupier, _) = extractStmt (matchLhsText "occupier") scr
     whoflag <- case moccupier of
@@ -397,17 +397,17 @@ data PowerBalanceRange = PowerBalanceRange
 newPBR :: PowerBalanceRange
 newPBR = PowerBalanceRange "<!--Check Script-->" "<!--Check Script-->" 0
 
-powerBalanceRange :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+powerBalanceRange :: forall m. Monad m => StatementHandler m
 powerBalanceRange stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppPBR =<< foldM addLine newPBR scr
     where
-        addLine :: PowerBalanceRange -> GenericStatement -> PPT g m PowerBalanceRange
+        addLine :: PowerBalanceRange -> GenericStatement -> PPT m PowerBalanceRange
         addLine pbr [pdx| id = ?txt |] = return pbr { pbr_id = txt }
         addLine pbr [pdx| range = ?txt |] = return pbr { pbr_range = txt }
         addLine pbr [pdx| range > ?txt |] = return pbr { pbr_range = txt, pbr_comp = 1 }--right
         addLine pbr [pdx| range < ?txt |] = return pbr { pbr_range = txt, pbr_comp = -1 }--left
         addLine pbr stmt = warn (UnknownSection "powerBalanceRange" stmt) $ return pbr
-        ppPBR :: PowerBalanceRange -> PPT g m ScriptMessage
+        ppPBR :: PowerBalanceRange -> PPT m ScriptMessage
         ppPBR pbr = do
             idloc <- getGameL10n (pbr_id pbr)
             rangeloc <- getGameL10n (pbr_range pbr)
@@ -420,7 +420,7 @@ powerBalanceRange stmt = preStatement stmt
 -- | Handler for @compare_autonomy_state@, which ranks the subject's autonomy
 -- level against a named one. It is written with a @>@ or a @<@ rather than an
 -- @=@, so it reads as a comparison and not as a check for that level itself.
-compareAutonomyState :: (HOI4Info g, Monad m) => StatementHandler g m
+compareAutonomyState :: Monad m => StatementHandler m
 compareAutonomyState stmt = case stmt of
     [pdx| %_ > $lvl |] -> withLevel "more autonomous than" lvl
     [pdx| %_ < $lvl |] -> withLevel "less autonomous than" lvl
@@ -437,7 +437,7 @@ compareAutonomyState stmt = case stmt of
 -- | Handler for @set_power_balance@, which starts a balance of power or moves
 -- one already running. Only the fields it is given take effect; whatever it
 -- leaves out is left as it stands.
-setPowerBalance :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setPowerBalance :: forall m. Monad m => StatementHandler m
 setPowerBalance stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing, Nothing, False) scr of
         (Just bopid, mvalue, mleft, mright, isdefault) -> do
@@ -471,7 +471,7 @@ setPowerBalance stmt = preStatement stmt
 -------------------------------------------
 -- | Handler for @get_highest_scored_country@, which runs a scorer over every
 -- country and saves the winner in a variable for the script to read back.
-getHighestScoredCountry :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+getHighestScoredCountry :: forall m. Monad m => StatementHandler m
 getHighestScoredCountry stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing) scr of
         (Just scorer, mvar) ->
@@ -491,7 +491,7 @@ getHighestScoredCountry stmt = preStatement stmt
 -- | Handler for @add_contested_owner@, which puts a second claimant on a state.
 -- It is written from either side, so the one name it takes is a country in a
 -- state scope and a state in a country scope.
-addContestedOwner :: (HOI4Info g, Monad m) => StatementHandler g m
+addContestedOwner :: Monad m => StatementHandler m
 addContestedOwner stmt@[pdx| %_ = !(_ :: Double) |] = withState MsgAddContestedOwnerState stmt
 addContestedOwner stmt = withFlag MsgAddContestedOwner stmt
 
@@ -500,7 +500,7 @@ addContestedOwner stmt = withFlag MsgAddContestedOwner stmt
 -------------------------------------
 -- | Handler for @add_resistance_target@, which moves the resistance a state
 -- settles at. The tooltip names the reason the game gives the player for it.
-addResistanceTarget :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addResistanceTarget :: forall m. Monad m => StatementHandler m
 addResistanceTarget stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing) scr of
         (Just amount, mtip, mdays) -> do
@@ -523,11 +523,11 @@ addResistanceTarget stmt = preStatement stmt
 -- Handler for add_power_balance_modifier --
 --------------------------------------------
 
-addPowerBalanceModifier :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addPowerBalanceModifier :: forall m. Monad m => StatementHandler m
 addPowerBalanceModifier stmt@[pdx| %_ = @scr |] =
     pp_ta (parseTA "id" "modifier" scr)
     where
-        pp_ta :: TextAtom -> PPT g m Lines
+        pp_ta :: TextAtom -> PPT m Lines
         pp_ta ta = case (ta_what ta, ta_atom ta) of
             (Just idpob, Just modi) -> do
                 mmod <- HM.lookup modi <$> getModifiers
@@ -551,7 +551,7 @@ addPowerBalanceModifier stmt = warn (UnknownSection "add_power_balance_modifier"
 -- sign of the value says which way it moves; @tooltip_side@ names the side the
 -- game credits the move to in its tooltip, so it is named in the message too
 -- where script gives it.
-addPowerBalanceValue :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addPowerBalanceValue :: forall m. Monad m => StatementHandler m
 addPowerBalanceValue stmt@[pdx| %_ = @scr |] = do
     let (mside, rest) = extractStmt (matchLhsText "tooltip_side") scr
         tv = parseTV "id" "value" rest
@@ -573,7 +573,7 @@ addPowerBalanceValue stmt = preStatement stmt
 -- | Handler for an ideology's own name used as a trigger, which compares how
 -- popular the ideology is. The wiki's icon template knows each ideology by its
 -- name with a capital, and the non-aligned by the name the game shows for them.
-ideologyPopularity :: (HOI4Info g, Monad m) => Text -> StatementHandler g m
+ideologyPopularity :: Monad m => Text -> StatementHandler m
 ideologyPopularity ideology = numericCompare "more than" "less than"
     (MsgIdeologyPopularity shown) (MsgIdeologyPopularityVar shown)
     where

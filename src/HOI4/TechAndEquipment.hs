@@ -28,10 +28,8 @@ import FileIO (Feature (..), writeFeatures)
 import HOI4.Messages -- everything
 import MessageTools
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..)
-                     , IsGame (..), IsGameData (..), IsGameState (..)
-                     , setCurrentFile, withCurrentFile
-                     , hoistErrors, getGameInterfaceIfPresent, concatMapM)
+import SettingsTypes (Settings (..), hoistErrors, concatMapM)
+import HOI4.GameL10n (getGameInterfaceIfPresent)
 import ParseWarnings
 import HOI4.Common -- everything
 import HOI4.Localization
@@ -39,8 +37,8 @@ import Data.Char (toLower)
 import HOI4.ModifierTable (modifiersTable)
 
 
-parseHOI4UnitTags :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m [Text]
+parseHOI4UnitTags :: Monad m =>
+    HashMap String GenericScript -> PPT m [Text]
 parseHOI4UnitTags scripts = flattened <$>
     parseScriptFiles "unit tags" (mapM processUnitTags . concatMap getcat) scripts
     where
@@ -48,13 +46,13 @@ parseHOI4UnitTags scripts = flattened <$>
             [pdx| sub_unit_categories = @cat |] -> cat
             _ -> []
 
-processUnitTags :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe Text))
+processUnitTags :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe Text))
 processUnitTags (StatementBare (GenericLhs e [])) = return (Right (Just e))
 processUnitTags stmt = onTopLevelCompound "unit tags" (\_ _ -> return (Right Nothing)) stmt
 
-parseHOI4Units :: (IsGameState (GameState g), IsGameData (GameData g), Monad m) =>
-    HashMap String GenericScript -> PPT g m [Text]
+parseHOI4Units :: Monad m =>
+    HashMap String GenericScript -> PPT m [Text]
 parseHOI4Units scripts = flattened <$>
     parseScriptFiles "units" (mapM processUnits . concatMap getcat) scripts
     where
@@ -62,12 +60,12 @@ parseHOI4Units scripts = flattened <$>
             [pdx| sub_units = @unit |] -> unit
             _ -> []
 
-processUnits :: (IsGameState (GameState g), IsGameData (GameData g), MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe Text))
+processUnits :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe Text))
 processUnits = onTopLevelCompound "unit" $ \id _ -> return (Right (Just id))
 
-parseHOI4TechnologiesPath :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap FilePath [HOI4Technology])
+parseHOI4TechnologiesPath :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap FilePath [HOI4Technology])
 parseHOI4TechnologiesPath scripts = HM.filter (not . null) <$>
     parseScriptFiles "technologies"
         (\scr -> mapM parseHOI4Technology $ concatMap (\case
@@ -81,8 +79,8 @@ newHOI4Technology id locid = HOI4Technology id locid Nothing "" Nothing Nothing 
 
 -- | Parse a statement in an opinion modifiers file. Some statements aren't
 -- modifiers; for those, and for any obvious errors, return Right Nothing.
-parseHOI4Technology :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4Technology))
+parseHOI4Technology :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4Technology))
 parseHOI4Technology stmt@[pdx| %left = %right |] = case right of
     CompoundRhs parts -> case left of
         CustomLhs _ -> rejectForm "technology" stmt
@@ -99,8 +97,8 @@ parseHOI4Technology stmt = rejectForm "technology" stmt
 
 -- | Interpret one section of an opinion modifier. If understood, add it to the
 -- event data. If not understood, throw an exception.
-technologyAddSection :: (IsGameState (GameState g), MonadError Text m) =>
-    Maybe HOI4Technology -> GenericStatement -> PPT g m (Maybe HOI4Technology)
+technologyAddSection :: MonadError Text m =>
+    Maybe HOI4Technology -> GenericStatement -> PPT m (Maybe HOI4Technology)
 technologyAddSection Nothing _ = return Nothing
 technologyAddSection ttech stmt
     = return $ (`technologyAddSection'` stmt) <$> ttech
@@ -172,7 +170,7 @@ technologyAddSection ttech stmt
 
 
 
-writeHOI4Technologies :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4Technologies :: MonadIO m => PPT m ()
 writeHOI4Technologies = do
     pathTech <- getTechnologies
     let pathedTechnologies :: [Feature [HOI4Technology]]
@@ -188,7 +186,7 @@ writeHOI4Technologies = do
 
 
 
-ppTechnologies :: forall g m. (HOI4Info g, Monad m) => [HOI4Technology] -> PPT g m Doc
+ppTechnologies :: forall m. Monad m => [HOI4Technology] -> PPT m Doc
 ppTechnologies techs = do
     version <- gets (gameVersion . getSettings)
     techDoc <- mapM ppTechnology techs
@@ -208,7 +206,7 @@ ppTechnologies techs = do
 
 
 
-ppTechnology :: forall g m. (HOI4Info g, Monad m) => HOI4Technology -> PPT g m Doc
+ppTechnology :: forall m. Monad m => HOI4Technology -> PPT m Doc
 ppTechnology tech = setCurrentFile (tech_filepath tech) $ do
     let unitdesc = case tech_units tech of
             Just unit ->
@@ -268,7 +266,7 @@ ppTechnology tech = setCurrentFile (tech_filepath tech) $ do
             , "| <!-- research effects here -->", PP.line
             , techEffDoc,PP.line,PP.line]
 
-ppTechEffects :: forall g m. (HOI4Info g, Monad m) => HOI4Technology  -> [Text] -> [Text] -> [Text] -> [GenericScript] -> [GenericStatement] -> [GenericStatement] -> [GenericStatement] -> PPT g m Doc
+ppTechEffects :: forall m. Monad m => HOI4Technology  -> [Text] -> [Text] -> [Text] -> [GenericScript] -> [GenericStatement] -> [GenericStatement] -> [GenericStatement] -> PPT m Doc
 ppTechEffects tech equip modul units buildings unitmod catmod globals = if all null [equip, modul, units] && null buildings && all null [unitmod, catmod, globals] then return . mconcat $ [] else do
 
     equipDoc <- (if null equip then return [] else concatMapM (equipthing (tech_id tech)) equip)
@@ -305,7 +303,7 @@ ppTechEffects tech equip modul units buildings unitmod catmod globals = if all n
         globalDoc++
         ["|}"]
     where
-        equipthing :: forall g m. (HOI4Info g, Monad m) => Text -> Text -> PPT g m [Doc]
+        equipthing :: forall m. Monad m => Text -> Text -> PPT m [Doc]
         equipthing equ tech = do
             gfx <- do
                 techgfx <- do
@@ -330,7 +328,7 @@ ppTechEffects tech equip modul units buildings unitmod catmod globals = if all n
                 ,"| style=\"border: none; width: 50%; padding-right: 10px;\"| {{icon|production cost}} '''Production Cost:''' <span style=\"float:right;\"><!-- number here --></span>", PP.line
                 ,"| style=\"border: none; width: 50%; padding-left: 10px;\"|", PP.line]
 
-        modulething :: forall g m. (HOI4Info g, Monad m) => Text -> PPT g m [Doc]
+        modulething :: forall m. Monad m => Text -> PPT m [Doc]
         modulething modul = do
             gfx <- do
                 mgfx <- getGameInterfaceIfPresent ("GFX_EMI_" <> modul )
@@ -350,7 +348,7 @@ ppTechEffects tech equip modul units buildings unitmod catmod globals = if all n
                 ,"| style=\"border: none; width: 50%; padding-right: 10px;\"| '''<!--statname here-->:''' <span style=\"float:right;\"><!-- number here --></span>", PP.line
                 ,"| style=\"border: none; width: 50%; padding-left: 10px;\"| {{icon|production cost}} '''Production Cost:''' <span style=\"float:right;\"><!-- number here --></span>", PP.line]
 
-        unitthing :: forall g m. (HOI4Info g, Monad m) => Text -> PPT g m [Doc]
+        unitthing :: forall m. Monad m => Text -> PPT m [Doc]
         unitthing unit = do
             unitname <- getGameL10n unit
             return
@@ -362,7 +360,7 @@ ppTechEffects tech equip modul units buildings unitmod catmod globals = if all n
                 ,"| style=\"border: none; width: 50%; padding-right: 10px;\"| '''<!--statname here-->:''' <span style=\"float:right;\"><!-- number here --></span>", PP.line
                 ,"| style=\"border: none; width: 50%; padding-left: 10px;\"| '''<!--statname here-->:''' <span style=\"float:right;\"><!-- number here --></span>", PP.line]
         -- A building the technology makes available, and up to what level.
-        buildingthing :: forall g m. (HOI4Info g, Monad m) => GenericScript -> PPT g m [Doc]
+        buildingthing :: forall m. Monad m => GenericScript -> PPT m [Doc]
         buildingthing build = do
             let mbld = listToMaybe [ bld | [pdx| building = $bld |] <- build ]
                 mlevel = listToMaybe [ level | [pdx| level = !level |] <- build ] :: Maybe Double
@@ -399,7 +397,7 @@ ppTechEffects tech equip modul units buildings unitmod catmod globals = if all n
                 ,"| style=\"border: none; width: margin:140px; padding-left:4.5em;\"| '''<!--statname here-->:'''", PP.line
                 ,"| style=\"border: none; width: 50%; padding-left: 10px;\"| <span style=\"float:right;\"><!-- number here --></span>", PP.line]
 
-        globalthing :: forall g m. (HOI4Info g, Monad m) => GenericStatement -> PPT g m [Doc]
+        globalthing :: forall m. Monad m => GenericStatement -> PPT m [Doc]
         globalthing global = do
             return
                 ["|-", PP.line

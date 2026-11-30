@@ -32,7 +32,6 @@ import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import HOI4.Localization
@@ -58,11 +57,11 @@ data AddTechBonus = AddTechBonus
 newATB :: AddTechBonus
 newATB = AddTechBonus Nothing Nothing 1 Nothing [] []
 
-addTechBonus :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addTechBonus :: forall m. Monad m => StatementHandler m
 addTechBonus stmt@[pdx| %_ = @scr |]
     = pp_atb =<< foldM addLine newATB scr
     where
-        addLine :: AddTechBonus -> GenericStatement -> PPT g m AddTechBonus
+        addLine :: AddTechBonus -> GenericStatement -> PPT m AddTechBonus
         addLine atb [pdx| name = $name |] = do
             nameloc <- getGameL10n name
             return atb { tb_name = Just nameloc }
@@ -81,7 +80,7 @@ addTechBonus stmt@[pdx| %_ = @scr |]
             techloc <- getGameL10n tech
             return atb { tb_technology = oldtech ++ [techloc] }
         addLine atb stmt = warn (UnknownSection "add_tech_bonus" stmt) (return atb)
-        pp_atb :: AddTechBonus -> PPT g m Lines
+        pp_atb :: AddTechBonus -> PPT m Lines
         pp_atb atb = do
             -- What the bonus goes towards has a page of the wiki to itself,
             -- whether script named a whole category of research or a single
@@ -107,8 +106,8 @@ addTechBonus stmt = preStatement stmt
 -- The amount may be a number or the name of a script constant, and the
 -- specialization may be @all@, in which case there is no one specialization to
 -- name and the message says so instead.
-addBreakthrough :: (HOI4Info g, Monad m) =>
-    ScriptMessage -> (Text -> Double -> ScriptMessage) -> StatementHandler g m
+addBreakthrough :: Monad m =>
+    ScriptMessage -> (Text -> Double -> ScriptMessage) -> StatementHandler m
 addBreakthrough headmsg linemsg stmt@[pdx| %_ = @scr |] = do
     let (mspec, rest) = extractStmt (matchLhsText "specialization") scr
         (mvalue, _) = extractStmt (matchLhsText "value") rest
@@ -125,7 +124,7 @@ addBreakthrough _ _ stmt = preStatement stmt
 -- | Handler for @add_scientist_xp@, which is written in the scope of the
 -- scientist it is about, so the line above it is what names them. The amount is
 -- most often a script constant rather than a number written out.
-addScientistXp :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addScientistXp :: forall m. Monad m => StatementHandler m
 addScientistXp stmt@[pdx| %_ = @scr |] = do
     xp <- maybe (return Nothing) constantOrNumber (fst (extractStmt (matchLhsText "experience") scr))
     case (xp, fst (extractStmt (matchLhsText "specialization") scr)) of
@@ -167,11 +166,11 @@ data DoctrineCostReduction = DoctrineCostReduction
 newDCR :: DoctrineCostReduction
 newDCR = DoctrineCostReduction Nothing 0 1 [] []
 
-addDoctrineCostReduction :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addDoctrineCostReduction :: forall m. Monad m => StatementHandler m
 addDoctrineCostReduction stmt@[pdx| %_ = @scr |]
     = pp_dcr =<< foldM addLine newDCR scr
     where
-        addLine :: DoctrineCostReduction -> GenericStatement -> PPT g m DoctrineCostReduction
+        addLine :: DoctrineCostReduction -> GenericStatement -> PPT m DoctrineCostReduction
         addLine dcr [pdx| name = $name |] = do
             nameloc <- getGameL10n name
             return dcr { dcr_name = Just nameloc }
@@ -190,14 +189,14 @@ addDoctrineCostReduction stmt@[pdx| %_ = @scr |]
         addLine dcr stmt = warn (UnknownSection "doctrine cost reduction" stmt) (return dcr)
         -- What the reduction covers is said in the same breath as the
         -- reduction itself, however many doctrines that is.
-        pp_dcr :: DoctrineCostReduction -> PPT g m Lines
+        pp_dcr :: DoctrineCostReduction -> PPT m Lines
         pp_dcr dcr = msgToPP $ MsgAddDoctrineCostReduction
             (dcr_uses dcr)
             (dcr_cost_reduction dcr)
             (joinClauses (dcr_category dcr ++ dcr_technology dcr))
 addDoctrineCostReduction stmt = preStatement stmt
 
-setTechnology :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setTechnology :: forall m. Monad m => StatementHandler m
 setTechnology stmt@[pdx| %_ = @scr |] =
         let (_, rest) = extractStmt (matchLhsText "popup") scr in
         mapM (\case
@@ -227,7 +226,7 @@ setTechnology stmt = preStatement stmt
 -- Nothing here reads the doctrine files: one localization key is cheaper to keep
 -- up with than another set of game files, and a part whose key is simply
 -- misnamed comes out under its id, which says plainly enough what to fix.
-doctrineLocLookup :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m (Maybe Text)
+doctrineLocLookup :: Monad m => Text -> Text -> PPT m (Maybe Text)
 doctrineLocLookup kind theid = go (candidates kind (T.toLower theid))
     where
         go [] = return Nothing
@@ -251,7 +250,7 @@ doctrineLocLookup kind theid = go (candidates kind (T.toLower theid))
 -- | A link to the part of the doctrine tree script has named, on the wiki page
 -- for the folder it belongs to. A folder is the page itself; anything under one
 -- is a heading on it.
-doctrineLink :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m Text
+doctrineLink :: Monad m => Text -> Text -> PPT m Text
 doctrineLink "folder" theid = return ("[[" <> doctrinePage theid <> "]]")
 doctrineLink kind theid = do
     mname <- doctrineLocLookup kind theid
@@ -267,7 +266,7 @@ doctrineLink kind theid = do
 -- together with the sentence the game words that modifier with. The modifier is
 -- named after the part with nothing to say which kind of part it is, beyond a
 -- @_track@ that the tracks carry, so the other kinds are tried in turn.
-masteryGainModifier :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe (Text, Text))
+masteryGainModifier :: Monad m => Text -> PPT m (Maybe (Text, Text))
 masteryGainModifier lmod = case T.stripSuffix "_mastery_gain_factor" lmod of
     Nothing -> return Nothing
     Just stem -> case T.stripSuffix "_track" stem of
@@ -291,11 +290,11 @@ masteryGainModifier lmod = case T.stripSuffix "_mastery_gain_factor" lmod of
 -- number of days, and conditions saying which part of the tree is meant. The
 -- message is picked from the amount and days; 'Nothing' falls back to the raw
 -- statement.
-masteryStmt :: forall g m. (HOI4Info g, Monad m) =>
+masteryStmt :: forall m. Monad m =>
     Text -- ^ label the amount is written under
     -> String -- ^ effect name, for trace messages
     -> (Maybe Double -> Maybe Double -> Maybe (Text -> ScriptMessage))
-    -> StatementHandler g m
+    -> StatementHandler m
 masteryStmt amtlabel what mkmsg stmt@[pdx| %_ = @scr |] =
     case mkmsg amount days of
         Just msg -> masteryTargets msg targets
@@ -313,7 +312,7 @@ masteryStmt amtlabel what mkmsg stmt@[pdx| %_ = @scr |] =
         addLine acc stmt = warn (UnknownSection (T.pack what) stmt) acc
 masteryStmt _ _ _ stmt = preStatement stmt
 
-addMastery :: forall g m. (HOI4Info g, Monad m) => Bool -> StatementHandler g m
+addMastery :: forall m. Monad m => Bool -> StatementHandler m
 addMastery daily = masteryStmt "amount" "add_mastery" $ \mamt mdays -> case mamt of
     Just amt | not daily -> Just (MsgAddMastery amt)
              | Just d <- mdays -> Just (MsgAddDailyMastery amt d)
@@ -321,7 +320,7 @@ addMastery daily = masteryStmt "amount" "add_mastery" $ \mamt mdays -> case mamt
 
 -- | Handler for @add_mastery_bonus@, which raises how fast mastery comes in for
 -- part of the doctrine tree, for a while.
-addMasteryBonus :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addMasteryBonus :: forall m. Monad m => StatementHandler m
 addMasteryBonus = masteryStmt "bonus" "add_mastery_bonus" $ \mb md -> case (mb, md) of
     (Just b, Just d) -> Just (MsgAddMasteryBonus b d)
     _ -> Nothing
@@ -337,8 +336,8 @@ masteryConditions = ["folder", "grand_doctrine", "sub_doctrine", "track"]
 -- to a line below the effect, since none of them alone says where the mastery
 -- goes. A single one is said in the same breath as the effect, and with none at
 -- all the mastery goes to the whole tree.
-masteryTargets :: (HOI4Info g, Monad m) =>
-    (Text -> ScriptMessage) -> [(Text, Text)] -> PPT g m Lines
+masteryTargets :: Monad m =>
+    (Text -> ScriptMessage) -> [(Text, Text)] -> PPT m Lines
 masteryTargets msg [] = msgToPP (msg "every doctrine")
 masteryTargets msg [cond] = msgToPP . msg =<< masteryTarget cond
 masteryTargets msg conds = do
@@ -356,7 +355,7 @@ masteryTargets msg conds = do
 -- | How one way of narrowing down where the mastery goes is written out on its
 -- own. A track holds a run of subdoctrines rather than being one thing, so it is
 -- spoken of in the plural.
-masteryTarget :: (HOI4Info g, Monad m) => (Text, Text) -> PPT g m Text
+masteryTarget :: Monad m => (Text, Text) -> PPT m Text
 masteryTarget ("track", theid) = do
     link <- doctrineLink "track" theid
     return ("all " <> link <> " tracks")
@@ -366,7 +365,7 @@ masteryTarget (kind, theid) = doctrineLink kind theid
 -- the subdoctrines under it is the one the country is running. The statement
 -- does not say which kind of part it names, so the grand doctrines are tried
 -- first and anything else is taken for a subdoctrine.
-hasDoctrine :: (HOI4Info g, Monad m) => StatementHandler g m
+hasDoctrine :: Monad m => StatementHandler m
 hasDoctrine [pdx| %_ = $theid |] = do
     mgrand <- doctrineLocLookup "grand_doctrine" theid
     link <- doctrineLink (maybe "subdoctrine" (const "grand_doctrine") mgrand) theid

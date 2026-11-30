@@ -38,10 +38,7 @@ import FileIO ( Feature (..), Consolidation (..), ConsolidatedFeature (..)
               , naturalOrder, writeFeaturesWith)
 import HOI4.Messages (imsg2doc, wikifyLocColours)
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..)
-                     , IsGame (..), IsGameData (..)
-                     , setCurrentFile, withCurrentFile
-                     , hoistErrors )
+import SettingsTypes (Settings (..), hoistErrors)
 import ParseWarnings
 
 -- | Empty event value. Starts off Nothing/empty everywhere.
@@ -53,8 +50,8 @@ newHOI4Option = HOI4Option Nothing Nothing Nothing Nothing
 
 -- | Take the event scripts from game data and parse them into event data
 -- structures.
-parseHOI4Events :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Event)
+parseHOI4Events :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Event)
 parseHOI4Events scripts = keyedBy (fromJust . hoi4evt_id) <$>
     parseScriptFiles "events" (mapM parseHOI4Event) scripts
     -- Events returned from parseHOI4Event are guaranteed to have an id.
@@ -62,7 +59,7 @@ parseHOI4Events scripts = keyedBy (fromJust . hoi4evt_id) <$>
 -- | Present the parsed events as wiki text and write them to the appropriate
 -- files. Also write one consolidated file per event folder, with a wiki
 -- header before each event so the page gets a usable table of contents.
-writeHOI4Events :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4Events :: MonadIO m => PPT m ()
 writeHOI4Events = do
     events <- getEvents
     countries <- buildCountryIndex
@@ -82,8 +79,8 @@ writeHOI4Events = do
 -- reads as a dozen headings rather than a hundred. Events that can only fire
 -- in debug mode are left off the page, their sections with them if that
 -- empties them; a file with nothing else in it makes no page at all.
-ppEventsPage :: (HOI4Info g, Monad m) =>
-    CountryIndex -> FilePath -> [ConsolidatedFeature HOI4Event] -> PPT g m (Maybe Doc)
+ppEventsPage :: Monad m =>
+    CountryIndex -> FilePath -> [ConsolidatedFeature HOI4Event] -> PPT m (Maybe Doc)
 ppEventsPage countries srcPath cfs =
     case filter (not . requiresDebug . hoi4evt_trigger . cfFeature) cfs of
         [] -> return Nothing
@@ -94,8 +91,8 @@ ppEventsPage countries srcPath cfs =
 
 -- | Present one section of an events page: its heading, then the events under
 -- it wrapped so their boxes flow together.
-ppEventSection :: (HOI4Info g, Monad m) =>
-    (EventSection, [ConsolidatedFeature HOI4Event]) -> PPT g m Doc
+ppEventSection :: Monad m =>
+    (EventSection, [ConsolidatedFeature HOI4Event]) -> PPT m Doc
 ppEventSection (_, []) = return mempty
 ppEventSection (_, cfs@(cf:rest)) = do
     header <- case rest of
@@ -139,8 +136,8 @@ groupEvents cfs = M.toAscList $ M.map (sortBy (\a b -> naturalOrder (eventId a) 
 
 -- | Parse a statement in an events file. Some statements aren't events; for
 -- those, and for any obvious errors, return Right Nothing.
-parseHOI4Event :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4Event))
+parseHOI4Event :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4Event))
 parseHOI4Event stmt@[pdx| %left = %right |] = case right of
     CompoundRhs parts -> case left of
         CustomLhs _ -> rejectForm "event" stmt
@@ -238,8 +235,8 @@ evtDesc meid scr = foldM evtDesc' (EvtDescI Nothing Nothing) scr >>= \case
 
 -- | Interpret one section of an event. If understood, add it to the event
 -- data. If not understood, throw an exception.
-eventAddSection :: (HOI4Info g, MonadError Text m) =>
-    Maybe HOI4Event -> GenericStatement -> PPT g m (Maybe HOI4Event)
+eventAddSection :: MonadError Text m =>
+    Maybe HOI4Event -> GenericStatement -> PPT m (Maybe HOI4Event)
 eventAddSection Nothing _ = return Nothing
 eventAddSection mevt stmt = sequence (eventAddSection' <$> mevt <*> pure stmt) where
     eventAddSection' evt stmt@[pdx| id = %rhs |]
@@ -326,14 +323,14 @@ eventAddSection mevt stmt = sequence (eventAddSection' <$> mevt <*> pure stmt) w
             throwError $ "unrecognized event section in " <> T.pack file <> ": " <> T.pack (show stmt)
 
 -- | Interpret an option block and append it to the list of options.
-addHOI4Option :: (IsGame g, Monad m) => Maybe [HOI4Option] -> GenericScript -> PPT g m (Maybe [HOI4Option])
+addHOI4Option :: Monad m => Maybe [HOI4Option] -> GenericScript -> PPT m (Maybe [HOI4Option])
 addHOI4Option Nothing opt = addHOI4Option (Just []) opt
 addHOI4Option (Just opts) opt = do
     optn <- foldM optionAddStatement newHOI4Option opt
     return $ Just (opts ++ [optn])
 
 -- | Interpret one section of an option block and add it to the option data.
-optionAddStatement :: (IsGame g, Monad m) => HOI4Option -> GenericStatement -> PPT g m HOI4Option
+optionAddStatement :: Monad m => HOI4Option -> GenericStatement -> PPT m HOI4Option
 optionAddStatement opt stmt@[pdx| name = ?name |]
     = return $ opt { hoi4opt_name = Just name }
 optionAddStatement opt stmt@[pdx| ai_chance = @ai_chance |]
@@ -348,14 +345,14 @@ optionAddStatement opt stmt = do
     return $ opt { hoi4opt_effects = effects_pp'd }
 
 -- | Append an effect to the effects of an option.
-optionAddEffect :: Monad m => Maybe GenericScript -> GenericStatement -> PPT g m (Maybe GenericScript)
+optionAddEffect :: Monad m => Maybe GenericScript -> GenericStatement -> PPT m (Maybe GenericScript)
 optionAddEffect Nothing stmt = optionAddEffect (Just []) stmt
 optionAddEffect (Just effs) stmt = return $ Just (effs ++ [stmt])
 
 
 -- | Present an event's title block.
-ppTitles :: (HOI4Info g, Monad m) => Bool {- ^ Is this a hidden event? -}
-                                -> [HOI4EvtTitle] -> Text -> PPT g m Doc
+ppTitles :: Monad m => Bool {- ^ Is this a hidden event? -}
+                                -> [HOI4EvtTitle] -> Text -> PPT m Doc
 ppTitles _ [] eid = return $ "| event_name = " <> Doc.strictText eid
 ppTitles False [HOI4EvtTitleSimple key] eid = ("| event_name = " <>) . Doc.strictText . Doc.nl2br . wikifyLocColours <$> getGameL10n key
 ppTitles True [HOI4EvtTitleSimple key]eid  = ("| event_name = (Hidden) " <>) . Doc.strictText . Doc.nl2br . wikifyLocColours <$> getGameL10n key
@@ -387,8 +384,8 @@ ppTitles _ titles eid = do
         Just txt -> "''" <> Doc.strictText (Doc.nl2br (wikifyLocColours txt)) <> "''"
 
 -- | Present an event's description block.
-ppDescs :: (HOI4Info g, Monad m) => Bool {- ^ Is this a hidden event? -}
-                                -> [HOI4EvtDesc] -> PPT g m Doc
+ppDescs :: Monad m => Bool {- ^ Is this a hidden event? -}
+                                -> [HOI4EvtDesc] -> PPT m Doc
 ppDescs True _ = return "| cond_event_text = (This event is hidden and has no description.)"
 ppDescs _ [] = return "| event_text = (No description)"
 ppDescs _ [HOI4EvtDescSimple key] = ("| event_text = " <>) . Doc.strictText . Doc.nl2br . wikifyLocColours <$> getGameL10n key
@@ -408,7 +405,7 @@ ppDescs _ descs = (("| cond_event_text = yes" <> PP.line <> "| event_text = ") <
 
 
 
-ppTriggeredBy :: (HOI4Info g, Monad m) => Text -> [Doc] -> PPT g m Doc
+ppTriggeredBy :: Monad m => Text -> [Doc] -> PPT m Doc
 ppTriggeredBy eventId trig = do
     eventTriggers <- getEventTriggers
     let mtriggers = HM.lookup eventId eventTriggers
@@ -431,13 +428,13 @@ ppTriggeredBy eventId trig = do
 -- FROM is whoever fired it, known by name where everything that fires it
 -- belongs to a single country. ROOT is the recipient, whom nothing outside
 -- the game can name.
-withEventIdents :: (HOI4Info g, Monad m) => Text -> PPT g m a -> PPT g m a
+withEventIdents :: Monad m => Text -> PPT m a -> PPT m a
 withEventIdents eid action = do
     mfirer <- eventFirerTag eid
     withFromIdent (ScopeValTag <$> mfirer) action
 
-ppEvent :: forall g m. (HOI4Info g, MonadError Text m) =>
-    HOI4Event -> PPT g m Doc
+ppEvent :: forall m. MonadError Text m =>
+    HOI4Event -> PPT m Doc
 ppEvent evt = maybe
     (throwError "hoi4evt_id missing")
     (\eid -> setCurrentFile (hoi4evt_path evt) $ withEventIdents eid $ do
@@ -448,7 +445,7 @@ ppEvent evt = maybe
             _ -> fixForNoOptions eid  --BC: less ugly fix for having no options for an event
         titleLoc <- ppTitles (hoi4evt_hide_window evt) (hoi4evt_title evt) eid -- get localisation of title
         descLoc <- ppDescs (hoi4evt_hide_window evt) (hoi4evt_desc evt)
-        let evtArg :: Text -> (HOI4Event -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+        let evtArg :: Text -> (HOI4Event -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
             evtArg fieldname field fmt
                 = maybe (return [])
                     (\field_content -> do
@@ -532,16 +529,16 @@ fixForNoOptions eid = do --BC: less ugly fix for having no options for an event
         message = mconcat ["(no options for event ", evtId, ")"]
     return (False, message)
 -- | Present the options of an event.
-ppoptions :: (HOI4Info g, MonadError Text m) =>
-    Bool -> Text -> [HOI4Option] -> PPT g m (Bool, Doc)
+ppoptions :: MonadError Text m =>
+    Bool -> Text -> [HOI4Option] -> PPT m (Bool, Doc)
 ppoptions hidden evtid opts = do
     let triggered = any (isJust . hoi4opt_trigger) opts
     options_pp'd <- mapM (ppoption evtid hidden triggered) opts
     return (triggered, mconcat . (PP.line:) . intersperse PP.line $ options_pp'd)
 
 -- | Present a single event option.
-ppoption :: (HOI4Info g, MonadError Text m) =>
-    Text -> Bool -> Bool -> HOI4Option -> PPT g m Doc
+ppoption :: MonadError Text m =>
+    Text -> Bool -> Bool -> HOI4Option -> PPT m Doc
 ppoption evtid hidden triggered opt = do
     optNameLoc <- fmap wikifyLocColours <$> (getGameL10n `mapM` hoi4opt_name opt)
     case optNameLoc of

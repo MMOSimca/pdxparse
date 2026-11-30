@@ -39,10 +39,8 @@ import Debug.Trace (trace, traceM)
 
 import Abstract -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT
-                     , IsGameState (..), GameState
-                     , setCurrentFile, withCurrentFile
-                     , hoistExceptions)
+import SettingsTypes (hoistExceptions)
+import HOI4.Types (PPT, setCurrentFile, withCurrentFile)
 
 -- | The discrete kinds of "did not understand this" report. Each carries what
 -- was being parsed and what was actually seen, so the message is always
@@ -103,8 +101,8 @@ warnM = traceM . renderWarning
 -- error names what was being parsed, the file, and the statement itself,
 -- since it surfaces from parsers that abort a whole file's traversal and
 -- would otherwise leave no trace of where the trouble was.
-rejectForm :: (IsGameState (GameState g), MonadError Text m) =>
-    Text -> GenericStatement -> PPT g m a
+rejectForm :: MonadError Text m =>
+    Text -> GenericStatement -> PPT m a
 rejectForm what stmt = withCurrentFile $ \file ->
     throwError $ "unrecognized form for " <> what
         <> " in " <> T.pack file
@@ -113,11 +111,11 @@ rejectForm what stmt = withCurrentFile $ \file ->
 -- | Dispatch the standard @<id> = { <sections> }@ top-level form. The handler
 -- gets the id and the sections; a variable interpolation (@\@lhs@) is skipped
 -- quietly, and every other shape is rejected with the standard error.
-onTopLevelCompound :: (IsGameState (GameState g), MonadError Text m) =>
+onTopLevelCompound :: MonadError Text m =>
     Text
-    -> (Text -> GenericScript -> PPT g m (Either Text (Maybe a)))
+    -> (Text -> GenericScript -> PPT m (Either Text (Maybe a)))
     -> GenericStatement
-    -> PPT g m (Either Text (Maybe a))
+    -> PPT m (Either Text (Maybe a))
 onTopLevelCompound what handler stmt@[pdx| %left = %right |] = case right of
     CompoundRhs parts -> case left of
         GenericLhs name [] -> handler name parts
@@ -132,11 +130,11 @@ onTopLevelCompound what _ stmt = rejectForm what stmt
 -- it parsed something, skipped it, or rejects it (a thrown error rejects the
 -- whole category). Results are grouped by source file; see 'flattened' and
 -- 'keyedBy' for the common ways of putting them together.
-parseScriptFiles :: (IsGameState (GameState g), Monad m) =>
+parseScriptFiles :: Monad m =>
     Text
-    -> (GenericScript -> PPT g (ExceptT Text m) [Either Text (Maybe a)])
+    -> (GenericScript -> PPT (ExceptT Text m) [Either Text (Maybe a)])
     -> HashMap String GenericScript
-    -> PPT g m (HashMap FilePath [a])
+    -> PPT m (HashMap FilePath [a])
 parseScriptFiles what parseFile scripts = do
     tryParse <- hoistExceptions $
         HM.traverseWithKey

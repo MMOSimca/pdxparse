@@ -36,7 +36,6 @@ import Abstract -- everything
 import qualified Doc -- everything
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -50,7 +49,7 @@ import HOI4.Handlers.Generic (numericCompare)
 
 -- | Handler for a resource's own name used as a trigger, which compares how
 -- much of the resource the state has.
-stateResource :: (HOI4Info g, Monad m) => Text -> StatementHandler g m
+stateResource :: Monad m => Text -> StatementHandler m
 stateResource res = numericCompare "more than" "less than"
     (MsgStateResource (iconText res)) (MsgStateResourceVar (iconText res))
 
@@ -87,7 +86,7 @@ parseResourceCheck what = foldl' addLine (ResourceCheck Nothing Nothing "" Nothi
         addLine rc [pdx| collection = ?coll |] = rc { rc_collection = Just coll }
         addLine rc stmt = warn (UnknownSection (T.pack what) stmt) rc
 
-hasResourcesInCountry :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasResourcesInCountry :: forall m. Monad m => StatementHandler m
 hasResourcesInCountry stmt@[pdx| %_ = @scr |] =
     case parseResourceCheck "has_resources_in_country" scr of
         ResourceCheck (Just res) (Just (comp, amt)) qualifier _ ->
@@ -98,7 +97,7 @@ hasResourcesInCountry stmt = preStatement stmt
 -- | As 'hasResourcesInCountry', over every country a named collection gathers
 -- rather than the one in scope. Script writes the collection as @collection:@
 -- and its name, which is localized under that name in capitals.
-hasResourcesInCollection :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasResourcesInCollection :: forall m. Monad m => StatementHandler m
 hasResourcesInCollection stmt@[pdx| %_ = @scr |] =
     case parseResourceCheck "has_resources_in_collection" scr of
         ResourceCheck (Just res) (Just (comp, amt)) qualifier (Just coll) -> do
@@ -108,7 +107,7 @@ hasResourcesInCollection stmt@[pdx| %_ = @scr |] =
         _ -> preStatement stmt
 hasResourcesInCollection stmt = preStatement stmt
 
-createEquipmentVariant :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createEquipmentVariant :: forall m. Monad m => StatementHandler m
 createEquipmentVariant stmt@[pdx| %_ = @scr |] = do
     let (_name, _) = extractStmt (matchLhsText "name") scr
         (_typed, _) = extractStmt (matchLhsText "type") scr
@@ -134,11 +133,11 @@ data SendEquipment = SendEquipment
 newSE :: SendEquipment
 newSE = SendEquipment undefined undefined False Nothing
 
-sendEquipment  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+sendEquipment  :: forall m. Monad m => StatementHandler m
 sendEquipment stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_se =<< foldM addLine newSE scr
     where
-        addLine :: SendEquipment -> GenericStatement -> PPT g m SendEquipment
+        addLine :: SendEquipment -> GenericStatement -> PPT m SendEquipment
         addLine se [pdx| equipment = $txt |] = do
             txtd <- getGameL10n txt
             return se { se_equipment = txtd }
@@ -172,7 +171,7 @@ sendEquipment stmt = preStatement stmt
 
 -- | Whether the country holds a production license, which names either an
 -- archetype or one exact piece of equipment, and may name who granted it.
-hasLicense :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasLicense :: forall m. Monad m => StatementHandler m
 hasLicense stmt@[pdx| %_ = @scr |] = do
     let (mfrom, s1) = extractStmt (matchLhsText "from") scr
         (marchetype, s2) = extractStmt (matchLhsText "archetype") s1
@@ -206,11 +205,11 @@ data AddResource = AddResource
 newAR :: AddResource
 newAR = AddResource undefined Nothing Nothing Nothing Nothing
 
-addResource  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addResource  :: forall m. Monad m => StatementHandler m
 addResource stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_ar =<< foldM addLine newAR scr
     where
-        addLine :: AddResource -> GenericStatement -> PPT g m AddResource
+        addLine :: AddResource -> GenericStatement -> PPT m AddResource
         addLine ar [pdx| type = $txt |] = return ar { ar_type = txt }
         addLine ar [pdx| amount = !num |] = return ar { ar_amount = Just num }
         addLine ar [pdx| amount = $txt |] = return ar { ar_amountvar = Just txt }
@@ -261,11 +260,11 @@ data AddEquipment = AddEquipment
 newAE :: AddEquipment
 newAE = AddEquipment undefined Nothing Nothing Nothing Nothing
 
-addEquipment  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addEquipment  :: forall m. Monad m => StatementHandler m
 addEquipment stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppAe =<< foldM addLine newAE scr
     where
-        addLine :: AddEquipment -> GenericStatement -> PPT g m AddEquipment
+        addLine :: AddEquipment -> GenericStatement -> PPT m AddEquipment
         addLine ae [pdx| type = ?txt |] = return ae { ae_type = txt }
         addLine ae [pdx| amount = !num |] = return ae { ae_amount = Just num }
         addLine ae [pdx| amount = ?txt |] = return ae { ae_amountvar = Just txt }
@@ -299,11 +298,11 @@ data GiveRights = GiveRights
 newGR :: GiveRights
 newGR = GiveRights undefined Nothing Nothing Nothing
 
-giveResourceRights :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+giveResourceRights :: forall m. Monad m => StatementHandler m
 giveResourceRights stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppGR =<< foldM addLine newGR scr
     where
-        addLine :: GiveRights -> GenericStatement -> PPT g m GiveRights
+        addLine :: GiveRights -> GenericStatement -> PPT m GiveRights
         addLine gr [pdx| receiver = ?txt |] = return gr { gr_receiver = txt }
         addLine gr [pdx| state = !num |] = return gr { gr_state = Just num }
         addLine gr [pdx| state = ?txt |] = return gr { gr_statevar = Just txt }
@@ -311,7 +310,7 @@ giveResourceRights stmt@[pdx| %_ = @scr |]
             let ress = mapMaybe getbareRess scr in
             return gr { gr_resource = Just ress }
         addLine gr stmt = warn (UnknownSection "give_resource_rights" stmt) $ return gr
-        ppGR :: GiveRights -> PPT g m ScriptMessage
+        ppGR :: GiveRights -> PPT m ScriptMessage
         ppGR gr = do
             flag_loc <- flagText (Just HOI4Country) (gr_receiver gr)
             resloc <- case gr_resource gr of
@@ -334,7 +333,7 @@ giveResourceRights stmt = preStatement stmt
 
 -- | Whether anyone holds the rights to a state's resources. The receiver and
 -- the state may each be left out where the scope already names one of them.
-hasResourcesRights :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasResourcesRights :: forall m. Monad m => StatementHandler m
 hasResourcesRights stmt@[pdx| %_ = @scr |] = do
     let (mreceiver, s1) = extractStmt (matchLhsText "receiver") scr
         (mstate, s2) = extractStmt (matchLhsText "state") s1
@@ -371,7 +370,7 @@ newHRA = HasResAmount Nothing "at least" 0 Nothing False
 -- | Handler for @has_resources_amount@, which asks how much of a resource a
 -- state has. @delivered@ asks after what actually reaches the state's
 -- controller, which is what is left once the modifiers on it have applied.
-hasResourcesAmount :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasResourcesAmount :: forall m. Monad m => StatementHandler m
 hasResourcesAmount stmt@[pdx| %_ = @scr |] = case hra_resource hra of
         Just res -> do
             stateloc <- traverse getStateLoc (hra_state hra)
@@ -396,7 +395,7 @@ hasResourcesAmount stmt = preStatement stmt
 -- | Handler for @add_equipment_subsidy@, which sets aside industrial capacity to
 -- pay for equipment bought from someone else. The sellers it may be spent with
 -- are named either outright or by a scripted trigger.
-addEquipmentSubsidy :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addEquipmentSubsidy :: forall m. Monad m => StatementHandler m
 addEquipmentSubsidy stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Left 0, [], Nothing) scr of
         (Just eqtype, cic, sellers, mtrigger) -> do
@@ -439,7 +438,7 @@ newAEP = AddEquipProd Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | Handler for @add_equipment_production@, which opens a production line ready
 -- built rather than leaving the player to set one up.
-addEquipmentProduction :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addEquipmentProduction :: forall m. Monad m => StatementHandler m
 addEquipmentProduction stmt@[pdx| %_ = @scr |] = case aep_type aep of
         Just eqtype -> do
             eqloc <- T.strip <$> getGameL10n eqtype
@@ -477,7 +476,7 @@ addEquipmentProduction stmt = preStatement stmt
 -----------------------------------------
 -- | Handler for @create_production_license@, which lets another country build
 -- one of this country's designs.
-createProductionLicense :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createProductionLicense :: forall m. Monad m => StatementHandler m
 createProductionLicense stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing, Nothing) scr of
         (Just eqtype, target, version, cost) -> do
@@ -505,8 +504,8 @@ createProductionLicense stmt = preStatement stmt
 -- | Name whatever a military industrial organization tooltip points at. The token
 -- may be reached through @mio:@; one read out of a variable names nothing we can
 -- look up.
-mioTooltip :: (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler g m
+mioTooltip :: Monad m =>
+    (Text -> Text -> ScriptMessage) -> StatementHandler m
 mioTooltip msg stmt@[pdx| %_ = @scr |] =
     case mapMaybe named scr of
         (token : _) -> mioNamed msg stmt token
@@ -520,8 +519,8 @@ mioTooltip msg stmt@[pdx| %_ = @scr |] =
 mioTooltip msg stmt@[pdx| %_ = ?token |] = mioNamed msg stmt token
 mioTooltip _ stmt = preStatement stmt
 
-mioNamed :: (HOI4Info g, Monad m) =>
-    (Text -> Text -> ScriptMessage) -> GenericStatement -> Text -> PPT g m Lines
+mioNamed :: Monad m =>
+    (Text -> Text -> ScriptMessage) -> GenericStatement -> Text -> PPT m Lines
 mioNamed msg stmt token
     | "var:" `T.isPrefixOf` token = preStatement stmt
     | otherwise = do
@@ -545,7 +544,7 @@ mioNamed msg stmt token
 -- military industrial organization. The organization is named as a heading, with
 -- what kind of manufacturer it is after the name, since the name alone rarely
 -- says.
-mioScope :: (HOI4Info g, Monad m) => StatementHandler g m
+mioScope :: Monad m => StatementHandler m
 mioScope stmt = case stmt of
     Statement (GenericLhs _ [token]) _ (CompoundRhs scr) -> do
         name <- mioName token

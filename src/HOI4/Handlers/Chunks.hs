@@ -26,7 +26,7 @@ import qualified Data.Text as T
 import Abstract -- everything
 import qualified Doc -- everything
 import QQ -- everything
-import SettingsTypes (PPT, scope, concatMapM)
+import SettingsTypes (concatMapM)
 
 import {-# SOURCE #-} HOI4.Common (ppMany, ppOne)
 import HOI4.Localization
@@ -69,7 +69,7 @@ data ScriptChunk
       --   block every one of them holds comes to.
 
 -- | Split a script into the chunks that are shown as a whole.
-chunkScript :: (HOI4Info g, Monad m) => GenericScript -> PPT g m [ScriptChunk]
+chunkScript :: Monad m => GenericScript -> PPT m [ScriptChunk]
 chunkScript scr = chunkStates =<< (chunkOptionTooltips . chunkIdeaSlots . chunkTooltipEffects) <$> chunkDynModVars scr
 
 -- | Group a tooltip with the @effect_tooltip@ that follows it. Script writes
@@ -107,8 +107,8 @@ chunkOptionTooltips = reverse . foldl' addChunk []
 -- with the effects it stands for under it. Where the tooltip has nothing to show
 -- -- script spaces its blocks out with tooltips whose text is empty -- the
 -- effects stand where the pair did, as an @effect_tooltip@ on its own does.
-ppTooltipEffectChunk :: (HOI4Info g, Monad m) =>
-    GenericStatement -> GenericScript -> PPT g m Lines
+ppTooltipEffectChunk :: Monad m =>
+    GenericStatement -> GenericScript -> PPT m Lines
 ppTooltipEffectChunk tt scr = do
     ttmsg <- ppOne tt
     underLast ttmsg <$> ppMany scr
@@ -124,7 +124,7 @@ ppTooltipEffectChunk tt scr = do
 -- block is written out the once, here, and the run keeps what it came to.
 --
 -- A state scope standing on its own is left as the plain statement it was.
-chunkStates :: (HOI4Info g, Monad m) => [ScriptChunk] -> PPT g m [ScriptChunk]
+chunkStates :: Monad m => [ScriptChunk] -> PPT m [ScriptChunk]
 chunkStates chunks = do
     quiet <- traverse saysNothing chunks
     concat <$> traverse chunkRun (groupBy alongside (zip chunks quiet))
@@ -155,7 +155,7 @@ chunkStates chunks = do
 -- | Whether a chunk comes to nothing a reader sees. Only the tooltips are asked,
 -- since a tooltip with no text is how script spaces its blocks out and is the
 -- one thing written to be seen and yet show nothing.
-saysNothing :: (HOI4Info g, Monad m) => ScriptChunk -> PPT g m Bool
+saysNothing :: Monad m => ScriptChunk -> PPT m Bool
 saysNothing (PlainStmt stmt@[pdx| custom_effect_tooltip = %_ |]) = null <$> ppOne stmt
 saysNothing (PlainStmt stmt@[pdx| tooltip = %_ |]) = null <$> ppOne stmt
 saysNothing _ = return False
@@ -187,8 +187,8 @@ chunkIdeaSlots = reverse . foldl' addChunk []
 -- newline that spaces the tooltip out in game is noise on the wiki, and so is
 -- the @Custom effect tooltip:@ that an ordinary tooltip is labelled with: what
 -- follows the heading says plainly enough that it is one.
-ppIdeaSlotChunk :: forall g m. (HOI4Info g, Monad m) =>
-    GenericStatement -> [GenericStatement] -> PPT g m Lines
+ppIdeaSlotChunk :: forall m. Monad m =>
+    GenericStatement -> [GenericStatement] -> PPT m Lines
 ppIdeaSlotChunk [pdx| %_ = $key |] ideas@(_:_) = do
     loc <- T.strip <$> getGameL10n key
     -- Without a heading there is nothing for the ideas to be listed under.
@@ -205,7 +205,7 @@ ppIdeaSlotChunk tt ideas = concatMapM ppOne (tt : ideas)
 
 -- | Split a script into chunks, grouping each run of consecutive statements
 -- that write to the variables of one and the same dynamic modifier.
-chunkDynModVars :: (HOI4Info g, Monad m) => GenericScript -> PPT g m [ScriptChunk]
+chunkDynModVars :: Monad m => GenericScript -> PPT m [ScriptChunk]
 chunkDynModVars scr
     | not (any (isJust . dynModVarOp) scr) = return (map PlainStmt scr)
     | otherwise = do
@@ -324,8 +324,8 @@ dynModVarOp _ = Nothing
 -- matter of the game's state, and the announcement script writes before the
 -- run is the game's own way of saying which under what conditions, so that
 -- heads the changes instead. Failing one, the modifiers are named together.
-ppDynModChunk :: forall g m. (HOI4Info g, Monad m) =>
-    [GenericStatement] -> [HOI4DynamicModifier] -> Bool -> [(Text, Double)] -> PPT g m Lines
+ppDynModChunk :: forall m. Monad m =>
+    [GenericStatement] -> [HOI4DynamicModifier] -> Bool -> [(Text, Double)] -> PPT m Lines
 -- The box says which modifier it is, so the announcement would say it twice.
 ppDynModChunk _ [dmod] isSet mods = do
     headmsg <- msgToPP $ if isSet then MsgSetDynamicModifier else MsgModifyDynamicModifier

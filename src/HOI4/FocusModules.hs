@@ -41,7 +41,8 @@ import qualified Doc
 import FileIO (Feature (..), writeFeatures)
 import ParseWarnings (ParseWarning (..), warnM)
 import QQ (pdx)
-import SettingsTypes (PPT, Settings (..), IsGameData (..), getGameInterface)
+import SettingsTypes (Settings (..))
+import HOI4.GameL10n (getGameInterface)
 
 import HOI4.Localization (getGameL10n)
 import HOI4.Messages (wikifyLocColours)
@@ -73,7 +74,7 @@ scriptFile path = T.replace "\\" "/" . T.pack $
     takeFileName (takeDirectory path) </> takeFileName path
 
 -- | Write out one @Module:Focus/\<expansion\>@ per expansion.
-writeHOI4FocusModules :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4FocusModules :: MonadIO m => PPT m ()
 writeHOI4FocusModules = do
     version <- gets (gameVersion . getSettings)
     focuses <- getNationalFocus
@@ -141,7 +142,7 @@ writeHOI4FocusModules = do
         return
 
 -- | One focus of a tree, as its module writes it.
-treeEntry :: (HOI4Info g, Monad m) => HOI4NationalFocus -> PPT g m FocusEntry
+treeEntry :: Monad m => HOI4NationalFocus -> PPT m FocusEntry
 treeEntry nf = do
     usual <- focusIcon nf
     -- The icons a focus shows in place of its usual one are listed behind it,
@@ -160,8 +161,8 @@ treeEntry nf = do
 -- the wiki writes up on one page of its own. Only what the module says about a
 -- focus is read here -- its id, its icon and the name they get it -- since
 -- nothing else about a continuous focus is wanted.
-continuousEntries :: (HOI4Info g, Monad m) =>
-    HashMap FilePath GenericScript -> PPT g m [FocusEntry]
+continuousEntries :: Monad m =>
+    HashMap FilePath GenericScript -> PPT m [FocusEntry]
 continuousEntries scripts =
     concat <$> mapM ofFile (sortOn fst (HM.toList scripts))
     where
@@ -221,7 +222,7 @@ sharedUses focuses scripts = nub
 -- anchor. Only the pages written under the tag itself are compared: a shared
 -- tree merged into a country's table is written up elsewhere, and the wiki does
 -- not disambiguate against it.
-warnAmbiguous :: Monad m => [(Text, [FocusEntry])] -> [(Text, [Text])] -> PPT g m ()
+warnAmbiguous :: Monad m => [(Text, [FocusEntry])] -> [(Text, [Text])] -> PPT m ()
 warnAmbiguous inModule merges =
     forM_ merges $ \(tag, _) -> do
         let own = concat [ es | (page, es) <- inModule, focusPageTag page == tag ]

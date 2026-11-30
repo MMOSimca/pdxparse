@@ -6,8 +6,6 @@ module HOI4.Templates (
 
 import Language.Haskell.TH -- everything
 
-import HOI4.Types (HOI4Info) -- HACK :/
-
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -71,14 +69,14 @@ instance Param Text where
  -      [@[required?]@] Boolean value indicating whether the field is required.
  -
  -  [@[processing expression]@] The expression used to bring the value
- -      together. This should have type PPT g m @ScriptMessage@, and has a
+ -      together. This should have type PPT m @ScriptMessage@, and has a
  -      number of free variables: one for each additional argument, and one
  -      bound to each field's value, prefixed with an underscore. The field
  -      variables have their declared types if mandatory, and @Maybe@ those
  -      types otherwise.
  -
  - The resulting function has only the given additional arguments, and has
- - return type @(IsGameState (GameState g), Monad m) => StatementHandler g m@.
+ - return type @Monad m => StatementHandler m@.
  -
 -}
 foldCompound :: String -> String -> String -> [(String, Q Type)] -> [CompField] -> Q Exp -> Q [Dec]
@@ -99,7 +97,7 @@ foldCompound funname s_tyname prefix extraArgs fieldspecs eval = do
         defaultsName = mkName ("new" ++ s_tyname)
     -- Variables. These are evaluated and immediately put back in Q to make
     -- sure every instance is the same.
-    [tvar_g, tvar_m] <- mapM (fmap varT . newName) ["g","m"]
+    tvar_m <- varT <$> newName "m"
     [var_acc, var_addLine, var_defaults, var_pp, var_scr, var_stmt, var_x]
         <- mapM (return . varE) [name_acc, name_addLine, defaultsName
                                 ,name_pp, name_scr, name_stmt, name_x]
@@ -160,21 +158,20 @@ foldCompound funname s_tyname prefix extraArgs fieldspecs eval = do
         ,   flip (valD (varP defaultsName)) [] . normalB $
                 appsE (conE tyname : defs)
         -- Unpacking code
-        -- HACK: Templates used to be generic, but I'm lazy :(
-        -- <funName> :: (HOI4Info g, Monad m) => <ExtraArg1Type> -> ... -> StatementHandler g m
+        -- <funName> :: Monad m => <ExtraArg1Type> -> ... -> StatementHandler m
         -- <funName> <extraArg1> ... stmt@[pdx| %_ = @scr |]
         --      = msgToPP . pp $ foldl' addLine new<AccType> scr where
         --          addLine :: <AccType> -> GenericStatement -> <AccType>
         --          addLine [pdx| <tag1> = $(toParam -> Just _<paramName> |] = acc { prefix_<paramName> = {Just} _<paramName> }
         --          ...
-        --          pp :: <AccType> -> PPT g m ScriptMessage
+        --          pp :: <AccType> -> PPT m ScriptMessage
         --          pp acc = case (requiredPat1, ..., optionalPat1, ...) of
         --              (Just _<requiredParamName1>, ..., _<optionalParamName1>, ...) -> <eval>
         --              _ -> preStatement stmt
         -- <funName> _1 ... stmt = preStatement stmt
         ,   sigD name_fun
-                (forallT [] (sequence [[t|HOI4Info $tvar_g |], [t|Monad $tvar_m |]]) $
-                    foldr (funT . snd) [t| StatementHandler $tvar_g $tvar_m |] extraArgs)
+                (forallT [] (sequence [[t|Monad $tvar_m |]]) $
+                    foldr (funT . snd) [t| StatementHandler $tvar_m |] extraArgs)
         ,   funD name_fun [
                     clause (map (varP . mkName . fst) extraArgs
                                 ++ [asP name_stmt [p| [pdx| %_ = @scr |] |]])

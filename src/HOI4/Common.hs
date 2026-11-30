@@ -54,7 +54,7 @@ import HOI4.Handlers -- everything
 import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare), deniable, gameTextTable)
 import HOI4.Localization (buildingIcon, flagText, isTag, getStateLoc, getRegionLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
-                         , advisorName, mioName)
+                         , advisorName, mioName, getEventTitle)
 import HOI4.Types -- everything
 
 -- no particular order from here... TODO: organize this!
@@ -70,7 +70,7 @@ fileVars = HM.fromList . mapMaybe getvar
 
 -- | The resources the game defines, by the names script calls them. They are
 -- written in @common/resources@ as the entries of a @resources@ block.
-getResourceNames :: (HOI4Info g, Monad m) => PPT g m [Text]
+getResourceNames :: Monad m => PPT m [Text]
 getResourceNames = do
     extra <- getExtraScripts
     return [ T.toLower name
@@ -79,29 +79,29 @@ getResourceNames = do
            , [pdx| $name = @_ |] <- defs ]
 
 -- | Format a script as wiki text.
-ppScript :: (HOI4Info g, Monad m) =>
-    GenericScript -> PPT g m Doc
+ppScript :: Monad m =>
+    GenericScript -> PPT m Doc
 ppScript = ppScriptAt 1
 
 -- | As 'ppScript', for a script listed under a line the caller writes for
 -- itself: its outermost lines are written at the level given.
-ppScriptAt :: (HOI4Info g, Monad m) =>
-    Int -> GenericScript -> PPT g m Doc
+ppScriptAt :: Monad m =>
+    Int -> GenericScript -> PPT m Doc
 ppScriptAt _ [] = return "(Nothing)"
 ppScriptAt level script = imsg2docAt level =<< ppMany script
 
 -- | Format a single statement as wiki text.
-ppStatement :: (HOI4Info g, Monad m) =>
-    GenericStatement -> PPT g m Doc
+ppStatement :: Monad m =>
+    GenericStatement -> PPT m Doc
 ppStatement statement = imsg2doc =<< ppOne statement
 
 -- | A flag where an (icon, text) pair is asked for: no icon, just the flag.
-flagNoIcon :: (HOI4Info g, Monad m) => Text -> PPT g m (Text,Text)
+flagNoIcon :: Monad m => Text -> PPT m (Text,Text)
 flagNoIcon = fmap (mempty,) . flagText (Just HOI4Country)
 
 -- | Extract the appropriate message(s) from a script. Statements are handled
 -- one at a time, except for the runs of them that only make sense together.
-ppMany :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Lines
+ppMany :: Monad m => GenericScript -> PPT m Lines
 ppMany scr = do
     -- The list joins its items the way the statement heading it said it would,
     -- and a list written inside one of its items joins its own as all holding
@@ -111,7 +111,7 @@ ppMany scr = do
         concat <$> (mapM ppChunk =<< chunkScript scr)
 
 -- | Extract the appropriate message(s) from one chunk of a script.
-ppChunk :: (HOI4Info g, Monad m) => ScriptChunk -> PPT g m Lines
+ppChunk :: Monad m => ScriptChunk -> PPT m Lines
 ppChunk (PlainStmt stmt) = ppOne stmt
 ppChunk (DynModChunk tts dmods isSet mods) = ppDynModChunk tts dmods isSet mods
 ppChunk (IdeaSlotChunk tt ideas) = ppIdeaSlotChunk tt ideas
@@ -127,7 +127,7 @@ ppChunk (StateChunk states block_pp) = return [Line (MsgState states) block_pp]
 -- Anything longer keeps the heading, and so does a line that is not a statement
 -- about the person: a @<pre>@ has to keep a line of its own to be seen, and a
 -- heading of its own would be left hanging.
-foldCharacter :: (HOI4Info g, Monad m) => Text -> Lines -> PPT g m Lines
+foldCharacter :: Monad m => Text -> Lines -> PPT m Lines
 foldCharacter name msgs@[Line msg []] = do
     text <- T.strip <$> messageText msg
     if isClause text && isThirdPerson text
@@ -157,8 +157,8 @@ scriptSize = sum . map stmtSize
 -- the other way about wherever that is what the call comes to. A body that is
 -- not written out here leaves only the call to be read, and under a @NOT@ that
 -- is denied as it stands.
-ppScriptedBlock :: (HOI4Info g, Monad m) =>
-    Text -> Text -> GenericStatement -> GenericStatement -> PPT g m Lines
+ppScriptedBlock :: Monad m =>
+    Text -> Text -> GenericStatement -> GenericStatement -> PPT m Lines
 ppScriptedBlock what name [pdx| %_ = @scr |] stmt | not (null scr) = do
     negated <- getNegated
     expanding <- getExpandedBlocks
@@ -225,8 +225,8 @@ callSaysNo (Statement _ _ (GenericRhs t [])) = T.toLower t == "no"
 callSaysNo _ = False
 
 -- | What a statement's handler wrote, denied where it stands under a @NOT@.
-deniedUnderNot :: (HOI4Info g, Monad m) =>
-    Bool -> PPT g m Lines -> PPT g m Lines
+deniedUnderNot :: Monad m =>
+    Bool -> PPT m Lines -> PPT m Lines
 deniedUnderNot negated action
     | negated = negationFallback =<< withNegated False action
     | otherwise = action
@@ -238,20 +238,20 @@ deniedUnderNot negated action
 -- When adding a new statement handler, add it to one of the sections in
 -- alphabetical order if possible, and use one of the generic functions for it
 -- if applicable.
-ppHandlers :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+ppHandlers :: Monad m => Trie (StatementHandler m)
 ppHandlers = foldl' Tr.unionL Tr.empty (handlersGameText : ownHandlers)
 
 -- | Handlers for the statements the game-text table says how to read. Such a
 -- statement is named there and nowhere else: its entry gives both the game's
 -- words for it and the way its script is read to fill them in.
-handlersGameText :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersGameText :: Monad m => Trie (StatementHandler m)
 handlersGameText = Tr.fromList
     [ (TE.encodeUtf8 name, handler)
     | (name, e) <- HM.toList gameTextTable
     , Just handler <- [readerHandler (gtReader e)] ]
 
 -- | The handler that reads a statement the way its entry says.
-readerHandler :: (HOI4Info g, Monad m) => Reader -> Maybe (StatementHandler g m)
+readerHandler :: Monad m => Reader -> Maybe (StatementHandler m)
 readerHandler reader = case reader of
     ReadYesNo -> Just tabledBool
     ReadCountry -> Just tabledFlag
@@ -270,23 +270,23 @@ readerHandler reader = case reader of
 -- here needs one, or the statement is never read at all; and a statement the
 -- entry already says how to read must not have a second handler here, where
 -- the two could come to disagree.
-checkHandlerTables :: forall g m. (HOI4Info g, Monad m) => PPT g m ()
+checkHandlerTables :: forall m. Monad m => PPT m ()
 checkHandlerTables = do
-    let own = foldl' Tr.unionL Tr.empty (ownHandlers :: [Trie (StatementHandler g m)])
+    let own = foldl' Tr.unionL Tr.empty (ownHandlers :: [Trie (StatementHandler m)])
         has name = Tr.member (TE.encodeUtf8 name) own
     mapM_ warnM $
         [ MissingEntry "handler tables (HOI4.Common), for an entry of gameTextTable read ReadHandler" name
         | (name, e) <- HM.toList gameTextTable, ReadHandler <- [gtReader e], not (has name) ]
         ++ [ StaleEntry "handler tables (HOI4.Common): gameTextTable already says how to read" name
-           | (name, e) <- HM.toList gameTextTable, Just _ <- [readerHandler (gtReader e) :: Maybe (StatementHandler g m)], has name ]
+           | (name, e) <- HM.toList gameTextTable, Just _ <- [readerHandler (gtReader e) :: Maybe (StatementHandler m)], has name ]
 
 -- | Every statement there is a handler for, by name.
-handlerNames :: forall g m. (HOI4Info g, Monad m) => PPT g m [Text]
-handlerNames = return (map TE.decodeUtf8 (Tr.keys (ppHandlers :: Trie (StatementHandler g m))))
+handlerNames :: forall m. Monad m => PPT m [Text]
+handlerNames = return (map TE.decodeUtf8 (Tr.keys (ppHandlers :: Trie (StatementHandler m))))
 
 -- | The tables of handlers written out here, for every statement the
 -- game-text table does not say how to read.
-ownHandlers :: (HOI4Info g, Monad m) => [Trie (StatementHandler g m)]
+ownHandlers :: Monad m => [Trie (StatementHandler m)]
 ownHandlers =
     [ handlersRhsIrrelevant
     , handlersNumeric
@@ -310,7 +310,7 @@ ownHandlers =
     ]
 
 -- | Handlers for statements where RHS is irrelevant (usually "yes")
-handlersRhsIrrelevant :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersRhsIrrelevant :: Monad m => Trie (StatementHandler m)
 handlersRhsIrrelevant = Tr.fromList
         [("dismantle_faction"       , rhsYesOrScope MsgDismantleFaction)
         ,("drop_cosmetic_tag"       , rhsAlwaysYes MsgDropCosmeticTag)
@@ -331,7 +331,7 @@ handlersRhsIrrelevant = Tr.fromList
         ]
 
 -- | Handlers for numeric statements
-handlersNumeric :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersNumeric :: Monad m => Trie (StatementHandler m)
 handlersNumeric = Tr.fromList
         [("add_compliance"                   , numeric MsgAddCompliance)
         ,("add_research_slot"                , numeric MsgAddResearchSlot)
@@ -351,7 +351,7 @@ handlersNumeric = Tr.fromList
         ]
 
 -- | Handlers for numeric statements that compare
-handlersNumericCompare :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersNumericCompare :: Monad m => Trie (StatementHandler m)
 handlersNumericCompare = Tr.fromList
         [("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
         ,("difficulty"                       , numericCompare "higher than" "lower than" MsgDifficulty MsgDifficultyVar)
@@ -368,13 +368,13 @@ handlersNumericCompare = Tr.fromList
         ]
 
 -- | Handlers for numeric statements with icons
-handlersNumericIcons :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersNumericIcons :: Monad m => Trie (StatementHandler m)
 handlersNumericIcons = Tr.fromList
         [("add_extra_state_shared_building_slots", numericIcon "building slot" MsgAddExtraStateSharedBuildingSlots MsgAddExtraStateSharedBuildingSlotsVar)
         ]
 
 -- | Handlers for statements pertaining to modifiers
-handlersModifiers :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersModifiers :: Monad m => Trie (StatementHandler m)
 handlersModifiers = Tr.fromList
         [("add_dynamic_modifier"          , addDynamicModifier)
         ,("remove_dynamic_modifier"       , removeDynamicModifier)
@@ -396,7 +396,7 @@ handlersModifiers = Tr.fromList
         ]
 
 -- | Handlers for simple compound statements
-handlersCompound :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersCompound :: Monad m => Trie (StatementHandler m)
 handlersCompound = Tr.fromList
         -- Note that "any" can mean "all" or "one or more" depending on context.
         [        -- There is a semantic distinction between "all" and "every",
@@ -557,7 +557,7 @@ handlersCompound = Tr.fromList
         ]
 
 -- | Handlers for simple statements where RHS is a localizable atom
-handlersLocRhs :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersLocRhs :: Monad m => Trie (StatementHandler m)
 handlersLocRhs = Tr.fromList
         [("has_country_leader_with_trait" , withLocAtom MsgHasCountryLeaderWithTrait)
         ,("has_decision"          , withLocAtomKey MsgHasDecision)
@@ -604,14 +604,14 @@ handlersLocRhs = Tr.fromList
         ]
 
 -- | Handlers for statements whose RHS is a state ID
-handlersState :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersState :: Monad m => Trie (StatementHandler m)
 handlersState = Tr.fromList
         [("is_on_same_continent_as" , withState MsgIsOnSameContinentAs)
         ]
 
 -- | Simple statements whose RHS should be presented as is, in typewriter face
 --   or just need the RHS unmodified
-handlersTypewriter :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersTypewriter :: Monad m => Trie (StatementHandler m)
 handlersTypewriter = Tr.fromList
         [("clr_character_flag"   , withMaybelocAtom2 MsgCharacterFlag MsgClearFlag)
         ,("clr_country_flag"     , withMaybelocAtom2 MsgCountryFlag MsgClearFlag)
@@ -639,7 +639,7 @@ handlersTypewriter = Tr.fromList
         ]
 
 -- | Handlers for simple statements with icon
-handlersSimpleIcon :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersSimpleIcon :: Monad m => Trie (StatementHandler m)
 handlersSimpleIcon = Tr.fromList
         [("can_construct_building"  , withLocAtomIcon MsgCanConstructBuilding False)
         ,("has_autonomy_state"      , withLocAtomIcon MsgHasAutonomyState True)
@@ -648,7 +648,7 @@ handlersSimpleIcon = Tr.fromList
         ]
 
 -- | Handlers for simple statements with a flag or pronoun
-handlersSimpleFlag :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersSimpleFlag :: Monad m => Trie (StatementHandler m)
 handlersSimpleFlag = Tr.fromList
         [("add_nationality"         , withFlag MsgAddNationality)
         ,("add_to_faction"          , withFlag MsgAddToFaction)
@@ -664,13 +664,13 @@ handlersSimpleFlag = Tr.fromList
         ]
 
 -- | Handlers for simple generic statements with a flag or "yes"/"no"
-handlersFlagOrYesNo :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersFlagOrYesNo :: Monad m => Trie (StatementHandler m)
 handlersFlagOrYesNo = Tr.fromList
         [("start_resistance"            , withFlagOrBool MsgStartResistance MsgCountryStartResistance)
         ]
 
 -- | Handlers for yes/no statements
-handlersYesNo :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersYesNo :: Monad m => Trie (StatementHandler m)
 handlersYesNo = Tr.fromList
         [("is_ai"                       , withBool MsgIsAIControlled)
         ,("advisor_can_be_fired"        , withBool MsgAdvisorCanBeFired)
@@ -702,7 +702,7 @@ handlersYesNo = Tr.fromList
 -- | Handlers for text/value pairs.
 --
 -- $textvalue
-handlersTextValue :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersTextValue :: Monad m => Trie (StatementHandler m)
 handlersTextValue = Tr.fromList
         [("add_offsite_building"        , buildingTypeLevel MsgAddOffsiteBuilding MsgAddOffsiteBuildingVar)
         ,("add_popularity"              , textValue "ideology" "popularity" MsgAddPopularity MsgAddPopularityVar ideologyIconLoc)
@@ -743,7 +743,7 @@ handlersTextValue = Tr.fromList
         ]
 
 -- | Handlers for text/atom pairs
-handlersTextAtom :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersTextAtom :: Monad m => Trie (StatementHandler m)
 handlersTextAtom = Tr.fromList
         [("has_game_rule"               , textAtom "rule" "option" MsgHasRule tryLoc)
         ,("is_power_balance_side_active" , textAtom "id" "side" MsgIsPowerBalanceSideActive tryLoc)
@@ -752,7 +752,7 @@ handlersTextAtom = Tr.fromList
 
 -- | Handlers for special complex statements
 -- most of these have a non-standard right-hand side which contains multiple fields in brackets
-handlersSpecialComplex :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersSpecialComplex :: Monad m => Trie (StatementHandler m)
 handlersSpecialComplex = Tr.fromList
         [("add_building_construction"    , addBuildingConstruction)
         ,("construct_building_in_random_province" , constructBuildingInRandomProvince)
@@ -951,7 +951,7 @@ handlersSpecialComplex = Tr.fromList
         ]
 
 -- | Handlers for "ideas", which include character traits, national spirits, laws, and more
-handlersIdeas :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersIdeas :: Monad m => Trie (StatementHandler m)
 handlersIdeas = Tr.fromList
         [("add_ideas"                   , handleIdeas True MsgAddIdea)
         ,("remove_ideas"                , handleIdeas False MsgRemoveIdea)
@@ -962,7 +962,7 @@ handlersIdeas = Tr.fromList
         ]
 
 -- | Handlers for miscellaneous statements
-handlersMisc :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersMisc :: Monad m => Trie (StatementHandler m)
 handlersMisc = Tr.fromList
         [("add_ace"                     , addAce)
         ,("add_ai_strategy"             , addAiStrategy)
@@ -1022,7 +1022,7 @@ handlersMisc = Tr.fromList
         ]
 
 -- | Handlers for ignored statements
-handlersIgnored :: (HOI4Info g, Monad m) => Trie (StatementHandler g m)
+handlersIgnored :: Monad m => Trie (StatementHandler m)
 handlersIgnored = Tr.fromList
         [("custom_tooltip", return $ return [])
         ,("display_individual_scopes", return $ return [])
@@ -1053,7 +1053,7 @@ handlersIgnored = Tr.fromList
 -- an @any_@ scope by way of the @all_@ scope it comes to, and the other way
 -- about -- one that is no condition is written as it stands, and anything else
 -- is written as holding and denied ('negationFallback').
-ppOne :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+ppOne :: forall m. Monad m => StatementHandler m
 -- The statement is the one being written out, and so the one whose own words
 -- the game has for it are wanted, until one inside it is dispatched in its turn.
 ppOne stmt = withDispatched (dispatchedName stmt) $ do
@@ -1073,10 +1073,10 @@ ppOne stmt = withDispatched (dispatchedName stmt) $ do
         dispatch s@[pdx| %lhs > %rhs |] = ppOne' s lhs rhs
         dispatch s@[pdx| %lhs < %rhs |] = ppOne' s lhs rhs
         dispatch s = preStatement s
-        pairedIterator :: GenericStatement -> Maybe (StatementHandler g m)
+        pairedIterator :: GenericStatement -> Maybe (StatementHandler m)
         pairedIterator (Statement (GenericLhs label _) _ _) = do
             other <- HM.lookup (T.toLower label) iteratorPairs
-            Tr.lookup (TE.encodeUtf8 other) (ppHandlers :: Trie (StatementHandler g m))
+            Tr.lookup (TE.encodeUtf8 other) (ppHandlers :: Trie (StatementHandler m))
         pairedIterator _ = Nothing
 
 -- | What becomes of a statement standing under a @NOT@; see 'NegationSupport'.
@@ -1086,8 +1086,8 @@ ppOne stmt = withDispatched (dispatchedName stmt) $ do
 -- one thing every condition in them is asked of, the paired @any_@ and @all_@
 -- scopes, a yes-or-no condition, an inlined scripted trigger, and a number
 -- compared one way that the game has words for comparing.
-negationSupport :: forall g m. (HOI4Info g, Monad m) =>
-    GenericStatement -> PPT g m NegationSupport
+negationSupport :: forall m. Monad m =>
+    GenericStatement -> PPT m NegationSupport
 negationSupport stmt = case stmt of
     Statement (GenericLhs label _) _ rhs -> byName (T.toLower label) label rhs
     Statement (IntLhs _) _ (CompoundRhs body) -> asBlock body
@@ -1127,7 +1127,7 @@ negationSupport stmt = case stmt of
             supports <- filter (/= Neutral) <$> traverse negationSupport body
             return $ if length supports <= 1 || Native `elem` supports
                 then Native else Unsupported
-        inTable :: Trie (StatementHandler g m) -> Text -> Bool
+        inTable :: Trie (StatementHandler m) -> Text -> Bool
         inTable table name = Tr.member (TE.encodeUtf8 name) table
         -- The logical blocks, and the scopes that stand for one thing, of which
         -- every condition in them is asked.
@@ -1190,8 +1190,8 @@ iteratorPairs = HM.fromList (pairs ++ [ (b, a) | (a, b) <- pairs ])
 -- standing under a @NOT@, saying how it came to be worded: with a negated key of
 -- the game's, by its own handler, with the English of its line edited, or under
 -- a heading denying it.
-reportNegation :: (HOI4Info g, Monad m) =>
-    GenericStatement -> NegationSupport -> Lines -> PPT g m ()
+reportNegation :: Monad m =>
+    GenericStatement -> NegationSupport -> Lines -> PPT m ()
 reportNegation stmt support msgs = do
     report <- gets (reportGameText . getSettings)
     when report $ withCurrentFile $ \file ->
@@ -1217,11 +1217,11 @@ reportNegation stmt support msgs = do
                 not (maybe False (deniable . gtWording) (HM.lookup (T.toLower label) gameTextTable))
             Statement _ _ (CompoundRhs _) -> True
             _ -> False
-ppOne' :: (HOI4Info g, Monad m) =>
+ppOne' :: Monad m =>
     GenericStatement
     -> Lhs lhs
     -> Rhs Void Void
-    -> PPT g m Lines
+    -> PPT m Lines
 ppOne' stmt lhs rhs = case lhs of
     GenericLhs label _ -> case Tr.lookup (TE.encodeUtf8 (T.toLower label)) ppHandlers of
         Just handler -> handler stmt
@@ -1307,7 +1307,7 @@ iquotes't = Doc.doc2text . iquotes
 -- script in hand must not be filled into it. Its own FROM is whoever fires
 -- it, where everything that does belongs to one country; its ROOT -- the
 -- recipient -- is not known here.
-ppEventLoc :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+ppEventLoc :: Monad m => Text -> PPT m Text
 ppEventLoc id = do
     mfirer <- eventFirerTag id
     loc <- withRootIdent Nothing $ withFromIdent (ScopeValTag <$> mfirer) $

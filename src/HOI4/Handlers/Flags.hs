@@ -25,7 +25,7 @@ import Abstract -- everything
 import MessageTools (formatDays)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, LocArg (..))
+import SettingsTypes (LocArg (..))
 
 import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
@@ -38,7 +38,7 @@ import HOI4.Handlers.Generic (withMaybelocAtom2)
 
 -- DLC
 
-hasDlc :: (HOI4Info g, Monad m) => StatementHandler g m
+hasDlc :: Monad m => StatementHandler m
 hasDlc stmt@[pdx| %_ = ?dlc |]
     -- The game names the expansion, and the wiki shows its icon along with the
     -- name wherever it has one.
@@ -81,12 +81,12 @@ data SetFlag = SetFlag
 newSF :: SetFlag
 newSF = SetFlag undefined Nothing Nothing Nothing
 
-setFlag :: forall g m. (HOI4Info g, Monad m) => ScriptMessage -> StatementHandler g m
+setFlag :: forall m. Monad m => ScriptMessage -> StatementHandler m
 setFlag msgft stmt@[pdx| %_ = $flag |] = withMaybelocAtom2 msgft MsgSetFlag stmt
 setFlag msgft stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_sf =<< foldM addLine newSF scr
     where
-        addLine :: SetFlag -> GenericStatement -> PPT g m SetFlag
+        addLine :: SetFlag -> GenericStatement -> PPT m SetFlag
         addLine sf [pdx| flag = $flag |] =
             return sf { sf_flag = flag }
         addLine sf [pdx| value = !amt |] =
@@ -121,7 +121,7 @@ data HasFlag = HasFlag
 newHF :: HasFlag
 newHF = HasFlag undefined Nothing Nothing Nothing
 
-hasFlag :: forall g m. (HOI4Info g, Monad m) => ScriptMessage -> StatementHandler g m
+hasFlag :: forall m. Monad m => ScriptMessage -> StatementHandler m
 -- The game writes "Not:" in front of a flag that is not to be set and nothing in
 -- front of one that is, so the flag's own line is written with that in front.
 hasFlag msgft stmt@[pdx| %_ = $flag |] = do
@@ -131,7 +131,7 @@ hasFlag msgft stmt@[pdx| %_ = $flag |] = do
 hasFlag msgft stmt@[pdx| %_ = @scr |]
     = prefixed stmt (facts []) =<< pp_hf =<< foldM addLine newHF scr
     where
-        addLine :: HasFlag -> GenericStatement -> PPT g m HasFlag
+        addLine :: HasFlag -> GenericStatement -> PPT m HasFlag
         addLine hf [pdx| flag = $flag |] =
             return hf { hf_flag = flag }
         addLine hf [pdx| value = !amt |] =
@@ -175,8 +175,8 @@ hasFlag _ stmt = preStatement stmt
 -- date --
 ----------
 
-handleDate :: (Monad m, HOI4Info g) =>
-    Text -> Text -> StatementHandler g m
+handleDate :: Monad m =>
+    Text -> Text -> StatementHandler m
 handleDate after before  stmt@[pdx| %_ = %date |] = case dateParts date of
     Just (year, month, day) -> do
         monthloc <- isMonth month
@@ -206,8 +206,8 @@ dateParts rhs = do
             Just (read y, read m, read d)
         _ -> Nothing
 
-isMonth :: (HOI4Info g, Monad m) =>
-    Int -> PPT g m Text
+isMonth :: Monad m =>
+    Int -> PPT m Text
 isMonth month
     = getGameL10n $ case month of
             1 -> "January"

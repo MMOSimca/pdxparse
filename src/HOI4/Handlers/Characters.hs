@@ -43,7 +43,7 @@ import qualified Doc -- everything
 import MessageTools (italicText, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, concatMapM, getCurrentCharacter)
+import SettingsTypes (concatMapM)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -65,7 +65,7 @@ import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleRese
 -- effect stands in, and names both where it is not -- and it writes the block
 -- form with only the country in it as well, which says the same as the bare
 -- one.
-setNationality :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setNationality :: forall m. Monad m => StatementHandler m
 setNationality stmt@[pdx| %_ = @scr |] =
     case extractStmt (matchLhsText "target_country") scr of
         (Just target, rest) | not (any (matchLhsText "character") rest) ->
@@ -78,7 +78,7 @@ setNationality stmt = withFlag MsgSetNationality stmt
 -- handler for add_random_trait  --
 -----------------------------------
 
-addRandomTrait :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addRandomTrait :: forall m. Monad m => StatementHandler m
 addRandomTrait stmt@[pdx| %_ = @scr |] = do
     locs <- traverse getGameL10n (mapMaybe bareAtom scr)
     if null locs
@@ -92,7 +92,7 @@ addRandomTrait stmt = preStatement stmt
 
 -- | Renames a country's leader. With no party named it is whoever leads the
 -- country now.
-setCountryLeaderName :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setCountryLeaderName :: forall m. Monad m => StatementHandler m
 setCountryLeaderName stmt@[pdx| %_ = @scr |] = do
     let (mname, rest) = extractStmt (matchLhsText "name") scr
         (mideo, _) = extractStmt (matchLhsText "ideology") rest
@@ -113,7 +113,7 @@ setCountryLeaderName stmt = preStatement stmt
 -- | Hires a scientist the game makes up on the spot. What they are good at is
 -- the whole of what the country gains; the portrait and the gender they are
 -- drawn with are not.
-generateScientistCharacter :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+generateScientistCharacter :: forall m. Monad m => StatementHandler m
 generateScientistCharacter [pdx| %_ = @scr |] = do
     let (mtraits, rest) = extractStmt (matchLhsText "traits") scr
         (mskills, _) = extractStmt (matchLhsText "skills") rest
@@ -127,7 +127,7 @@ generateScientistCharacter [pdx| %_ = @scr |] = do
         _ -> return []
     return $ underLast header skillmsgs
     where
-        skillMsg :: GenericStatement -> PPT g m Lines
+        skillMsg :: GenericStatement -> PPT m Lines
         skillMsg [pdx| $spec = !lvl |] = do
             specloc <- getGameL10n spec
             msgToPP $ MsgScientistSkill specloc lvl
@@ -138,7 +138,7 @@ generateScientistCharacter stmt = preStatement stmt
 -- characters --
 ----------------
 
-addFieldMarshalRole :: (Monad m, HOI4Info g) => (Text -> ScriptMessage) -> StatementHandler g m
+addFieldMarshalRole :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 addFieldMarshalRole msg stmt@[pdx| %_ = @scr |] = do
         let (name, _) = extractStmt (matchLhsText "character") scr
         nameloc <- case name of
@@ -149,7 +149,7 @@ addFieldMarshalRole msg stmt@[pdx| %_ = @scr |] = do
         msgToPP $ msg nameloc
 addFieldMarshalRole _ stmt = preStatement stmt
 
-setCharacterName :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setCharacterName :: forall m. Monad m => StatementHandler m
 setCharacterName stmt@[pdx| %_ = ?txt |] = withLocAtom MsgSetCharacterName stmt
 setCharacterName stmt@[pdx| %_ = @scr |] = case scr of
     [[pdx| $who = $name |]] -> do
@@ -159,7 +159,7 @@ setCharacterName stmt@[pdx| %_ = @scr |] = case scr of
     _ -> preStatement stmt
 setCharacterName stmt = preStatement stmt
 
-removeAdvisorRole :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+removeAdvisorRole :: forall m. Monad m => StatementHandler m
 removeAdvisorRole stmt@[pdx| %_ = @scr |] =
     if length scr == 2
     then textAtom "character" "slot" MsgRemoveAdvisorRole getGameL10nIfPresent stmt
@@ -171,10 +171,10 @@ removeAdvisorRole stmt@[pdx| %_ = @scr |] =
         msgToPP $ MsgRemoveAdvisorRole "" "" slot
 removeAdvisorRole stmt = preStatement stmt
 
-withCharacter :: (HOI4Info g, Monad m) => (Text -> ScriptMessage) -> StatementHandler g m
+withCharacter :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 withCharacter = withLookupAtom getCharacterName
 
-addAdvisorRole :: (Monad m, HOI4Info g) => StatementHandler g m
+addAdvisorRole :: Monad m => StatementHandler m
 addAdvisorRole stmt@[pdx| %_ = @scr |] = do
         let (name, rest) = extractStmt (matchLhsText "character") scr
             (advisor, rest') = extractStmt (matchLhsText "advisor") rest
@@ -197,8 +197,8 @@ addAdvisorRole stmt@[pdx| %_ = @scr |] = do
             _-> preStatement stmt
 addAdvisorRole stmt = preStatement stmt
 
-parseAdvisor :: (Monad m, HOI4Info g) =>
-    GenericStatement -> PPT g m (Text, [Line])
+parseAdvisor :: Monad m =>
+    GenericStatement -> PPT m (Text, [Line])
 parseAdvisor stmt@[pdx| %_ = @scr |] = do
     let (slot, rest) = extractStmt (matchLhsText "slot") scr
         (traits, modrest) = extractStmt (matchLhsText "traits") rest
@@ -221,7 +221,7 @@ parseAdvisor stmt = return ("<!-- Check Script -->", [])
 -- | The party a character is written to lead or belong to, as the wiki's icon
 -- for it. Script writes the sub-ideology a leader is filed under -- despotism,
 -- leninism -- and the party is named for the ideology that belongs to.
-partyIcon :: (Monad m, HOI4Info g) => Text -> PPT g m Text
+partyIcon :: Monad m => Text -> PPT m Text
 partyIcon subideo = do
     subideos <- getIdeology
     maybe (return "<!-- Check Script -->") partyIconOf (HM.lookup subideo subideos)
@@ -229,14 +229,14 @@ partyIcon subideo = do
 -- | The party the character the script has scoped to is written to lead, or
 -- nothing where the script is not about a character or their entry names no
 -- party.
-scopeParty :: (Monad m, HOI4Info g) => PPT g m (Maybe Text)
+scopeParty :: Monad m => PPT m (Maybe Text)
 scopeParty = do
     chas <- getCharacters
     inscope <- getCurrentCharacter
     let msub = cha_leader_ideology =<< (flip lookupCharacter chas =<< inscope)
     traverse partyIcon msub
 
-addLeaderRole :: (Monad m, HOI4Info g) => StatementHandler g m
+addLeaderRole :: Monad m => StatementHandler m
 addLeaderRole stmt@[pdx| %_ = @scr |] = do
         let (name, rest) = extractStmt (matchLhsText "character") scr
             (leader, rest') = extractStmt (matchLhsText "country_leader") rest
@@ -257,8 +257,8 @@ addLeaderRole stmt@[pdx| %_ = @scr |] = do
             _-> preStatement stmt
 addLeaderRole stmt = preStatement stmt
 
-parseLeader :: (Monad m, HOI4Info g) =>
-    GenericStatement -> PPT g m (Text, [Line])
+parseLeader :: Monad m =>
+    GenericStatement -> PPT m (Text, [Line])
 parseLeader stmt@[pdx| %_ = @scr |] = do
     let (ideo, rest) = extractStmt (matchLhsText "ideology") scr
         (traits, _) = extractStmt (matchLhsText "traits") rest
@@ -273,7 +273,7 @@ parseLeader stmt@[pdx| %_ = @scr |] = do
     return (ideoloc, traitmsg)
 parseLeader stmt = return ("<!-- Check Script -->", [])
 
-createLeader :: (Monad m, HOI4Info g) => StatementHandler g m
+createLeader :: Monad m => StatementHandler m
 createLeader stmt@[pdx| %_ = @scr |] = do
         let (name, _) = extractStmt (matchLhsText "name") scr
         nameloc <- case name of
@@ -283,7 +283,7 @@ createLeader stmt@[pdx| %_ = @scr |] = do
         return [Line (MsgAddCountryLeaderRole nameloc ideoloc) traitmsg]
 createLeader stmt = preStatement stmt
 
-promoteCharacter :: (Monad m, HOI4Info g) => StatementHandler g m
+promoteCharacter :: Monad m => StatementHandler m
 promoteCharacter stmt@[pdx| %_ = @scr |] =
     ppPC (parseTA "character" "ideology" scr)
     where
@@ -311,8 +311,8 @@ promoteCharacter stmt@[pdx| %_ = $txt |]
                 _-> preStatement stmt
 promoteCharacter stmt = preStatement stmt
 
-promomessage :: (Monad m, HOI4Info g) => Text
-    -> Text-> StatementHandler g m
+promomessage :: Monad m => Text
+    -> Text-> StatementHandler m
 promomessage what atom stmt = do
     chas <- getCharacters
     let mcha = lookupCharacter what chas
@@ -341,7 +341,7 @@ promomessage what atom stmt = do
                 then MsgPromoteCharacter nameloc
                 else MsgAddCountryLeaderRolePromoted nameloc party
 
-ppHt :: (Monad m, HOI4Info g) => Text -> PPT g m Lines
+ppHt :: Monad m => Text -> PPT m Lines
 ppHt trait = do
     traitloc <- Doc.oneLine <$> getGameL10n trait
     traitmsg <- getLeaderTraits trait
@@ -355,7 +355,7 @@ ppHt trait = do
 -- player may dismiss someone from a post they hold. Script may leave the
 -- character out, meaning whoever the surrounding scope is about, and may leave
 -- the slot out, meaning every post they hold.
-setCanBeFiredInAdvisorRole :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setCanBeFiredInAdvisorRole :: forall m. Monad m => StatementHandler m
 setCanBeFiredInAdvisorRole stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing) scr of
         (mchar, mslot, Just value) -> do
@@ -383,7 +383,7 @@ data HandleTrait = HandleTrait
 newHT :: HandleTrait
 newHT = HandleTrait undefined Nothing Nothing
 
-handleTrait :: forall g m. (HOI4Info g, Monad m) => Bool -> StatementHandler g m
+handleTrait :: forall m. Monad m => Bool -> StatementHandler m
 handleTrait addremove stmt@[pdx| %_ = @scr |] =
     pp_ht addremove (foldl' addLine newHT scr)
     where
@@ -412,8 +412,8 @@ handleTrait _ stmt = preStatement stmt
 
 -- | Handler for adding or removing a trait: the trait's name, with what it
 -- grants written out under it by the given lookup.
-addRemoveTrait :: (Monad m, HOI4Info g) =>
-    (Text -> PPT g m Lines) -> (Text -> ScriptMessage) -> StatementHandler g m
+addRemoveTrait :: Monad m =>
+    (Text -> PPT m Lines) -> (Text -> ScriptMessage) -> StatementHandler m
 addRemoveTrait getTraits msg stmt@[pdx| %_ = $trait |] = do
     traitloc <- Doc.oneLine <$> getGameL10n trait
     traitmsg <- getTraits trait
@@ -427,10 +427,10 @@ addRemoveTrait getTraits msg stmt@[pdx| %_ = @scr |] =
         [] -> preStatement stmt
 addRemoveTrait _ _ stmt = preStatement stmt
 
-addRemoveLeaderTrait :: (Monad m, HOI4Info g) => (Text -> ScriptMessage) -> StatementHandler g m
+addRemoveLeaderTrait :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 addRemoveLeaderTrait = addRemoveTrait getLeaderTraits
 
-addRemoveUnitTrait :: (Monad m, HOI4Info g) => (Text -> ScriptMessage) -> StatementHandler g m
+addRemoveUnitTrait :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 addRemoveUnitTrait = addRemoveTrait getUnitTraits
 
 data AddTimedTrait = AddTimedTrait
@@ -442,7 +442,7 @@ data AddTimedTrait = AddTimedTrait
 newADT :: AddTimedTrait
 newADT = AddTimedTrait undefined Nothing Nothing
 
-addTimedTrait ::  (Monad m, HOI4Info g) => GenericStatement -> PPT g m Lines
+addTimedTrait ::  Monad m => GenericStatement -> PPT m Lines
 addTimedTrait stmt@[pdx| %_ = @scr |] =
     ppADT (foldl' addLine newADT scr)
 
@@ -469,7 +469,7 @@ data SwapTrait = SwapTrait
 newST :: SwapTrait
 newST = SwapTrait undefined undefined
 
-swapLeaderTrait ::  (Monad m, HOI4Info g) => GenericStatement -> PPT g m Lines
+swapLeaderTrait ::  Monad m => GenericStatement -> PPT m Lines
 swapLeaderTrait stmt@[pdx| %_ = @scr |] =
     ppST (foldl' addLine newST scr)
 
@@ -490,7 +490,7 @@ swapLeaderTrait stmt@[pdx| %_ = @scr |] =
             return $ underLast baseMsg traitmsg
 swapLeaderTrait stmt = preStatement stmt
 
-getLeaderTraits :: (Monad m, HOI4Info g) => Text -> PPT g m Lines
+getLeaderTraits :: Monad m => Text -> PPT m Lines
 getLeaderTraits trait = do
     traits <- getCountryLeaderTraits
     case HM.lookup trait traits of
@@ -507,17 +507,17 @@ getLeaderTraits trait = do
 -- | How much faster the character earns experience towards other traits while
 -- they hold this one. What stands on the left of each line is a trait of the
 -- game's own rather than a modifier.
-traitXpFactor :: forall g m. (Monad m, HOI4Info g) => StatementHandler g m
+traitXpFactor :: forall m. Monad m => StatementHandler m
 traitXpFactor [pdx| %_ = @scr |] = concat <$> traverse ppXp scr
     where
-        ppXp :: GenericStatement -> PPT g m Lines
+        ppXp :: GenericStatement -> PPT m Lines
         ppXp [pdx| $trait = !factor |] = do
             traitloc <- getGameL10n trait
             msgToPP $ MsgTraitXpFactor traitloc factor
         ppXp stmt = preStatement stmt
 traitXpFactor stmt = preStatement stmt
 
-getUnitTraits :: (Monad m, HOI4Info g) => Text-> PPT g m Lines
+getUnitTraits :: Monad m => Text-> PPT m Lines
 getUnitTraits trait = do
     traits <- getUnitLeaderTraits
     case HM.lookup trait traits of
@@ -551,7 +551,7 @@ getUnitTraits trait = do
 -- | Handler for @show_unit_leaders_tooltip@, which names a commander in a
 -- tooltip. Script uses it to show what a @hidden_effect@ next to it just did, so
 -- the commander's name is all there is to say.
-showUnitLeader :: (HOI4Info g, Monad m) => StatementHandler g m
+showUnitLeader :: Monad m => StatementHandler m
 showUnitLeader [pdx| %_ = ?token |] = do
     nameloc <- getCharacterName token
     role <- getCharacterRole token
@@ -561,7 +561,7 @@ showUnitLeader stmt = preStatement stmt
 -- | Handler for @character_list_tooltip@, which names in a tooltip every
 -- character the conditions inside it pick out. Nothing but those conditions is
 -- ever written in the block, so they go on the line rather than under it.
-characterListTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
+characterListTooltip :: Monad m => StatementHandler m
 characterListTooltip stmt@[pdx| %_ = @scr |] = do
     let (mlimit, rest) = extractStmt (matchLhsText "limit") scr
         (mamount, _) = extractStmt (matchLhsText "random_select_amount") rest
@@ -582,7 +582,7 @@ characterListTooltip stmt = preStatement stmt
 -- | Handler for @remove_country_leader_role@, which stops a character leading
 -- the country for one ideology. In a character scope the character is the one
 -- in scope and is not named again.
-removeCountryLeaderRole :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+removeCountryLeaderRole :: forall m. Monad m => StatementHandler m
 removeCountryLeaderRole stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing) scr of
         (mchar, Just ideo) -> do
@@ -599,7 +599,7 @@ removeCountryLeaderRole stmt = preStatement stmt
 
 -- | Handler for @can_be_country_leader@, which asks whether a character is fit
 -- to lead the country. The character is the one in scope, or named outright.
-canBeCountryLeader :: (HOI4Info g, Monad m) => StatementHandler g m
+canBeCountryLeader :: Monad m => StatementHandler m
 canBeCountryLeader stmt@[pdx| %_ = yes |] = withBool MsgCanBeCountryLeader stmt
 canBeCountryLeader stmt@[pdx| %_ = no |] = withBool MsgCanBeCountryLeader stmt
 canBeCountryLeader stmt = withCharacter MsgCanBeCountryLeaderChar stmt

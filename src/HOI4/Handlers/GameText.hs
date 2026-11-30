@@ -37,8 +37,9 @@ import qualified Data.Text as T
 import Abstract -- everything
 import qualified Doc
 import MessageTools (ClauseShape (..))
-import SettingsTypes (PPT, IsGame (..), LocArg (..), LocColours (..))
-import qualified SettingsTypes as S
+import SettingsTypes (LocArg (..), LocColours (..))
+import qualified SettingsTypes as S (formatOwnNumber)
+import qualified HOI4.GameL10n as S
 
 import HOI4.GameTextTable
 import HOI4.Localization (fillLocScopes)
@@ -76,34 +77,34 @@ facts values = Facts True Nothing values Nothing Nothing
 
 -- | Whether a condition the script asks to hold (or not to hold) comes out as
 -- holding, given whether it stands under a @NOT@.
-holdsInContext :: (HOI4Info g, Monad m) => Bool -> PPT g m Bool
+holdsInContext :: Monad m => Bool -> PPT m Bool
 holdsInContext holds = (holds /=) <$> getNegated
 
 -- | The statement in the game's words, where its entry can be filled in from
 -- the facts, and the handler's own message where it cannot.
-ownOr :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> ScriptMessage -> PPT g m Lines
+ownOr :: Monad m =>
+    GenericStatement -> Facts -> ScriptMessage -> PPT m Lines
 ownOr stmt fc msg = maybe (ownMessage fc msg) return =<< gameSentence stmt fc
 
 -- | As 'ownOr', for a handler that may have no message of its own: one for a
 -- statement the game-text table words in every form it takes. Where even the
 -- game's words fail it -- its key gone from a mod's localization, which the
 -- startup check reports -- the statement is written as script.
-ownOrScript :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> Maybe ScriptMessage -> PPT g m Lines
+ownOrScript :: Monad m =>
+    GenericStatement -> Facts -> Maybe ScriptMessage -> PPT m Lines
 ownOrScript stmt fc (Just msg) = ownOr stmt fc msg
 ownOrScript stmt fc Nothing = maybe (preStatement stmt) return =<< gameSentence stmt fc
 
 -- | The handler's own message, which says its condition holds: written as it
 -- stands where that is what is wanted, and denied where the condition is to be
 -- written as not holding.
-ownMessage :: (HOI4Info g, Monad m) => Facts -> ScriptMessage -> PPT g m Lines
+ownMessage :: Monad m => Facts -> ScriptMessage -> PPT m Lines
 ownMessage fc = ownLines fc . msgToPP
 
 -- | As 'ownMessage', for lines a handler writes out its own way: for a form of
 -- the statement the game's wording says less than the handler does about.
-ownLines :: (HOI4Info g, Monad m) =>
-    Facts -> PPT g m Lines -> PPT g m Lines
+ownLines :: Monad m =>
+    Facts -> PPT m Lines -> PPT m Lines
 ownLines fc render = do
     holding <- holdsInContext (fcHolds fc)
     written <- withNegated False render
@@ -111,8 +112,8 @@ ownLines fc render = do
 
 -- | The statement in the game's words, if it has an entry and the facts are
 -- enough to fill that in.
-gameSentence :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> PPT g m (Maybe Lines)
+gameSentence :: Monad m =>
+    GenericStatement -> Facts -> PPT m (Maybe Lines)
 gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     Nothing -> return Nothing
     Just e -> do
@@ -154,8 +155,8 @@ gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
 
 -- | The handler's own message for the statement, with the text the game puts in
 -- front of such a line -- the "Not:" in front of a flag -- put in front of it.
-prefixed :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Facts -> ScriptMessage -> PPT g m Lines
+prefixed :: Monad m =>
+    GenericStatement -> Facts -> ScriptMessage -> PPT m Lines
 prefixed stmt fc msg = statementEntry stmt >>= \mentry -> case mentry of
     Just e | Prefix holds fails <- gtWording e -> do
         holding <- holdsInContext (fcHolds fc)
@@ -173,7 +174,7 @@ prefixed stmt fc msg = statementEntry stmt >>= \mentry -> case mentry of
 -- statement being written out has one ('getDispatched'): a field of another
 -- statement's block that a handler hands on is not the statement whose name it
 -- happens to share.
-statementEntry :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe GameTextEntry)
+statementEntry :: Monad m => GenericStatement -> PPT m (Maybe GameTextEntry)
 statementEntry (Statement (GenericLhs label _) _ _) = do
     dispatched <- getDispatched
     let name = T.toLower label
@@ -181,7 +182,7 @@ statementEntry (Statement (GenericLhs label _) _ _) = do
 statementEntry _ = return Nothing
 
 -- | The sentence a pick comes to for the statement in hand.
-resolvePick :: (HOI4Info g, Monad m) => Facts -> Pick -> PPT g m (Maybe Sentence)
+resolvePick :: Monad m => Facts -> Pick -> PPT m (Maybe Sentence)
 resolvePick _ (Fixed s) = return (Just s)
 resolvePick _ (ByScope alts other) = do
     mscope <- getCurrentScope
@@ -206,8 +207,8 @@ lookupNamed mname alts = do
 -- is not in the localization and we have no text of our own for it, or where
 -- the facts leave one of its placeholders without a value, since a line with a
 -- gap in it says less than the handler's own message would.
-renderSentence :: (HOI4Info g, Monad m) =>
-    Facts -> Sentence -> PPT g m (Maybe (Text, Text))
+renderSentence :: Monad m =>
+    Facts -> Sentence -> PPT m (Maybe (Text, Text))
 renderSentence fc s = do
     mraw <- composedText S.getGameL10nRaw s
     let binds = allBinds s

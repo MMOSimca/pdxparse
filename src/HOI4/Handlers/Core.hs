@@ -74,8 +74,7 @@ import qualified Doc -- everything
 import MessageTools (ClauseShape (..), typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, scope, withCurrentFile, unsnoc
-                     , getCurrentScope, getPrevScope, getPrevScopeCustom, setIsInEffect)
+import SettingsTypes (unsnoc)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany, ppOne, negationSupport)
@@ -90,8 +89,8 @@ import HOI4.Types -- everything
 --
 -- Will now try to recurse into nested clauses as they break the wiki layout, and
 -- it might be possible to "recover".
-preStatement :: (HOI4Info g, Monad m) =>
-    GenericStatement -> PPT g m Lines
+preStatement :: Monad m =>
+    GenericStatement -> PPT m Lines
 -- Script shown as it stands says what it says whatever surrounds it, so where a
 -- handler that takes a NOT on itself cannot make its statement out, the script
 -- goes under the heading that denies it.
@@ -102,16 +101,16 @@ preStatement stmt = do
         else scriptAsWritten stmt
 
 -- | A statement shown as the script writes it.
-scriptAsWritten :: (HOI4Info g, Monad m) =>
-    GenericStatement -> PPT g m Lines
+scriptAsWritten :: Monad m =>
+    GenericStatement -> PPT m Lines
 scriptAsWritten [pdx| %lhs = @scr |] = do
     msgs <- ppMany scr
     return [Line (MsgUnread $ "<pre>" <> Doc.doc2text (lhs2doc (const "") lhs) <> "</pre>") msgs]
 scriptAsWritten stmt = msgToPP (preMessage stmt)
 
 -- | For pretty printing a simple statement without <pre>
-plainStatement :: (HOI4Info g, Monad m) =>
-    Text -> GenericStatement -> PPT g m Lines
+plainStatement :: Monad m =>
+    Text -> GenericStatement -> PPT m Lines
 plainStatement xtxt stmt =
     plainMsg $ xtxt <> typewriterText (Doc.doc2text (genericStatement2doc stmt))
 
@@ -136,11 +135,11 @@ preMessage = MsgUnread
 
 -- | Create a generic message from a piece of text. The rendering function will
 -- pass this through unaltered.
-plainMsg :: Monad m => Text -> PPT g m Lines
+plainMsg :: Monad m => Text -> PPT m Lines
 plainMsg = msgToPP . MsgUnprocessed
 
 -- | A message as a line with nothing under it.
-msgToPP :: Monad m => ScriptMessage -> PPT g m Lines
+msgToPP :: Monad m => ScriptMessage -> PPT m Lines
 msgToPP msg = return [Line msg []]
 
 -- | A piece of text as a line, passed through as 'plainMsg' passes it.
@@ -189,17 +188,17 @@ underLastWritten heads under = case unsnoc heads of
 
 -- | Generic handler for a simple compound statement. Usually you should use
 -- 'compoundMessage' instead so the text can be localized.
-compound :: (HOI4Info g, Monad m) =>
+compound :: Monad m =>
     Text -- ^ Text to use as the block header, without the trailing colon
-    -> StatementHandler g m
+    -> StatementHandler m
 compound header [pdx| %_ = @scr |]
     = headed (MsgUnprocessed (header <> ":")) <$> ppMany scr
 compound _ stmt = preStatement stmt
 
 -- | Generic handler for a simple compound statement.
-compoundMessage :: (HOI4Info g, Monad m) =>
+compoundMessage :: Monad m =>
     ScriptMessage -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessage header [pdx| %_ = @scr |]
     = headed header <$> conditionsBody scr
 compoundMessage _ stmt = preStatement stmt
@@ -208,7 +207,7 @@ compoundMessage _ stmt = preStatement stmt
 -- first. Defined here rather than with the other handlers below because
 -- 'compoundMessageScope' folds it into the header line it belongs to, and a
 -- Template Haskell splice further down would otherwise put it out of scope.
-prioritize :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+prioritize :: forall m. Monad m => StatementHandler m
 prioritize stmt@[pdx| %_ = @arr |] = do
                 let states = mapMaybe stateFromArray arr
                     stateFromArray (StatementBare (IntLhs e)) = Just e
@@ -233,9 +232,9 @@ prioritize stmt = preStatement stmt
 -- standing under a heading of their own that puts them two levels further in
 -- than the effects they qualify. Only headers that name one thing at a time can
 -- take the clause, which in HOI4 is every scope except the @all_@ triggers.
-compoundMessageScope :: (HOI4Info g, Monad m) =>
+compoundMessageScope :: Monad m =>
     ScriptMessage -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessageScope header stmt@[pdx| %_ = @scr |]
     = do
         let (mlimit, unlimited) = extractStmt (matchLhsText "limit") scr
@@ -266,9 +265,9 @@ compoundMessageScope _ stmt = preStatement stmt
 -- picks out: @if@ and @else_if@. The conditions read on from the header word
 -- itself, so that "If:" with "Limited to:" under it and the condition under that
 -- comes out as one line saying what the branch is for.
-compoundMessageCondition :: (HOI4Info g, Monad m) =>
+compoundMessageCondition :: Monad m =>
     ScriptMessage -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessageCondition header stmt@[pdx| %_ = @scr |]
     = do
         let (mlimit, rest) = extractStmt (matchLhsText "limit") scr
@@ -294,14 +293,14 @@ limitClauseMax = 3
 -- as one: a handful of conditions, none of them a block with conditions of its
 -- own, every one of them written as something the scope does or is, and none
 -- of them left to take another's denial for its own (see 'borrowsDenial').
-limitClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
+limitClause :: Monad m => GenericStatement -> PPT m (Maybe Text)
 limitClause = limitClauseWhere (const True)
 
 -- | As 'limitClause', for a clause read on from "that", as the conditions on
 -- what a scope picks out are. A line of the game's own that does not open with
 -- what its subject does or is -- "Controlled by X", "Country is X" -- reads on
 -- from an "If", but not from a "that".
-relativeClause :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Text)
+relativeClause :: Monad m => GenericStatement -> PPT m (Maybe Text)
 relativeClause = limitClauseWhere readsOnFromThat
     where
         readsOnFromThat MsgGameText { scriptMessageShape = shape } = shape == Predicate
@@ -309,8 +308,8 @@ relativeClause = limitClauseWhere readsOnFromThat
 
 -- | The conditions of a @limit@ block as one clause, where every line they come
 -- to passes the given test as well.
-limitClauseWhere :: (HOI4Info g, Monad m) =>
-    (ScriptMessage -> Bool) -> GenericStatement -> PPT g m (Maybe Text)
+limitClauseWhere :: Monad m =>
+    (ScriptMessage -> Bool) -> GenericStatement -> PPT m (Maybe Text)
 limitClauseWhere fits [pdx| %_ = @scr |] = do
     msgs <- levelled 1 <$> setIsInEffect False (ppMany scr)
     texts <- map T.strip <$> traverse (messageText . snd) msgs
@@ -467,7 +466,7 @@ isParticiple line = case T.toLower firstWord of
 --
 -- A NOT standing under another NOT is denied in its turn: then one of its
 -- conditions holds.
-compoundMessageNot :: (HOI4Info g, Monad m) => StatementHandler g m
+compoundMessageNot :: Monad m => StatementHandler m
 compoundMessageNot stmt@[pdx| %_ = @scr |] = do
     negated <- getNegated
     supports <- traverse negationSupport scr
@@ -494,7 +493,7 @@ compoundMessageNot stmt = compoundMessage MsgNot stmt
 -- cannot be said the other way about itself. A single line English will take a
 -- "not" into is written with it; anything else stands under a heading denying
 -- it.
-negationFallback :: (HOI4Info g, Monad m) => Lines -> PPT g m Lines
+negationFallback :: Monad m => Lines -> PPT m Lines
 negationFallback msgs = case msgs of
     [Line msg []] -> do
         text <- T.strip <$> messageText msg
@@ -516,7 +515,7 @@ negationFallback msgs = case msgs of
 -- would each be denied under a heading of their own, so the block is denied as
 -- a whole instead: its conditions stand under a heading saying all of them hold,
 -- under a heading denying that.
-conditionsBody :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Lines
+conditionsBody :: Monad m => GenericScript -> PPT m Lines
 conditionsBody scr = do
     negated <- getNegated
     supports <- if negated then traverse negationSupport scr else return []
@@ -536,7 +535,7 @@ conditionsBody scr = do
 -- | Handler for @AND@. Standing under a @NOT@, its conditions are denied
 -- together, which denies one of them: each is said the other way about under a
 -- heading asking for one, and a single one stands alone.
-compoundMessageAnd :: (HOI4Info g, Monad m) => StatementHandler g m
+compoundMessageAnd :: Monad m => StatementHandler m
 compoundMessageAnd stmt@[pdx| %_ = @scr |] = do
     negated <- getNegated
     if not negated then compoundMessage MsgAnd stmt else do
@@ -550,7 +549,7 @@ compoundMessageAnd stmt = compoundMessage MsgAnd stmt
 -- each is said the other way about, where the NOT stood if the list around it
 -- asks for all of its items to hold, and under a heading asking for all of them
 -- otherwise.
-compoundMessageOr :: (HOI4Info g, Monad m) => StatementHandler g m
+compoundMessageOr :: Monad m => StatementHandler m
 compoundMessageOr stmt@[pdx| %_ = @scr |] = do
     negated <- getNegated
     if not negated then withPendingJunction AnyOf (compoundMessage MsgOr stmt) else do
@@ -623,10 +622,10 @@ lowerFirst t
             , "may", "might", "must", "shall", "after", "before", "a", "an" ]
 
 -- | Generic handler for a simple compound statement with extra info.
-compoundMessageExtractTag :: (HOI4Info g, Monad m) =>
+compoundMessageExtractTag :: Monad m =>
     Text
     -> (Text -> ScriptMessage) -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessageExtractTag xtract header [pdx| %_ = @scr |]
     = do
         let (xtracted, rest) = extractStmt (matchLhsText xtract) scr
@@ -641,10 +640,10 @@ compoundMessageExtractTag xtract header [pdx| %_ = @scr |]
         return [Line (header flagd) script_pp'd]
 compoundMessageExtractTag _ _ stmt = preStatement stmt
 
-compoundMessageExtract :: (HOI4Info g, Monad m) =>
+compoundMessageExtract :: Monad m =>
     Text
     -> (Text -> ScriptMessage) -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessageExtract xtract header [pdx| %_ = @scr |]
     = do
         let (mxtracted, rest) = extractStmt (matchLhsText xtract) scr
@@ -655,10 +654,10 @@ compoundMessageExtract xtract header [pdx| %_ = @scr |]
         return [Line (header xtracted) script_pp'd]
 compoundMessageExtract _ _ stmt = preStatement stmt
 
-compoundMessageExtractNum :: (HOI4Info g, Monad m) =>
+compoundMessageExtractNum :: Monad m =>
     Text
     -> (Double -> ScriptMessage) -- ^ Message to use as the block header
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessageExtractNum xtract header stmt@[pdx| %_ = @scr |]
     = do
         let (mxtracted, rest) = extractStmt (matchLhsText xtract) scr
@@ -670,7 +669,7 @@ compoundMessageExtractNum xtract header stmt@[pdx| %_ = @scr |]
 compoundMessageExtractNum _ _ stmt = preStatement stmt
 
 -- | Generic handler for a simple compound statement headed by a pronoun.
-compoundMessagePronoun :: (HOI4Info g, Monad m) => StatementHandler g m
+compoundMessagePronoun :: Monad m => StatementHandler m
 compoundMessagePronoun stmt@[pdx| $head = @scr |] = do
     -- Where what the pronoun stands for is known -- the target of a targeted
     -- decision, whoever fired the event -- the block is headed by that, and
@@ -738,45 +737,45 @@ compoundMessagePronoun stmt@[pdx| $head = @scr |] = do
 compoundMessagePronoun stmt = preStatement stmt
 
 -- | Generic handler for a simple compound statement with a tagged header.
-compoundMessageTagged :: (HOI4Info g, Monad m) =>
+compoundMessageTagged :: Monad m =>
     (Text -> ScriptMessage) -- ^ Message to use as the block header
     -> Maybe HOI4Scope -- ^ Scope to push on the stack, if any
-    -> StatementHandler g m
+    -> StatementHandler m
 compoundMessageTagged header mscope stmt@[pdx| $_:$tag = %_ |]
     = maybe id scope mscope $ compoundMessage (header tag) stmt
 compoundMessageTagged _ _ stmt = preStatement stmt
 
 -- | Verify assumption about rhs
-rhsAlways :: (HOI4Info g, Monad m) => Text -> ScriptMessage -> StatementHandler g m
+rhsAlways :: Monad m => Text -> ScriptMessage -> StatementHandler m
 rhsAlways assumedRhs msg [pdx| %_ = ?rhs |] | T.toLower rhs == assumedRhs = msgToPP msg
 rhsAlways _ _ stmt = warn (BadValue "rhsAlways" stmt) $ preStatement stmt
 
-rhsAlwaysYes :: (HOI4Info g, Monad m) => ScriptMessage -> StatementHandler g m
+rhsAlwaysYes :: Monad m => ScriptMessage -> StatementHandler m
 rhsAlwaysYes = rhsAlways "yes"
 
 -- | As 'rhsAlwaysYes', for effects that the game's script sometimes writes with
 -- a scope on the right instead of @yes@. The effect works on the scope it is
 -- written in whatever stands there, so the name says nothing the message needs
 -- -- but @no@ still turns it off.
-rhsYesOrScope :: (HOI4Info g, Monad m) => ScriptMessage -> StatementHandler g m
+rhsYesOrScope :: Monad m => ScriptMessage -> StatementHandler m
 rhsYesOrScope msg stmt@[pdx| %_ = ?rhs |]
     | T.toLower rhs /= "no" = msgToPP msg
     | otherwise = return []
 rhsYesOrScope _ stmt = preStatement stmt
 
 rhsIgnored :: Monad m =>
-    ScriptMessage -> p -> PPT g m Lines
+    ScriptMessage -> p -> PPT m Lines
 rhsIgnored msg stmt = msgToPP msg
 
 -- | The number a statement gives, whether it writes the number out or names a
 -- script constant holding it. Comes back as 'Nothing' if it does neither, most
 -- likely because it uses a variable instead.
-constantOrNumber :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe Double)
+constantOrNumber :: Monad m => GenericStatement -> PPT m (Maybe Double)
 constantOrNumber [pdx| %_ = !num |] = return (Just num)
 constantOrNumber [pdx| %_ = ?name |] = constantValue name
 constantOrNumber _ = return Nothing
 
-noloc :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+noloc :: Monad m => Text -> PPT m (Maybe Text)
 noloc txt = return Nothing
 
 -- | The name written bare inside an array, as script writes a list of resources
@@ -795,7 +794,7 @@ bareInt stmt = warn (UnknownSection "bare number array" stmt) Nothing
 -- gains, a decision of its own that is named -- with the pronouns meaning
 -- what they do as the game draws that text for that scope: it is its own
 -- ROOT there, and the FROM of the script in hand has no say.
-thisContext :: (HOI4Info g, Monad m) => PPT g m a -> PPT g m a
+thisContext :: Monad m => PPT m a -> PPT m a
 thisContext action = do
     holder <- getThisIdent
     withRootIdent holder $ withFromIdent Nothing action
@@ -806,7 +805,7 @@ thisContext action = do
 
 -- | The state a field names, whether by its id or through a variable holding
 -- it. Border wars and army teleports both name states this way.
-statedFrom :: (HOI4Info g, Monad m) => Maybe GenericStatement -> PPT g m Text
+statedFrom :: Monad m => Maybe GenericStatement -> PPT m Text
 statedFrom (Just [pdx| %_ = !num |]) = getStateLoc num
 statedFrom (Just [pdx| %_ = $vartag:$var |]) = eGetStateText (Right (vartag, var))
 statedFrom (Just [pdx| %_ = $var |]) = eGetStateText (Left var)
@@ -828,8 +827,8 @@ sectionLink page heading name = mconcat
 -- friends) to space the tooltip out in game, and on the wiki they are noise. A
 -- tooltip written over several lines keeps its breaks, written the way the wiki
 -- writes a break inside a list item.
-tooltipText :: (HOI4Info g, Monad m) =>
-    (Text -> ScriptMessage) -> Text -> PPT g m Lines
+tooltipText :: Monad m =>
+    (Text -> ScriptMessage) -> Text -> PPT m Lines
 tooltipText msg loc
     | T.null stripped = return []
     | otherwise = msgToPP (msg (Doc.nl2br stripped))

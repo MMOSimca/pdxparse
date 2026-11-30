@@ -34,6 +34,7 @@ executable pdxparse
                        HOI4.Events,
                        HOI4.EventSources,
                        HOI4.FocusModules,
+                       HOI4.GameL10n,
                        HOI4.GameTextCitations,
                        HOI4.GameTextTable,
                        HOI4.Handlers,
@@ -96,7 +97,6 @@ executable pdxparse
 --                       StrictData,
                        TemplateHaskell,
                        TupleSections,
-                       TypeFamilies,
                        ViewPatterns
 
 --  build-depends:       base >=4.7 && <4.9,

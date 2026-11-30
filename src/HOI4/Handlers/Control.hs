@@ -31,7 +31,6 @@ import qualified Doc -- everything
 import MessageTools (plainNumMin)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, withCurrentFile)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -43,7 +42,7 @@ import HOI4.Handlers.Core (compoundMessage, headed, preStatement)
 
 -- Random
 
-random :: (HOI4Info g, Monad m) => StatementHandler g m
+random :: Monad m => StatementHandler m
 random stmt@[pdx| %_ = @scr |]
     | (front, back) <- break
                         (\case
@@ -88,7 +87,7 @@ data RandomMod = RandomMod{
 newRM :: RandomMod
 newRM = RandomMod [] []
 
-randomList :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+randomList :: forall m. Monad m => StatementHandler m
 randomList stmt@[pdx| %_ = @scr |] =
     let (_,scre) = extractStmt (matchLhsText "seed") scr in -- ugly solution to dealing with seed type in random_list
     let (_,scree) = extractStmt (matchLhsText "log") scre in -- ugly solution to dealing with log type in random_list
@@ -174,7 +173,7 @@ randomList stmt@[pdx| %_ = @scr |] =
                                     _ -> preStatement s
                 s -> preStatement s) (rm_mod rm))
 
-        foldModifiers :: RandomMod -> GenericStatement -> PPT g m RandomMod
+        foldModifiers :: RandomMod -> GenericStatement -> PPT m RandomMod
         foldModifiers rm stmt@[pdx| modifier = %s |] = return rm {rm_mod = rm_mod rm ++ [stmt]}
         foldModifiers rm stmt = return rm {rm_rest = rm_rest rm ++ [stmt]}
 randomList _ = withCurrentFile $ \file ->
@@ -187,7 +186,7 @@ randomList _ = withCurrentFile $ \file ->
 -- | @THIS@ names the scope the block is already written in, so it says nothing
 -- the reader is not already under: what is inside it stands where it stood,
 -- without a heading and without the step in that a heading would bring.
-thisScope :: (HOI4Info g, Monad m) => StatementHandler g m
+thisScope :: Monad m => StatementHandler m
 thisScope [pdx| %_ = @scr |] = ppMany scr
 thisScope stmt = preStatement stmt
 
@@ -199,10 +198,10 @@ thisScope stmt = preStatement stmt
 -- whatever a scope of its own catches: @any_state_of@, @all_country_of@ and
 -- their like. The list may also be a script constant, which is written out as
 -- the constant's name since what it holds is not in the script at hand.
-listedScope :: forall g m. (HOI4Info g, Monad m) =>
+listedScope :: forall m. Monad m =>
     (Text -> ScriptMessage) -- ^ Message to use as the block header
-        -> (Text -> PPT g m Text) -- ^ How to name one of the things listed
-        -> StatementHandler g m
+        -> (Text -> PPT m Text) -- ^ How to name one of the things listed
+        -> StatementHandler m
 listedScope header nameOf [pdx| %_ = @scr |] = do
     let (mtarget, rest) = extractStmt (matchLhsText "target") scr
     names <- case mtarget of
@@ -220,7 +219,7 @@ listedScope _ _ stmt = preStatement stmt
 
 -- | The name of a state written into such a list, whether by its id or through
 -- a variable holding it.
-listedState :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+listedState :: Monad m => Text -> PPT m Text
 listedState t
     | not (T.null t), T.all isDigit t = getStateLoc (read (T.unpack t))
     | otherwise = eGetStateText (Left t)
@@ -236,7 +235,7 @@ listedState t
 -- Under a @NOT@ it is the count that is denied, so the comparison is turned
 -- about -- not at least three is fewer than three -- while the conditions
 -- counted are written as they stand, each being counted as it holds or not.
-countTriggers :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+countTriggers :: forall m. Monad m => StatementHandler m
 countTriggers stmt@[pdx| %_ = @scr |] =
     do
         negated <- getNegated
@@ -258,7 +257,7 @@ countTriggers stmt = preStatement stmt
 -- | Runs what is under it once for each value of a counter. The bounds and the
 -- counter are fields of the block rather than effects of their own, so they are
 -- read off into the heading and only the body is listed.
-forLoopEffect :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+forLoopEffect :: forall m. Monad m => StatementHandler m
 forLoopEffect [pdx| %_ = @scr |] = do
     let (mstart, s1) = extractStmt (matchLhsText "start") scr
         (mend,   s2) = extractStmt (matchLhsText "end") s1
@@ -288,7 +287,7 @@ forLoopEffect stmt = preStatement stmt
 
 -- | The states of a strategic region, a continent, or an array, with a
 -- condition asked of each.
-anyStateIn :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+anyStateIn :: forall m. Monad m => StatementHandler m
 anyStateIn [pdx| %_ = @scr |] = do
     let isWhere st = any (`matchLhsText` st)
             ["strategic_region", "array", "continent", "ai_area"]

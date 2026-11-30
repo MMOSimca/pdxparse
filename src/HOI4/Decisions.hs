@@ -34,11 +34,8 @@ import HOI4.EventSources (ppSource)
 import HOI4.Messages -- everything
 import MessageTools (italicText, plainNum, typewriterText)
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..)
-                     , IsGame (..), IsGameData (..), IsGameState (..)
-                     , setCurrentFile, withCurrentFile
-                     , hoistErrors
-                     , getGameInterface, getGameInterfaceIfPresent)
+import SettingsTypes (Settings (..), hoistErrors)
+import HOI4.GameL10n (getGameInterface, getGameInterfaceIfPresent)
 import HOI4.Common -- everything
 import HOI4.Localization
 import ParseWarnings
@@ -50,14 +47,14 @@ newDecisionCat id locid locdesc = HOI4Decisioncat id locid locdesc "decision_cat
 
 -- | Take the decisions categories scripts from game data and parse them into decision
 -- data structures.
-parseHOI4Decisioncats :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Decisioncat)
+parseHOI4Decisioncats :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Decisioncat)
 parseHOI4Decisioncats scripts = keyedBy decc_name <$>
     parseScriptFiles "decision categories" (mapM parseHOI4Decisioncat) scripts
 
 -- | Parse one decisioncategory script into a decision data structure.
-parseHOI4Decisioncat :: (HOI4Info g, MonadError Text m) =>
-    GenericStatement -> PPT g m (Either Text (Maybe HOI4Decisioncat))
+parseHOI4Decisioncat :: MonadError Text m =>
+    GenericStatement -> PPT m (Either Text (Maybe HOI4Decisioncat))
 parseHOI4Decisioncat = onTopLevelCompound "decision category" $ \id parts ->
     withCurrentFile $ \file -> do
         locid <- getGameL10nIfPresent id
@@ -67,8 +64,8 @@ parseHOI4Decisioncat = onTopLevelCompound "decision category" $ \id parts ->
                             parts
 
 -- | Add a sub-clause of the decision categry script to the data structure.
-decisioncatAddSection :: (IsGameState (GameState g), MonadError Text m) =>
-    Maybe HOI4Decisioncat -> GenericStatement -> PPT g m (Maybe HOI4Decisioncat)
+decisioncatAddSection :: MonadError Text m =>
+    Maybe HOI4Decisioncat -> GenericStatement -> PPT m (Maybe HOI4Decisioncat)
 decisioncatAddSection Nothing _ = return Nothing
 decisioncatAddSection ddeccat stmt
     = return $ (`decisioncatAddSection'` stmt) <$> ddeccat
@@ -104,7 +101,7 @@ decisioncatAddSection ddeccat stmt
 
 -- | Present the parsed decision categoriess as wiki text and write them to the
 -- appropriate files.
-writeHOI4DecisionCats :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4DecisionCats :: MonadIO m => PPT m ()
 writeHOI4DecisionCats = do
     decisionCats <- getDecisioncats
     let pathedDecisionCats :: [Feature HOI4Decisioncat]
@@ -118,11 +115,11 @@ writeHOI4DecisionCats = do
                   (scope HOI4Country . ppdecisioncat)
 
 -- | Present a parsed decision category.
-ppdecisioncat :: forall g m. (HOI4Info g, MonadError Text m) => HOI4Decisioncat -> PPT g m Doc
+ppdecisioncat :: forall m. MonadError Text m => HOI4Decisioncat -> PPT m Doc
 ppdecisioncat decc = setCurrentFile (decc_path decc) $ withCategoryIdents decc $ do
     version <- gets (gameVersion . getSettings)
     decc_text_loc <- fmap wikifyLocColours <$> getGameL10nIfPresent (decc_name decc <> "_desc")
-    let deccArg :: Text -> (HOI4Decisioncat -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+    let deccArg :: Text -> (HOI4Decisioncat -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
         deccArg fieldname field fmt
             = maybe (return [])
                 (\field_content -> do
@@ -174,8 +171,8 @@ newDecision = HOI4Decision undefined undefined Nothing Nothing Nothing Nothing N
 
 -- | Take the decisions scripts from game data and parse them into decision
 -- data structures.
-parseHOI4Decisions :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4Decision)
+parseHOI4Decisions :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4Decision)
 parseHOI4Decisions scripts = keyedBy dec_name <$>
     parseScriptFiles "decisions"
         (\scr -> concat <$> mapM (parseHOI4DecisionGroup (fileVars scr)) scr)
@@ -184,8 +181,8 @@ parseHOI4Decisions scripts = keyedBy dec_name <$>
 -- | Parse one file's decision groups scripts into decision data structures.
 -- The constants the file defines for itself come along with them: a file often
 -- gives several of its decisions their cost by naming one of those.
-parseHOI4DecisionGroup :: (HOI4Info g, Monad m) =>
-    HashMap Text Double -> GenericStatement -> PPT g (ExceptT Text m) [Either Text (Maybe HOI4Decision)]
+parseHOI4DecisionGroup :: Monad m =>
+    HashMap Text Double -> GenericStatement -> PPT (ExceptT Text m) [Either Text (Maybe HOI4Decision)]
 parseHOI4DecisionGroup vars [pdx| $left = @scr |]
     = forM scr $ \stmt -> (Right <$> parseHOI4Decision vars stmt left)
                             `catchError` (return . Left)
@@ -195,8 +192,8 @@ parseHOI4DecisionGroup _ stmt@[pdx| %check = %_ |] = case check of
 parseHOI4DecisionGroup _ stmt = rejectForm "decision group" stmt
 
 -- | Parse one decision script into a decision data structure.
-parseHOI4Decision :: (HOI4Info g, Monad m) =>
-    HashMap Text Double -> GenericStatement -> Text -> PPT g (ExceptT Text m) (Maybe HOI4Decision)
+parseHOI4Decision :: Monad m =>
+    HashMap Text Double -> GenericStatement -> Text -> PPT (ExceptT Text m) (Maybe HOI4Decision)
 parseHOI4Decision vars stmt@[pdx| $decName = %rhs |] category = case rhs of
     CompoundRhs parts -> do
         decName_loc <- wikifyLocColours <$> getGameL10n decName
@@ -216,8 +213,8 @@ parseHOI4Decision _ stmt@[pdx| %check = %_ |] _ = case check of
 parseHOI4Decision _ stmt _ = rejectForm "decision" stmt
 
 -- | Add a sub-clause of the decision script to the data structure.
-decisionAddSection :: (HOI4Info g, MonadError Text m) =>
-    HashMap Text Double -> Maybe HOI4Decision -> GenericStatement -> PPT g m (Maybe HOI4Decision)
+decisionAddSection :: MonadError Text m =>
+    HashMap Text Double -> Maybe HOI4Decision -> GenericStatement -> PPT m (Maybe HOI4Decision)
 decisionAddSection _ Nothing _ = return Nothing
 -- desc needs localization, so it can't be handled in the pure code below
 decisionAddSection _ dec [pdx| desc = %rhs |] = case rhs of
@@ -395,7 +392,7 @@ decisionAddSection vars dec stmt
 -- appropriate files. Also write one consolidated file per decision category
 -- folder, with a wiki header before each decision so the page gets a usable
 -- table of contents.
-writeHOI4Decisions :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4Decisions :: MonadIO m => PPT m ()
 writeHOI4Decisions = do
     decisions <- getDecisions
     countries <- buildCountryIndex
@@ -415,8 +412,8 @@ writeHOI4Decisions = do
 -- Decisions only visible in debug mode are left off the page, their
 -- categories with them if that empties them; a file with nothing else in it
 -- makes no page at all.
-ppDecisionsPage :: (HOI4Info g, Monad m) =>
-    CountryIndex -> FilePath -> [ConsolidatedFeature HOI4Decision] -> PPT g m (Maybe Doc)
+ppDecisionsPage :: Monad m =>
+    CountryIndex -> FilePath -> [ConsolidatedFeature HOI4Decision] -> PPT m (Maybe Doc)
 ppDecisionsPage countries srcPath cfs = do
     cats <- getDecisioncats
     case filter (not . decisionRequiresDebug cats . cfFeature) cfs of
@@ -445,8 +442,8 @@ decisionRequiresDebug cats dec =
 -- decisions wrapped so their boxes flow together. The category's name is
 -- read as its own gates read the pronouns, so a name written for one country
 -- names it.
-ppCategorySection :: (HOI4Info g, Monad m) =>
-    (Text, [ConsolidatedFeature HOI4Decision]) -> PPT g m Doc
+ppCategorySection :: Monad m =>
+    (Text, [ConsolidatedFeature HOI4Decision]) -> PPT m Doc
 ppCategorySection (catId, cfs) = do
     cats <- getDecisioncats
     mloc <- maybe id withCategoryIdents (HM.lookup catId cats) $
@@ -455,7 +452,7 @@ ppCategorySection (catId, cfs) = do
     return $ header <> PP.line <> boxWrapper (map cfDoc cfs)
 
 -- | Present a parsed decision.
-ppdecision :: forall g m. (HOI4Info g, MonadError Text m) => HOI4Decision -> PPT g m Doc
+ppdecision :: forall m. MonadError Text m => HOI4Decision -> PPT m Doc
 ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
     version <- gets (gameVersion . getSettings)
     -- The description was localized at parse time, before what the pronouns
@@ -463,7 +460,7 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
     -- where it is pinned down: an ambiguous pronoun keeps its brackets rather
     -- than have a role's wording spliced into running text.
     dec_text_loc <- traverse (fmap wikifyLocColours . fillLocScopes) (dec_desc dec)
-    let decArg :: Text -> (HOI4Decision -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+    let decArg :: Text -> (HOI4Decision -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
         decArg fieldname field fmt
             = maybe (return [])
                 (\field_content -> do
@@ -474,7 +471,7 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
                         ,content_pp'd
                         ,PP.line])
                 (field dec)
-    let decNoArg :: (HOI4Decision -> Maybe a) -> (a -> PPT g m Doc) -> Doc -> PPT g m [Doc]
+    let decNoArg :: (HOI4Decision -> Maybe a) -> (a -> PPT m Doc) -> Doc -> PPT m [Doc]
         decNoArg field fmt opttext
             = maybe (return [])
                 (\field_content -> do
@@ -486,7 +483,7 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
     -- Script the wiki's decision template has no parameter for. Passing it as
     -- one anyway only has the template drop it, so it is written into the
     -- page's source as a note, where an editor can still find it.
-    let decNote :: Text -> (HOI4Decision -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+    let decNote :: Text -> (HOI4Decision -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
         decNote label field fmt
             = maybe (return [])
                 (\field_content -> do
@@ -663,7 +660,7 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
 -- alone, the template writing "days" after it itself. A count below zero says
 -- the decision has no timer rather than naming a length of time, so nothing is
 -- passed for it.
-ppDays :: (HOI4Info g, Monad m) => Text -> Maybe HOI4DecisionDays -> PPT g m Doc
+ppDays :: Monad m => Text -> Maybe HOI4DecisionDays -> PPT m Doc
 ppDays param = \case
     Just (HOI4DecisionDaysSimple num) | num >= 0 -> return (line (T.pack (show num)))
     Just (HOI4DecisionDaysVariable var) -> line <$> ppNamedNumber var
@@ -678,7 +675,7 @@ ppDays param = \case
 -- shown by its name, in the typewriter face every variable this program cannot
 -- resolve is written in. Script may give a variable a number to fall back on
 -- when nothing has set it, written after a @?@, and that number is worth saying.
-ppNamedNumber :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+ppNamedNumber :: Monad m => Text -> PPT m Text
 ppNamedNumber raw = do
     mnum <- constantValue var
     return $ case mnum of
@@ -690,7 +687,7 @@ ppNamedNumber raw = do
             dflt | T.null dflt -> ""
                  | otherwise -> " (" <> dflt <> " if unset)"
 
-ppActivatedBy :: (HOI4Info g, Monad m) => Text -> PPT g m [Doc]
+ppActivatedBy :: Monad m => Text -> PPT m [Doc]
 ppActivatedBy decisionId = do
     decisionTriggers <- getDecisionTriggers
     let mtriggers = HM.lookup decisionId decisionTriggers

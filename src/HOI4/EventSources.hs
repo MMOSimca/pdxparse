@@ -53,8 +53,7 @@ import HOI4.Messages (wikifyLocColours)
 import HOI4.Types
 import ParseWarnings (ParseWarning (..), warn)
 import QQ (pdx)
-import SettingsTypes ( PPT
-                     , getGameInterface, getGameInterfaceNamed, getGameInterfaceIfPresent)
+import HOI4.GameL10n (getGameInterface, getGameInterfaceNamed, getGameInterfaceIfPresent)
 
 -- | A map from event or decision id to the sources known to set it off.
 type HOI4SourceMap = HashMap Text [HOI4Source]
@@ -67,7 +66,7 @@ formatWeight (Just (n, d)) = T.pack (" (Base weight: " ++ show n ++ "/" ++ show 
 -- them, where its script pins them down. The name was localized before that
 -- was known, and it is written for its own decision whatever page quotes it,
 -- so an ambiguous pronoun keeps its brackets.
-decNameLoc :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m Text
+decNameLoc :: Monad m => Text -> Text -> PPT m Text
 decNameLoc did loc = do
     decs <- getDecisions
     case HM.lookup did decs of
@@ -75,7 +74,7 @@ decNameLoc did loc = do
         Nothing -> return loc
 
 -- | Present one source as wiki text for a "triggered by"/"activated by" list.
-ppSource :: (HOI4Info g, Monad m) => HOI4Source -> PPT g m Doc
+ppSource :: Monad m => HOI4Source -> PPT m Doc
 ppSource (HOI4SrcOption eventId optionId) = do
     eventLoc <- ppEventLoc eventId
     -- The option's words are the event's own: its FROM is whoever fires that
@@ -260,7 +259,7 @@ ppSource (HOI4SrcComplianceMod id) = do
         ]
 
 -- | Icon for a national focus source.
-nfIcon :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m Text
+nfIcon :: Monad m => Text -> Text -> PPT m Text
 nfIcon id icon = do
     iconname <- do
         micon <- getGameInterfaceIfPresent ("GFX_focus_" <> id)
@@ -270,7 +269,7 @@ nfIcon id icon = do
     return $ "[[File:" <> iconname <> ".png|28px]]"
 
 -- | Icon for an idea source.
-ideaIcon :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m Text
+ideaIcon :: Monad m => Text -> Text -> PPT m Text
 ideaIcon id icon = do
     iconname <- do
         micon <- getGameInterfaceIfPresent ("GFX_idea_" <> id)
@@ -280,7 +279,7 @@ ideaIcon id icon = do
     return $ "[[File:" <> iconname <> ".png|28px]]"
 
 -- | Name of an advisor source, preferring the character name over the token.
-advisorLoc :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m Text
+advisorLoc :: Monad m => Text -> Text -> PPT m Text
 advisorLoc idtoken name = do
     mloc <- getGameL10nIfPresent name
     case mloc of
@@ -288,7 +287,7 @@ advisorLoc idtoken name = do
         _ -> getGameL10n idtoken
 
 -- | Human-readable name of an on_action hook.
-actionName :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+actionName :: Monad m => Text -> PPT m Text
 actionName n
     | "on_monthly_" `T.isPrefixOf` n = tagAction "on_monthly_" "On every month for "
     | "on_weekly_" `T.isPrefixOf` n = tagAction "on_weekly_" "On every week for "

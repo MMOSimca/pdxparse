@@ -7,14 +7,15 @@ left out of it, to be looked up as the text is drawn: @[SOV.GetAdjective]@ where
 "Soviet" belongs. The words around such a reference are written to be read with
 the name in place, so text with the references left in it is no use to a reader.
 
-This module wraps the localization lookups in "SettingsTypes" so that every piece
+This module wraps the localization lookups in "HOI4.GameL10n" so that every piece
 of text HOI4 reads comes back with those names already filled in, and no caller
-has to remember to ask. Import these in place of the "SettingsTypes" ones.
+has to remember to ask. Import these in place of the "HOI4.GameL10n" ones.
 -}
 module HOI4.Localization (
         getGameL10n
     ,   getGameL10nArgs
     ,   getGameL10nDefault
+    ,   getEventTitle
     ,   getGameL10nIfPresent
     ,   getGameL10nFor
     ,   getGameL10nIfPresentFor
@@ -71,8 +72,9 @@ import qualified Data.Trie as Tr
 import Data.Trie (Trie)
 
 import Abstract (GenericScript)
-import SettingsTypes (PPT, LocArg (..), IsGame (..), withCurrentFile)
-import qualified SettingsTypes as S
+import SettingsTypes (LocArg (..))
+import qualified SettingsTypes as S (formatOwnNumber)
+import qualified HOI4.GameL10n as S
 import Doc (Doc)
 import qualified Doc
 import MessageTools (boldText, ifThenElseT, plainNum, template, typewriterText)
@@ -82,33 +84,42 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (iconTerm, scriptIconFileTable, tagAliases)
 
 -- | As 'S.getGameL10n', with the names the text asks the game for filled in.
-getGameL10n :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+getGameL10n :: Monad m => Text -> PPT m Text
 getGameL10n key = fillLocScopes =<< S.getGameL10n key
 
 -- | As 'S.getGameL10nArgs', with the names the text asks the game for filled in.
-getGameL10nArgs :: (HOI4Info g, Monad m) =>
-    HashMap Text LocArg -> Text -> PPT g m Text
+getGameL10nArgs :: Monad m =>
+    HashMap Text LocArg -> Text -> PPT m Text
 getGameL10nArgs args key = fillLocScopes =<< S.getGameL10nArgs args key
 
 -- | As 'S.getGameL10nDefault', with the names the text asks the game for filled
 -- in.
-getGameL10nDefault :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m Text
+getGameL10nDefault :: Monad m => Text -> Text -> PPT m Text
 getGameL10nDefault def key = fillLocScopes =<< S.getGameL10nDefault def key
 
 -- | As 'S.getGameL10nIfPresent', with the names the text asks the game for
 -- filled in.
-getGameL10nIfPresent :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+getGameL10nIfPresent :: Monad m => Text -> PPT m (Maybe Text)
 getGameL10nIfPresent key = traverse fillLocScopes =<< S.getGameL10nIfPresent key
+
+-- | The title of an event, by its ID. Only works once the events have been
+-- parsed, and only for an event with a single title that is not conditional.
+getEventTitle :: Monad m => Text -> PPT m (Maybe Text)
+getEventTitle eid = do
+    mevt <- HM.lookup eid <$> getEvents
+    case hoi4evt_title <$> mevt of
+        Just [HOI4EvtTitleSimple key] -> getGameL10nIfPresent key
+        _ -> return Nothing
 
 -- | As 'getGameL10n', reading @ROOT@ in what it finds as the country given. See
 -- 'fillLocScopesFor'.
-getGameL10nFor :: (HOI4Info g, Monad m) => Maybe Text -> Text -> PPT g m Text
+getGameL10nFor :: Monad m => Maybe Text -> Text -> PPT m Text
 getGameL10nFor mroot key = fillLocScopesFor mroot =<< S.getGameL10n key
 
 -- | As 'getGameL10nIfPresent', reading @ROOT@ in what it finds as the country
 -- given. See 'fillLocScopesFor'.
-getGameL10nIfPresentFor :: (HOI4Info g, Monad m) =>
-    Maybe Text -> Text -> PPT g m (Maybe Text)
+getGameL10nIfPresentFor :: Monad m =>
+    Maybe Text -> Text -> PPT m (Maybe Text)
 getGameL10nIfPresentFor mroot key =
     traverse (fillLocScopesFor mroot) =<< S.getGameL10nIfPresent key
 
@@ -123,7 +134,7 @@ getGameL10nIfPresentFor mroot key =
 -- 'fillConstants' deals with instead. Text with nothing of
 -- ours in it comes back untouched, brackets and all, so this is safe to put in
 -- front of every lookup.
-fillLocScopes :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+fillLocScopes :: Monad m => Text -> PPT m Text
 fillLocScopes = fillLocScopesFor Nothing
 
 -- | As 'fillLocScopes', reading @ROOT@ as the country given. Text the game draws
@@ -136,7 +147,7 @@ fillLocScopes = fillLocScopesFor Nothing
 -- The icons the text draws from a sprite are settled here too, the two being
 -- the same kind of thing: something the game fills in for itself as it draws,
 -- which is no use to a reader left as written.
-fillLocScopesFor :: (HOI4Info g, Monad m) => Maybe Text -> Text -> PPT g m Text
+fillLocScopesFor :: Monad m => Maybe Text -> Text -> PPT m Text
 fillLocScopesFor mroot text = fillIconFrames <$> fillLocScopesTo mroot 4 text
 
 -- | The resource each frame of the game's resource sprite stands for, from the
@@ -186,7 +197,7 @@ fillIconFrames = go
 -- name a scripted localization of its own. Script nests them a level or two -- a
 -- tooltip naming a modifier whose own name is worked out the same way -- and the
 -- count is what stops a name written in terms of itself going round forever.
-fillLocScopesTo :: (HOI4Info g, Monad m) => Maybe Text -> Int -> Text -> PPT g m Text
+fillLocScopesTo :: Monad m => Maybe Text -> Int -> Text -> PPT m Text
 fillLocScopesTo mroot depth text = case T.breakOn "[" text of
     (_, rest) | T.null rest -> return text
     (before, rest) -> case T.stripPrefix "]" closing of
@@ -200,7 +211,7 @@ fillLocScopesTo mroot depth text = case T.breakOn "[" text of
 
 -- | What one bracketed scope command comes to, or 'Nothing' for one we cannot
 -- work out. See 'fillLocScopes'.
-scopeName :: (HOI4Info g, Monad m) => Maybe Text -> Int -> Text -> PPT g m (Maybe Text)
+scopeName :: Monad m => Maybe Text -> Int -> Text -> PPT m (Maybe Text)
 scopeName mroot depth inner
     -- A bracket opening with @?@ names a value the game works out as it draws
     -- the text, which nothing outside the game can say -- except where what is
@@ -272,8 +283,8 @@ readNumber t = case T.signed T.double t of
 
 -- | The text a scripted localization settles on -- the one the game shows when
 -- none of the conditions written for the others hold.
-scriptedLocDefault :: (HOI4Info g, Monad m) =>
-    Maybe Text -> Int -> Text -> PPT g m (Maybe Text)
+scriptedLocDefault :: Monad m =>
+    Maybe Text -> Int -> Text -> PPT m (Maybe Text)
 scriptedLocDefault mroot depth name
     | depth <= 0 = return Nothing
     | otherwise = do
@@ -306,8 +317,8 @@ scriptedLocFallback texts = case filter (isNothing . sloc_trigger) texts of
 -- has these only where the whole of it is a reference to a scripted
 -- localization, e.g. @[CZE_continue_with_snejdareks_plan]@; anything else says
 -- the one thing however it is read.
-scriptedLocVariants :: (HOI4Info g, Monad m) =>
-    Maybe Text -> Text -> PPT g m [(Text, GenericScript)]
+scriptedLocVariants :: Monad m =>
+    Maybe Text -> Text -> PPT m [(Text, GenericScript)]
 scriptedLocVariants mroot key = do
     raw <- S.getGameL10n key
     case T.stripSuffix "]" =<< T.stripPrefix "[" (T.strip raw) of
@@ -333,7 +344,7 @@ scriptedLocVariants mroot key = do
 -- knows a country by is.
 -- Asking that much keeps an ordinary word that happens to be three letters long
 -- from being read as a tag on the strength of a localization key alone.
-countryTag :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+countryTag :: Monad m => Text -> PPT m (Maybe Text)
 countryTag target
     | T.length target /= 3 || not (T.all isAlpha target) = return Nothing
     | otherwise = do
@@ -360,7 +371,7 @@ countryTag target
 --
 -- The game reads these command names without regard to case, and the script is
 -- written every which way, so they are matched the same way here.
-countryLoc :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m (Maybe Text)
+countryLoc :: Monad m => Text -> Text -> PPT m (Maybe Text)
 countryLoc tag cmd
     | lcmd == "gettag" = return (Just tag)
     | otherwise = do
@@ -442,7 +453,7 @@ ideologies = ["democratic", "neutrality", "fascism", "communism"]
 -- game's: a flag template, a heading over a tree. The wiki's table has the
 -- first word; a tag it has no entry for goes by the name it starts the game
 -- under.
-getCountryName :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+getCountryName :: Monad m => Text -> PPT m Text
 getCountryName tag = case casualName tag of
     Just name -> return name
     Nothing -> S.getGameL10n =<< getCoHi tag
@@ -453,8 +464,8 @@ getCountryName tag = case casualName tag of
 -- names -- the Dutch East Indies rather than Indonesia -- and either that name
 -- or the country's own may vary by the party in power, so the party's key is
 -- tried before the plain one on both. What is left is the tag itself.
-getCoHi :: (Monad m, HOI4Info g) =>
-    Text -> PPT g m Text
+getCoHi :: Monad m =>
+    Text -> PPT m Text
 getCoHi name = do
     chistories <- getCountryHistory
     case HM.lookup name chistories of
@@ -490,7 +501,7 @@ getCoHi name = do
 -- is not a constant holding one. An effect that documents a constant for one of
 -- its fields takes the name bare; anywhere a variable would go, script writes the
 -- @constant:@ prefix instead, and both name the same thing.
-constantValue :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Double)
+constantValue :: Monad m => Text -> PPT m (Maybe Double)
 constantValue name = HM.lookup path <$> getScriptConstants
     where path = fromMaybe name (T.stripPrefix "constant:" name)
 
@@ -514,7 +525,7 @@ iconText = Doc.doc2text . icon
 --
 -- The landmarks are the exception: the wiki draws them all with one icon, so
 -- a landmark is shown as that icon followed by its own name.
-buildingIcon :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+buildingIcon :: Monad m => Text -> PPT m Text
 buildingIcon bld
     | isLandmark bld = do
         name <- getGameL10n bld
@@ -523,8 +534,8 @@ buildingIcon bld
 
 -- Argument may be a tag or a tagged variable. Emit a flag in the former case,
 -- and localize in the latter case.
-eflag :: (HOI4Info g, Monad m) =>
-            Maybe HOI4Scope -> Either Text (Text, Text) -> PPT g m (Maybe Text)
+eflag :: Monad m =>
+            Maybe HOI4Scope -> Either Text (Text, Text) -> PPT m (Maybe Text)
 eflag expectScope = \case
     Left name -> Just <$> flagText expectScope name
     Right (vartag, var) -> tagged vartag var
@@ -533,20 +544,20 @@ eflag expectScope = \case
 --
 -- For example, to localize @event_target:some_name@, call
 -- @tagged "event_target" "some_name"@.
-tagged :: (HOI4Info g, Monad m) =>
-    Text -> Text -> PPT g m (Maybe Text)
+tagged :: Monad m =>
+    Text -> Text -> PPT m (Maybe Text)
 tagged vartag var = case flip Tr.lookup varTags . TE.encodeUtf8 $ vartag of
     Just msg -> Just <$> messageText (msg var)
     Nothing -> return $ Just $ typewriterText (vartag <> ":" <> var) -- just let it pass
 
-flagText :: (HOI4Info g, Monad m) =>
-    Maybe HOI4Scope -> Text -> PPT g m Text
+flagText :: Monad m =>
+    Maybe HOI4Scope -> Text -> PPT m Text
 flagText expectScope = fmap Doc.doc2text . flag expectScope
 
 -- Emit an appropriate phrase if the given text is a pronoun, otherwise use the
 -- provided localization function.
-allowPronoun :: (HOI4Info g, Monad m) =>
-    Maybe HOI4Scope -> (Text -> PPT g m Doc) -> Text -> PPT g m Doc
+allowPronoun :: Monad m =>
+    Maybe HOI4Scope -> (Text -> PPT m Doc) -> Text -> PPT m Doc
 allowPronoun expectedScope getLoc name =
     if isPronoun name
         then pronoun expectedScope name
@@ -554,8 +565,8 @@ allowPronoun expectedScope getLoc name =
 
 -- | Emit flag template if the argument is a tag, or an appropriate phrase if
 -- it's a pronoun.
-flag :: (HOI4Info g, Monad m) =>
-    Maybe HOI4Scope -> Text -> PPT g m Doc
+flag :: Monad m =>
+    Maybe HOI4Scope -> Text -> PPT m Doc
 flag expectscope = allowPronoun expectscope $ \name ->
     case HM.lookup name tagAliases of
         -- A tag alias is not a country of its own -- the game resolves it to
@@ -574,13 +585,13 @@ flag expectscope = allowPronoun expectscope $ \name ->
 -- province), use HOI4From. If it doesn't correspond to any scope, use Nothing.
 -- | The wiki text for what a pronoun stands for, as 'getFromIdent' and its
 -- kin know it: the named country or state, or the wording for its role.
-scopeValText :: (HOI4Info g, Monad m) => HOI4ScopeVal -> PPT g m Text
+scopeValText :: Monad m => HOI4ScopeVal -> PPT m Text
 scopeValText (ScopeValTag tag) = flagText (Just HOI4Country) tag
 scopeValText (ScopeValState n) = getStateLoc n
 scopeValText (ScopeValRole _ txt) = return txt
 
-pronoun :: (HOI4Info g, Monad m) =>
-    Maybe HOI4Scope -> Text -> PPT g m Doc
+pronoun :: Monad m =>
+    Maybe HOI4Scope -> Text -> PPT m Doc
 pronoun expectedScope name = withCurrentFile $ \f -> case T.toLower name of
     "root" -> message MsgROOTCountry
     "prev" -> getPrevIdent >>= \case
@@ -729,8 +740,8 @@ isPronoun s = T.map toLower s `Set.member` pronouns || (\ls -> ".owner" `T.isSuf
             ]
 
 -- Get the localization for a state ID, if available.
-getStateLoc :: (HOI4Info g, Monad m) =>
-    Int -> PPT g m Text
+getStateLoc :: Monad m =>
+    Int -> PPT m Text
 getStateLoc n = do
     let stateid_t = T.pack (show n)
     mstateloc <- getGameL10nIfPresent ("STATE_" <> stateid_t)
@@ -743,8 +754,8 @@ getStateLoc n = do
 
 -- | Get the display text for a province id: its victory point name where it
 -- has one, always with the id itself so the reader can find it on the map.
-getProvinceLoc :: (HOI4Info g, Monad m) =>
-    Int -> PPT g m Text
+getProvinceLoc :: Monad m =>
+    Int -> PPT m Text
 getProvinceLoc n = do
     let provid_t = T.pack (show n)
     mvploc <- getGameL10nIfPresent ("VICTORY_POINTS_" <> provid_t)
@@ -752,8 +763,8 @@ getProvinceLoc n = do
         Just vploc -> boldText vploc <> " (province " <> provid_t <> ")"
         _ -> "province (" <> provid_t <> ")"
 
-eGetState :: (HOI4Info g, Monad m) =>
-             Either Text (Text, Text) -> PPT g m (Maybe Text)
+eGetState :: Monad m =>
+             Either Text (Text, Text) -> PPT m (Maybe Text)
 eGetState = \case
     Left name -> do
         pronouned <- pronoun (Just HOI4ScopeState) name
@@ -763,16 +774,16 @@ eGetState = \case
 
 -- | As 'eGetState', falling back on a marker for a human to fill in where
 -- nothing can be worked out.
-eGetStateText :: (HOI4Info g, Monad m) => Either Text (Text, Text) -> PPT g m Text
+eGetStateText :: Monad m => Either Text (Text, Text) -> PPT m Text
 eGetStateText = fmap (fromMaybe "<!-- Check Script -->") . eGetState
 
 -- convenience synonym
-tryLoc :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+tryLoc :: Monad m => Text -> PPT m (Maybe Text)
 tryLoc = getGameL10nIfPresent
 
 -- | Get icon and localization for the atom given. Return @mempty@ if there is
 -- no icon, and wrapped in @<tt>@ tags if there is no localization.
-tryLocAndIcon :: (HOI4Info g, Monad m) => Text -> PPT g m (Text,Text)
+tryLocAndIcon :: Monad m => Text -> PPT m (Text,Text)
 tryLocAndIcon atom = do
     loc <- tryLoc atom
     return (fromMaybe mempty (Just (iconText atom)),
@@ -780,13 +791,13 @@ tryLocAndIcon atom = do
 
 -- | Get localization for the atom given. Return atom
 -- if there is no localization.
-tryLocMaybe :: (HOI4Info g, Monad m) => Text -> PPT g m (Text,Text)
+tryLocMaybe :: Monad m => Text -> PPT m (Text,Text)
 tryLocMaybe atom = do
     loc <- tryLoc atom
     return ("", fromMaybe atom loc)
 
-getRegionLoc :: (HOI4Info g, Monad m) =>
-    Int -> PPT g m Text
+getRegionLoc :: Monad m =>
+    Int -> PPT m Text
 getRegionLoc n = do
     let regionid_t = T.pack (show n)
     mregionloc <- getGameL10nIfPresent ("STRATEGICREGION_" <> regionid_t)
@@ -796,11 +807,11 @@ getRegionLoc n = do
 
 -- | The flag or localized name behind a country atom, or 'Nothing' where it
 -- cannot be worked out.
-flagMaybeText :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+flagMaybeText :: Monad m => Text -> PPT m (Maybe Text)
 flagMaybeText txt = eflag (Just HOI4Country) (Left txt)
 
 -- | As 'tryLocAndIcon', localizing the @_title@ key of the atom given.
-tryLocAndIconTitle :: (HOI4Info g, Monad m) => Text -> PPT g m (Text, Text)
+tryLocAndIconTitle :: Monad m => Text -> PPT m (Text, Text)
 tryLocAndIconTitle t = tryLocAndIcon (t <> "_title")
 
 -- | Fill in every script constant a piece of localization refers to in brackets.
@@ -808,7 +819,7 @@ tryLocAndIconTitle t = tryLocAndIcon (t <> "_title")
 -- the same bracket syntax, a constant is the same number whenever it is read, so
 -- it can be filled in here as well. A reference to something that is not a
 -- constant holding a number is left as it stands for a human to deal with.
-fillConstants :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+fillConstants :: Monad m => Text -> PPT m Text
 fillConstants text = do
     constants <- getScriptConstants
     return (fill constants text)
@@ -851,8 +862,8 @@ showLocVariables = go
                     Just after ->
                         before <> typewriterText (T.takeWhile (/= '|') inner) <> go after
 
-getCharacterName :: (Monad m, HOI4Info g) =>
-    Text -> PPT g m Text
+getCharacterName :: Monad m =>
+    Text -> PPT m Text
 getCharacterName idn = do
     characters <- getCharacters
     case lookupCharacter idn characters of
@@ -864,8 +875,8 @@ getCharacterName idn = do
 -- A character written for no military post has nothing to say here, and one
 -- written for two is named for both, there being nothing in the script to say
 -- which of them a tooltip has in mind.
-getCharacterRole :: (Monad m, HOI4Info g) =>
-    Text -> PPT g m Text
+getCharacterRole :: Monad m =>
+    Text -> PPT m Text
 getCharacterRole idn = do
     characters <- getCharacters
     return $ case lookupCharacter idn characters of
@@ -881,7 +892,7 @@ getCharacterRole idn = do
 -- | The name behind whatever an advisor statement is pointed at. Script names an
 -- advisor either by the token their post is known by or by the character's own
 -- id, and either way it is the person's name a reader wants.
-advisorName :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+advisorName :: Monad m => Text -> PPT m Text
 advisorName token = do
     charto <- getCharToken
     case HM.lookup token charto of
@@ -890,7 +901,7 @@ advisorName token = do
 
 -- | The name of an organization. Most are localized under their own token; the
 -- rest are named by the key their entry gives.
-mioName :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+mioName :: Monad m => Text -> PPT m Text
 mioName token = do
     names <- getMioNames
     mloc <- getGameL10nIfPresent token
@@ -903,7 +914,7 @@ mioName token = do
 -- | What kind of manufacturer an organization is, which is said by the archetype
 -- its entry is built out of rather than by anything of its own. An organization
 -- written out in full has no archetype and so nothing to say here.
-mioKind :: (HOI4Info g, Monad m) => Text -> PPT g m (Maybe Text)
+mioKind :: Monad m => Text -> PPT m (Maybe Text)
 mioKind token = do
     includes <- getMioIncludes
     case HM.lookup token includes of

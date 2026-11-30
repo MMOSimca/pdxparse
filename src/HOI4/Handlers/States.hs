@@ -36,7 +36,6 @@ import qualified Doc -- everything
 import MessageTools (iquotes, typewriterText, colourPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -50,7 +49,7 @@ import HOI4.Handlers.Generic (numericCompare, parseTV, parseVV, TextValue (..), 
 -- | Handler for a building's own name used as a trigger, which compares how many
 -- levels of the building the state has. Every building the game defines is
 -- one of these; "HOI4.Common" sends any of them here.
-buildingLevel :: (HOI4Info g, Monad m) => Text -> StatementHandler g m
+buildingLevel :: Monad m => Text -> StatementHandler m
 buildingLevel building stmt = do
     icon <- buildingIcon building
     numericCompare "more than" "fewer than"
@@ -58,7 +57,7 @@ buildingLevel building stmt = do
 
 -- | Handler for @construct_building_in_random_province@, whose block names the
 -- building to put up and how many levels of it.
-constructBuildingInRandomProvince :: (HOI4Info g, Monad m) => StatementHandler g m
+constructBuildingInRandomProvince :: Monad m => StatementHandler m
 constructBuildingInRandomProvince stmt@[pdx| %_ = @scr |] = case scr of
     [[pdx| $building = !level |]] -> do
         icon <- buildingIcon building
@@ -71,10 +70,10 @@ constructBuildingInRandomProvince stmt = preStatement stmt
 -- @add_offsite_building@ scripts write an @instant_build@ flag. The flag
 -- changes nothing the reader sees -- an offsite building appears at once
 -- either way -- and the province goes into the message where one is given.
-buildingTypeLevel :: forall g m. (HOI4Info g, Monad m) =>
+buildingTypeLevel :: forall m. Monad m =>
     (Text -> Text -> Double -> Text -> ScriptMessage) -- ^ Message constructor for a number
         -> (Text -> Text -> Text -> Text -> ScriptMessage) -- ^ Message constructor for a variable
-        -> StatementHandler g m
+        -> StatementHandler m
 buildingTypeLevel valmsg varmsg stmt@[pdx| %_ = @scr |] = do
     let sift (mprov, rest) = \case
             [pdx| province = !num |] -> (Just num, rest)
@@ -98,10 +97,10 @@ buildingTypeLevel _ _ stmt = preStatement stmt
 -- | Handler for @set_victory_points@ and @add_victory_points@, which write a
 -- province and an amount. The province is named by its victory point, which
 -- for these two nearly always exists (they are what put it there).
-victoryPoints :: forall g m. (HOI4Info g, Monad m) =>
+victoryPoints :: forall m. Monad m =>
     (Text -> Double -> ScriptMessage) -- ^ Message constructor for a number
         -> (Text -> Text -> ScriptMessage) -- ^ Message constructor for a variable
-        -> StatementHandler g m
+        -> StatementHandler m
 victoryPoints valmsg varmsg stmt@[pdx| %_ = @scr |] = do
     let vv = parseVV "province" "value" scr
     case vv_what vv of
@@ -116,7 +115,7 @@ victoryPoints _ _ stmt = preStatement stmt
 
 -- | Handler for @set_province_name@, which renames a province -- nearly always
 -- one with a victory point, whose current name the message shows.
-setProvinceName :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setProvinceName :: forall m. Monad m => StatementHandler m
 setProvinceName stmt@[pdx| %_ = @scr |] = do
     let tv = parseTV "name" "id" scr
     case tv_what tv of
@@ -179,7 +178,7 @@ provSelLine what ps stmt = case stmt of
         ifYes _ _ = ps
 
 -- | Word the province qualifiers the way the three effects say them.
-ppProvSel :: forall g m. (HOI4Info g, Monad m) => ProvSel -> PPT g m Text
+ppProvSel :: forall m. Monad m => ProvSel -> PPT m Text
 ppProvSel ps = do
     allmsg <- opt ps_all MsgAllProvinces
     bordmsg <- opt ps_border MsgLimitToBorder
@@ -233,7 +232,7 @@ parseBuildStmt what = foldl' addLine (BuildStmt "" Nothing Nothing False newProv
         addLine b [pdx| level < !num |] = b { bld_prov = (bld_prov b) { ps_level_comp = "lower than", ps_level = Just num } }
         addLine b stmt = warn (UnknownSection (T.pack what) stmt) b
 
-addBuildingConstruction :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addBuildingConstruction :: forall m. Monad m => StatementHandler m
 addBuildingConstruction stmt@[pdx| %_ = @scr |] = msgToPP =<< do
     let b = parseBuildStmt "add_building_construction" scr
     buildicon <- buildingIcon (bld_type b)
@@ -249,7 +248,7 @@ addBuildingConstruction stmt@[pdx| %_ = @scr |] = msgToPP =<< do
         _ -> MsgAddBuildingConstruction (bld_instant b) buildicon buildloc 1 prov
 addBuildingConstruction stmt = warn (UnknownSection "add_building_construction" stmt) $ preStatement stmt
 
-setBuildingLevel :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setBuildingLevel :: forall m. Monad m => StatementHandler m
 setBuildingLevel stmt@[pdx| %_ = @scr |] = msgToPP =<< do
     let b = parseBuildStmt "set_building_level" scr
     buildicon <- buildingIcon (bld_type b)
@@ -275,11 +274,11 @@ data FreeBuildingSlots = FreeBuildingSlots
 newFBS :: FreeBuildingSlots
 newFBS = FreeBuildingSlots undefined undefined undefined False Nothing
 
-freeBuildingSlots  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+freeBuildingSlots  :: forall m. Monad m => StatementHandler m
 freeBuildingSlots stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_fbs =<< foldM addLine newFBS scr
     where
-        addLine :: FreeBuildingSlots -> GenericStatement -> PPT g m FreeBuildingSlots
+        addLine :: FreeBuildingSlots -> GenericStatement -> PPT m FreeBuildingSlots
         addLine fbs [pdx| building = $txt |] = do
             return fbs { fbs_building = txt }
         addLine fbs [pdx| size < !amt |] =
@@ -321,10 +320,10 @@ data Railway = Railway
         ,   rail_target_province :: Maybe Double
         }
 
-parseRailway :: forall g m. (HOI4Info g, Monad m) => String -> GenericScript -> PPT g m Railway
+parseRailway :: forall m. Monad m => String -> GenericScript -> PPT m Railway
 parseRailway what = foldM addLine (Railway 1 Nothing Nothing Nothing Nothing Nothing)
     where
-        addLine :: Railway -> GenericStatement -> PPT g m Railway
+        addLine :: Railway -> GenericStatement -> PPT m Railway
         addLine br stmt@[pdx| $lhs = %rhs |] = case lhs of
             "level" -> case rhs of
                 (floatRhs -> Just num) -> return br { rail_level = num }
@@ -346,7 +345,7 @@ parseRailway what = foldM addLine (Railway 1 Nothing Nothing Nothing Nothing Not
             = warn (UnknownSection (T.pack what) stmt) $ return br
 
         -- A state written as its id, a variable, or a tagged variable.
-        stateRhs :: GenericStatement -> GenericRhs -> PPT g m (Maybe Text)
+        stateRhs :: GenericStatement -> GenericRhs -> PPT m (Maybe Text)
         stateRhs stmt = \case
             IntRhs num -> Just <$> getStateLoc num
             GenericRhs vartag [var] -> eGetState (Right (vartag, var))
@@ -359,12 +358,12 @@ parseRailway what = foldM addLine (Railway 1 Nothing Nothing Nothing Nothing Not
 
 -- | Name each province a railway path runs through, with its victory point
 -- name where it has one.
-railwayPathText :: (HOI4Info g, Monad m) => [Double] -> PPT g m Text
+railwayPathText :: Monad m => [Double] -> PPT m Text
 railwayPathText path = do
     provlocs <- traverse (getProvinceLoc . round) path
     return $ "through " <> T.intercalate ", " provlocs
 
-buildRailway  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+buildRailway  :: forall m. Monad m => StatementHandler m
 buildRailway stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_br =<< parseRailway "build_railway" scr
     where
@@ -380,7 +379,7 @@ buildRailway stmt@[pdx| %_ = @scr |]
                     _ -> return $ preMessage stmt
 buildRailway stmt = preStatement stmt
 
-canBuildRailway  :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+canBuildRailway  :: forall m. Monad m => StatementHandler m
 canBuildRailway stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_cbr =<< parseRailway "can_build_railway" scr
     where
@@ -398,7 +397,7 @@ canBuildRailway stmt = preStatement stmt
 
 -- | Whether the railway @can_build_railway@ would build is already there. The
 -- two are written with the same fields.
-hasRailwayConnection :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+hasRailwayConnection :: forall m. Monad m => StatementHandler m
 hasRailwayConnection stmt@[pdx| %_ = @scr |]
     = msgToPP =<< pp_hrc =<< parseRailway "has_railway_connection" scr
     where
@@ -421,7 +420,7 @@ hasRailwayConnection stmt = preStatement stmt
 -- | Hands the provinces of a state to someone. The @limit@ is a condition on
 -- whoever holds each province now, so it keeps a block of its own under the
 -- line saying who takes them.
-setStateProvinceController :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+setStateProvinceController :: forall m. Monad m => StatementHandler m
 setStateProvinceController stmt@[pdx| %_ = @scr |] = do
     let (mcontroller, rest) = extractStmt (matchLhsText "controller") scr
     case mcontroller of
@@ -453,11 +452,11 @@ newDB = DamageBuilding "" [] Nothing Nothing Nothing Nothing Nothing Nothing
 -- | Handler for @damage_building@, which names the building either outright
 -- or by a tag the building definitions give it (@dam_building@ for the three
 -- dams), and says where it stands and how badly it is hit.
-damageBuilding :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+damageBuilding :: forall m. Monad m => StatementHandler m
 damageBuilding stmt@[pdx| %_ = @scr |]
     = msgToPP =<< ppDB =<< foldM addLine newDB scr
     where
-        addLine :: DamageBuilding -> GenericStatement -> PPT g m DamageBuilding
+        addLine :: DamageBuilding -> GenericStatement -> PPT m DamageBuilding
         addLine db [pdx| type = ?txt |] = return db { db_type = txt }
         addLine db [pdx| tags = ?txt |] = return db { db_tags = db_tags db ++ [txt] }
         addLine db [pdx| tags = @tags |] = return db { db_tags = db_tags db ++ [ tag | StatementBare (GenericLhs tag []) <- tags ] }
@@ -503,7 +502,7 @@ damageBuilding stmt = preStatement stmt
 -- handler for add_province_modifier --
 ---------------------------------------
 
-addProvinceModifier :: forall g m. (HOI4Info g, Monad m) => Bool -> StatementHandler g m
+addProvinceModifier :: forall m. Monad m => Bool -> StatementHandler m
 addProvinceModifier addrem stmt@[pdx| %_ = @scr |] =
     msgToPP =<< pp_apm (foldl' addLine ([], newProvSel) scr)
     where
@@ -516,7 +515,7 @@ addProvinceModifier addrem stmt@[pdx| %_ = @scr |] =
         getbaremods (StatementBare (GenericLhs e [])) = Just e
         getbaremods stmt = warn (UnknownSection "static_modifiers array" stmt) Nothing
 
-        pp_apm :: ([Text], ProvSel) -> PPT g m ScriptMessage
+        pp_apm :: ([Text], ProvSel) -> PPT m ScriptMessage
         pp_apm (mods, ps) = do
             modlocs <- mapM (\m -> do
                 loc <- getGameL10n m
@@ -551,7 +550,7 @@ newAPB = AnyProvBuilding Nothing "at least" 0 [] False False False False False
 -- | Handler for @any_province_building_level@, which asks whether any province
 -- of the state, of those the @province@ block picks out, has a building of the
 -- level given.
-anyProvinceBuildingLevel :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+anyProvinceBuildingLevel :: forall m. Monad m => StatementHandler m
 anyProvinceBuildingLevel stmt@[pdx| %_ = @scr |] = case apb_building apb of
         Just bld -> do
             icon <- buildingIcon bld

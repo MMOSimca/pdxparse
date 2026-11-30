@@ -40,8 +40,8 @@ import Abstract -- everything
 import MessageTools (formatDays)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, getGameInterfaceNamed, LocArg (..)
-                     , getCurrentScope)
+import SettingsTypes (LocArg (..))
+import HOI4.GameL10n (getGameInterfaceNamed)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -59,8 +59,8 @@ import HOI4.Handlers.Research (masteryGainModifier)
 -----------------------
 -- modifier handlers --
 -----------------------
-plainmodifiermsg :: forall g m. (HOI4Info g, Monad m) =>
-        ScriptMessage -> StatementHandler g m
+plainmodifiermsg :: forall m. Monad m =>
+        ScriptMessage -> StatementHandler m
 plainmodifiermsg msg stmt@[pdx| %_ = @scr |] = do
     let (mmod, _) = extractStmt (matchLhsText "modifier") scr
     modmsg <- case mmod of
@@ -71,22 +71,22 @@ plainmodifiermsg _ stmt = preStatement stmt
 
 -- | Write out a block of modifiers: sort them the way the game lists them, then
 -- word each one.
-ppModifiers :: forall g m. (HOI4Info g, Monad m) =>
-    Bool -> Text -> GenericScript -> PPT g m Lines
+ppModifiers :: forall m. Monad m =>
+    Bool -> Text -> GenericScript -> PPT m Lines
 ppModifiers hidden targ scr = do
     keys <- getModKeys
     sm <- sortmods scr keys
     fold <$> traverse (modifierMSG hidden targ) sm
 
-handleModifier :: forall g m. (HOI4Info g, Monad m) =>
-        StatementHandler g m
+handleModifier :: forall m. Monad m =>
+        StatementHandler m
 handleModifier [pdx| %_ = @scr |] = ppModifiers False "" scr
 handleModifier stmt = preStatement stmt
 
-sortmods :: forall g m. (HOI4Info g, Monad m) => GenericScript -> [Text] -> PPT g m GenericScript
+sortmods :: forall m. Monad m => GenericScript -> [Text] -> PPT m GenericScript
 sortmods scr keys = modsrec' keys scr [] [] [] []
     where
-    modsrec' :: forall g m. (HOI4Info g, Monad m) => [Text] -> GenericScript ->[(Int,GenericStatement)] -> GenericScript -> GenericScript -> GenericScript -> PPT g m GenericScript
+    modsrec' :: forall m. Monad m => [Text] -> GenericScript ->[(Int,GenericStatement)] -> GenericScript -> GenericScript -> GenericScript -> PPT m GenericScript
     modsrec' _ [] ord_mod unord_mod hid_mod custom =
         let moo = map snd $ sortOn fst ord_mod in
         return $  moo ++ reverse unord_mod ++ reverse hid_mod ++ reverse custom
@@ -110,10 +110,10 @@ sortmods scr keys = modsrec' keys scr [] [] [] []
 -- under the given key: look the key up, dress the name, and write the value to
 -- the given precision with the given message. A key with no localization falls
 -- back to the raw statement.
-famModNum :: (HOI4Info g, Monad m) =>
+famModNum :: Monad m =>
     Bool -> Text -> Maybe Int -> Text
     -> (Text -> Maybe Int -> Double -> ScriptMessage)
-    -> StatementHandler g m
+    -> StatementHandler m
 famModNum hidden targ dec key msg stmt = do
     mloc <- getGameL10nIfPresent key
     case mloc of
@@ -122,16 +122,16 @@ famModNum hidden targ dec key msg stmt = do
 
 -- | As 'famModNum' for the variable spelling, which always comes out as
 -- 'MsgModifierVar'.
-famModVar :: (HOI4Info g, Monad m) =>
-    Bool -> Text -> Text -> Text -> StatementHandler g m
+famModVar :: Monad m =>
+    Bool -> Text -> Text -> Text -> StatementHandler m
 famModVar hidden targ key var stmt = do
     mloc <- getGameL10nIfPresent key
     case mloc of
         Just loc -> msgToPP $ MsgModifierVar (locprep hidden targ loc) var
         Nothing -> preStatement stmt
 
-modifierMSG :: forall g m. (HOI4Info g, Monad m) =>
-        Bool -> Text -> StatementHandler g m
+modifierMSG :: forall m. Monad m =>
+        Bool -> Text -> StatementHandler m
 -- Not modifiers but a word on where the dynamic modifier applies: it is also
 -- read in combat for whoever attacks or defends, even from outside the state.
 modifierMSG _ _ [pdx| attacker_modifier = yes |] = msgToPP MsgModifierAttackerSide
@@ -286,11 +286,11 @@ familyPrecision lmod = Just $
 
 -- | Write out a modifier's value to the number of decimal places the game
 -- writes it to. 'Nothing' leaves it with as many places as it was written with.
-numericLocPrec :: (HOI4Info g, Monad m) =>
+numericLocPrec :: Monad m =>
     Text
         -> Maybe Int
         -> (Text -> Maybe Int -> Double -> ScriptMessage)
-        -> StatementHandler g m
+        -> StatementHandler m
 numericLocPrec what dec msg = numericLoc what (\loc -> msg loc dec)
 
 locprep :: Bool -> Text -> Text -> Text
@@ -300,21 +300,21 @@ locprep hidden targ loc = (if hidden then "(Hidden)" else "") <> named
         named | T.null targ = loc'
               | otherwise = targ <> " " <> T.strip loc'
 
-handleResearchBonus :: forall g m. (HOI4Info g, Monad m) =>
-        StatementHandler g m
+handleResearchBonus :: forall m. Monad m =>
+        StatementHandler m
 handleResearchBonus [pdx| %_ = @scr |] = fold <$> traverse handleResearchBonus' scr
     where
         handleResearchBonus' stmt@[pdx| $tech = !(_ :: Double) |] = numericLocPrec (T.toLower tech <> "_research") Nothing MsgModifierPcPosReduced stmt
         handleResearchBonus' scr = preStatement scr
 handleResearchBonus stmt = preStatement stmt
 
-handleHiddenModifier :: forall g m. (HOI4Info g, Monad m) =>
-        StatementHandler g m
+handleHiddenModifier :: forall m. Monad m =>
+        StatementHandler m
 handleHiddenModifier [pdx| %_ = @scr |] = ppModifiers True "" scr
 handleHiddenModifier stmt = preStatement stmt
 
-handleTargetedModifier :: forall g m. (HOI4Info g, Monad m) =>
-        StatementHandler g m
+handleTargetedModifier :: forall m. Monad m =>
+        StatementHandler m
 handleTargetedModifier stmt@[pdx| %_ = @scr |] = do
     let (tag, rest) = extractStmt (matchLhsText "tag") scr
     tagmsg <- case tag of
@@ -323,8 +323,8 @@ handleTargetedModifier stmt@[pdx| %_ = @scr |] = do
     ppModifiers False tagmsg rest
 handleTargetedModifier stmt = preStatement stmt
 
-handleEquipmentBonus :: forall g m. (HOI4Info g, Monad m) =>
-        StatementHandler g m
+handleEquipmentBonus :: forall m. Monad m =>
+        StatementHandler m
 handleEquipmentBonus stmt@[pdx| %_ = @scr |] = fold <$> traverse modifierEquipMSG scr
         where
             modifierEquipMSG [pdx| $tech = @scr |] = do
@@ -340,7 +340,7 @@ handleEquipmentBonus stmt = preStatement stmt
 -- | The same equipment bonuses an idea can carry, given to the country on their
 -- own. The name is a localization key the game titles the bonus with, and the
 -- bonuses themselves are written exactly as an idea writes them.
-addEquipmentBonus :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addEquipmentBonus :: forall m. Monad m => StatementHandler m
 addEquipmentBonus stmt@[pdx| %_ = @scr |] = case extractStmt (matchLhsText "bonus") scr of
     (Just bonus, rest) -> do
         let (mname, _) = extractStmt (matchLhsText "name") rest
@@ -364,7 +364,7 @@ data AddDynamicModifier = AddDynamicModifier
 newADM :: AddDynamicModifier
 newADM = AddDynamicModifier undefined Nothing Nothing
 
-addDynamicModifier :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addDynamicModifier :: forall m. Monad m => StatementHandler m
 addDynamicModifier stmt@[pdx| %_ = @scr |] =
     pp_adm (foldl' addLine newADM scr)
     where
@@ -426,7 +426,7 @@ addDynamicModifier stmt = warn (UnknownSection "add_dynamic_modifier" stmt) $ pr
 -- An entry whose value comes to zero is dropped, as the game drops it from the
 -- tooltip: a modifier of zero grants nothing. A variable no script ever writes
 -- to holds zero as well, so a name that resolves to nothing goes the same way.
-resolveDynModEffects :: (HOI4Info g, Monad m) => GenericScript -> PPT g m GenericScript
+resolveDynModEffects :: Monad m => GenericScript -> PPT m GenericScript
 resolveDynModEffects effects = do
     vars <- getInitialVariables
     constants <- getScriptConstants
@@ -442,20 +442,20 @@ resolveDynModEffects effects = do
         resolve _ stmt = Just stmt
 
 -- | The image a dynamic modifier is shown by, or the empty text if it has none.
-dynModIcon :: (HOI4Info g, Monad m) => HOI4DynamicModifier -> PPT g m Text
+dynModIcon :: Monad m => HOI4DynamicModifier -> PPT m Text
 dynModIcon dmod = maybe (return "") getGameInterfaceNamed (dmodIcon dmod)
 
 -- | Present a dynamic modifier as an effect box: its name and image as the
 -- heading, and what it grants listed under that.
-ppDynModBox :: (HOI4Info g, Monad m) =>
-    HOI4DynamicModifier -> GenericScript -> PPT g m Lines
+ppDynModBox :: Monad m =>
+    HOI4DynamicModifier -> GenericScript -> PPT m Lines
 ppDynModBox dmod effects = do
     let name = fromMaybe (dmodName dmod) (dmodLocName dmod)
     modicon <- dynModIcon dmod
     modmsg <- fold <$> traverse (modifierMSG False "") effects
     return [Box (MsgEffectBox name (dmodName dmod) modicon "") modmsg []]
 
-removeDynamicModifier :: (HOI4Info g, Monad m) => StatementHandler g m
+removeDynamicModifier :: Monad m => StatementHandler m
 removeDynamicModifier stmt@[pdx| %_ = $txt |] = withLocAtom MsgRemoveDynamicMod stmt
 -- A @scope@ narrows which copy of the modifier goes, and @days@ is left over
 -- from adding it; the name is the only part of the block that says what is
@@ -471,8 +471,8 @@ removeDynamicModifier stmt = preStatement stmt
 -- | Some effects name a special project in a field of a block, along with who
 -- works on it and where. Which project it is is the whole of what a reader
 -- needs; the scientist and the facility are the game's own bookkeeping.
-projectInBlock :: (HOI4Info g, Monad m) =>
-    (Text -> ScriptMessage) -> StatementHandler g m
+projectInBlock :: Monad m =>
+    (Text -> ScriptMessage) -> StatementHandler m
 projectInBlock msg stmt@[pdx| %_ = @scr |] =
     case fst (extractStmt (matchLhsText "project") scr) of
         Just proj -> withLocAtom' msg stripProjectPrefix proj
@@ -487,13 +487,13 @@ stripProjectPrefix key = fromMaybe key (T.stripPrefix "sp:" key)
 -- | Handler for the @sp:@ scope, which runs what is inside it on the special
 -- project it names rather than on whatever the script was scoped to. The
 -- project heads the block, the way any other scope names what it scopes to.
-specialProjectScope :: (HOI4Info g, Monad m) => StatementHandler g m
+specialProjectScope :: Monad m => StatementHandler m
 specialProjectScope stmt@[pdx| $_:$proj = @_ |] = do
     loc <- getGameL10n proj
     compoundMessage (MsgSpecialProjectScope loc) stmt
 specialProjectScope stmt = preStatement stmt
 
-hasDynamicModifier :: (HOI4Info g, Monad m) => StatementHandler g m
+hasDynamicModifier :: Monad m => StatementHandler m
 hasDynamicModifier stmt@[pdx| %_ = @dyn |] = case dyn of
     [ [pdx| %_ = $key |] ] -> dynamicModifierNamed stmt key
     -- The game's words name the modifier and nothing more, so where script says
@@ -506,8 +506,8 @@ hasDynamicModifier stmt = preStatement stmt
 
 -- | Having the dynamic modifier a statement names, in the game's words where
 -- they can be filled in.
-dynamicModifierNamed :: (HOI4Info g, Monad m) =>
-    GenericStatement -> Text -> PPT g m Lines
+dynamicModifierNamed :: Monad m =>
+    GenericStatement -> Text -> PPT m Lines
 dynamicModifierNamed stmt key = do
     loc <- getGameL10n key
     ownOr stmt (facts [(SlotName, LocText loc)]) (MsgHasDynamicMod loc)

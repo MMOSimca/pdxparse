@@ -28,7 +28,7 @@ import Abstract -- everything
 import qualified Doc -- everything
 import MessageTools (typewriterText)
 import QQ -- everything
-import SettingsTypes (PPT, concatMapM, LocArg (..), setIsInEffect)
+import SettingsTypes (concatMapM, LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -41,7 +41,7 @@ import HOI4.Handlers.Modifiers (handleModifier, modifierMSG)
 
 -- | Handler for @effect_tooltip@, which shows the effects inside it without
 -- executing them.
-effectTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
+effectTooltip :: Monad m => StatementHandler m
 effectTooltip [pdx| %_ = @scr |]
     -- The tooltip says what the effects inside it would do without doing them,
     -- so what it holds is written where the tooltip itself stood. A line of its
@@ -70,7 +70,7 @@ effectTooltip stmt = preStatement stmt
 -- The option is named by its localization key, which by convention is the id of
 -- the event it belongs to with the option's letter on the end, so the event to
 -- look in is everything up to the last dot.
-eventOptionTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
+eventOptionTooltip :: Monad m => StatementHandler m
 eventOptionTooltip stmt@[pdx| %_ = ?key |] = do
     events <- getEvents
     let eid = T.dropEnd 1 (T.dropWhileEnd (/= '.') key)
@@ -93,8 +93,8 @@ eventOptionTooltip stmt@[pdx| %_ = ?key |] = do
     where isNamedKey opt = hoi4opt_name opt == Just key
 eventOptionTooltip stmt = preStatement stmt
 
-tooltipWith :: (HOI4Info g, Monad m) =>
-    (Text -> ScriptMessage) -> StatementHandler g m
+tooltipWith :: Monad m =>
+    (Text -> ScriptMessage) -> StatementHandler m
 tooltipWith msg stmt@[pdx| %_ = @scr |] =
     case extractStmt (matchLhsText "localization_key") scr of
         (Just [pdx| %_ = ?key |], rest) -> do
@@ -111,7 +111,7 @@ tooltipWith _ stmt = preStatement stmt
 -- written under, where a heading and a list cannot. A block with no sentence
 -- to show falls back to listing its triggers under a heading, which is more
 -- than the game says, but the wiki has nothing else to say there.
-customTriggerTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
+customTriggerTooltip :: Monad m => StatementHandler m
 customTriggerTooltip stmt@[pdx| %_ = @scr |] = do
     negated <- getNegated
     if negated then deniedTooltip else do
@@ -155,7 +155,7 @@ customTriggerTooltip stmt = preStatement stmt
 -- shows only its own sentence in place of theirs. What the game hides here is
 -- exactly what the wiki is for, so the sentence heads the block and the effects
 -- are written out under it.
-customOverrideTooltip :: (HOI4Info g, Monad m) => StatementHandler g m
+customOverrideTooltip :: Monad m => StatementHandler m
 customOverrideTooltip stmt@[pdx| %_ = @scr |] = do
     let (mtooltip, rest) = extractStmt (matchLhsText "tooltip") scr
     ttmsg <- maybe (return []) (tooltipWith MsgTooltip) mtooltip
@@ -168,7 +168,7 @@ customOverrideTooltip stmt = preStatement stmt
 -- but it can instead ask one of the game's formatters for something the game
 -- works out as it draws the tooltip, written as the formatter's name, a @|@, and
 -- the token to apply it to.
-locKeyText :: (HOI4Info g, Monad m) => HashMap Text LocArg -> Text -> PPT g m Text
+locKeyText :: Monad m => HashMap Text LocArg -> Text -> PPT m Text
 locKeyText args key = case T.stripPrefix "|" rest of
     Just token -> fromMaybe (typewriterText key) <$> locFormatter fmt token
     Nothing -> fillConstants =<< getGameL10nArgs args key
@@ -185,7 +185,7 @@ locKeyText args key = case T.stripPrefix "|" rest of
 -- over the generic one. A wiki page has no country, so the generic wording is
 -- what we use, which is the wording the game itself uses for every country that
 -- has nothing of its own to say.
-locFormatter :: (HOI4Info g, Monad m) => Text -> Text -> PPT g m (Maybe Text)
+locFormatter :: Monad m => Text -> Text -> PPT m (Maybe Text)
 locFormatter fmt token = case fmt of
     "character_name" -> Just <$> getCharacterName token
     "idea_name" -> do
@@ -220,7 +220,7 @@ locFormatter fmt token = case fmt of
 -- single list item, so what would otherwise have been the list's own nesting has
 -- to be spelled out. The game asks for a particular indent with an @INDENT@
 -- argument, which wiki markup has no use for.
-messageLines :: (HOI4Info g, Monad m) => Lines -> PPT g m Text
+messageLines :: Monad m => Lines -> PPT m Text
 messageLines said = T.intercalate "\n" <$> traverse line msgs
     where
         msgs = levelled 0 said
@@ -231,7 +231,7 @@ messageLines said = T.intercalate "\n" <$> traverse line msgs
 -- | What finishing a technology comes to: whatever it makes available, the
 -- modifiers it gives the country, and the stats it improves for the units it
 -- applies to.
-techEffect :: (HOI4Info g, Monad m) => HOI4Technology -> PPT g m Lines
+techEffect :: Monad m => HOI4Technology -> PPT m Lines
 techEffect tech = do
     units <- getUnit
     unittags <- getUnitTag
@@ -268,7 +268,7 @@ techEffect tech = do
 
 -- | The value a tooltip gives for one of the arguments its text is written with,
 -- ready to be written into that text.
-locArg :: (HOI4Info g, Monad m) => GenericStatement -> PPT g m (Maybe (Text, LocArg))
+locArg :: Monad m => GenericStatement -> PPT m (Maybe (Text, LocArg))
 -- An argument can be a tooltip in its own right, written the same way.
 locArg [pdx| $name = @scr |] = case extractStmt (matchLhsText "localization_key") scr of
     (Just [pdx| %_ = ?key |], rest) -> do
@@ -284,7 +284,7 @@ locArg _ = return Nothing
 -- are the game reading something out of its own state, where the script says how
 -- to find it but not what it will say. Those last are left as written for a human
 -- to fill in, except for a state's name, which we can look up.
-locArgValue :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+locArgValue :: Monad m => Text -> PPT m Text
 locArgValue val
     -- A promoted scope, e.g. "[70.GetName]".
     | Just inner <- T.stripPrefix "[" =<< T.stripSuffix "]" unquoted

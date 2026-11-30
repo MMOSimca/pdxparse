@@ -22,7 +22,7 @@ import Abstract -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (PPT, concatMapM)
+import SettingsTypes (concatMapM)
 import StatementUtils -- everything
 
 import HOI4.Localization
@@ -39,7 +39,7 @@ import HOI4.Handlers.Characters (getUnitTraits)
 
 -- | Intel gained on another country, which is counted separately for each of
 -- the four branches.
-addIntel :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addIntel :: forall m. Monad m => StatementHandler m
 addIntel stmt@[pdx| %_ = @scr |] = do
     let (mtarget, kinds) = extractStmt (matchLhsText "target") scr
     case mtarget of
@@ -49,7 +49,7 @@ addIntel stmt@[pdx| %_ = @scr |] = do
             return [Line (MsgAddIntel whoflag) branches]
         _ -> preStatement stmt
     where
-        ppKind :: GenericStatement -> PPT g m Lines
+        ppKind :: GenericStatement -> PPT m Lines
         ppKind [pdx| $kind = !num |] = do
             kindloc <- getGameL10n (intelKey kind)
             msgToPP $ MsgAddIntelKind kindloc num
@@ -62,7 +62,7 @@ addIntel stmt = preStatement stmt
 
 -- | Decryption gained against another country, given either as a flat amount or
 -- as a share of what the target has to defend with.
-addDecryption :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+addDecryption :: forall m. Monad m => StatementHandler m
 addDecryption stmt@[pdx| %_ = @scr |] = do
     let (mtarget, rest) = extractStmt (matchLhsText "target") scr
         (mratio, rest') = extractStmt (matchLhsText "ratio") rest
@@ -90,7 +90,7 @@ data CreateOperative = CreateOperative
 newCO :: CreateOperative
 newCO = CreateOperative False "" Nothing Nothing False Nothing
 
-createOperativeLeader :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createOperativeLeader :: forall m. Monad m => StatementHandler m
 createOperativeLeader stmt@[pdx| %_ = @scr |]
     = ppCO (foldl' addLine newCO scr)
     where
@@ -152,7 +152,7 @@ createOperativeLeader stmt = preStatement stmt
 -- name and picks a logo for it. The logo is a graphics id and says nothing to a
 -- reader, so only the name is written out. A name is sometimes spelled out in
 -- the block and sometimes given as a key to look up.
-createIntelligenceAgency :: forall g m. (HOI4Info g, Monad m) => StatementHandler g m
+createIntelligenceAgency :: forall m. Monad m => StatementHandler m
 createIntelligenceAgency [pdx| %_ = @scr |] = case foldl' addLine Nothing scr of
     Nothing -> msgToPP MsgCreateIntelligenceAgencyPlain
     Just name -> do
@@ -172,7 +172,7 @@ createIntelligenceAgency stmt = preStatement stmt
 -- upgrade without saying which branch holds it, and the branches live in a file
 -- that says little else we want, so which branch each upgrade sits in is listed
 -- here instead.
-agencyUpgradeLink :: (HOI4Info g, Monad m) => Text -> PPT g m Text
+agencyUpgradeLink :: Monad m => Text -> PPT m Text
 agencyUpgradeLink theid = do
     mname <- getGameL10nIfPresent theid
     case (mname, HM.lookup (T.toLower theid) agencyUpgradeBranches) of

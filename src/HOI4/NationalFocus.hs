@@ -34,11 +34,8 @@ import qualified Doc
 import FileIO (Feature (..), writeFeatures)
  -- everything
 import QQ (pdx)
-import SettingsTypes ( PPT, Settings (..)
-                     , IsGame (..), IsGameData (..), IsGameState (..)
-                     , setCurrentFile, withCurrentFile
-                     , hoistErrors
-                     , getGameInterface, getGameInterfaceIfPresent)
+import SettingsTypes (Settings (..), hoistErrors)
+import HOI4.GameL10n (getGameInterface, getGameInterfaceIfPresent)
 import HOI4.Common -- everything
 import HOI4.Localization
 import HOI4.Messages (wikifyLocColours, messageText, levelled)
@@ -70,7 +67,7 @@ gfxKey txt = if "GFX_" `T.isPrefixOf` txt then txt else "GFX_" <> txt
 -- names several. Only a focus that names none of its own is shown with the icon
 -- named after it, which is the convention the game files follow but not a rule
 -- the game itself goes by.
-focusIcon :: (HOI4Info g, Monad m) => HOI4NationalFocus -> PPT g m Text
+focusIcon :: Monad m => HOI4NationalFocus -> PPT m Text
 focusIcon nf = do
     micon <- if nf_icon nf == nf_icon newHOI4NationalFocus
                 then getGameInterfaceIfPresent ("GFX_focus_" <> nf_id nf)
@@ -82,8 +79,8 @@ focusIcon nf = do
 
 -- | Take the decisions scripts from game data and parse them into decision
 -- data structures.
-parseHOI4NationalFocuses :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap Text HOI4NationalFocus)
+parseHOI4NationalFocuses :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap Text HOI4NationalFocus)
 parseHOI4NationalFocuses scripts = keyedBy nf_id <$>
     parseScriptFiles "national focus"
         (\scr -> mapM (\(ordinal, (country, stmt)) ->
@@ -120,8 +117,8 @@ treeCountry tree = case nub (tagsIn scoring) of
         tagOf [pdx| %_ = @inner |] = tagsIn inner
         tagOf _ = []
 
-parseHOI4NationalFocus :: (HOI4Info g, MonadError Text m) =>
-    HashMap Text Double -> Maybe Text -> Int -> GenericStatement -> PPT g m (Either Text (Maybe HOI4NationalFocus))
+parseHOI4NationalFocus :: MonadError Text m =>
+    HashMap Text Double -> Maybe Text -> Int -> GenericStatement -> PPT m (Either Text (Maybe HOI4NationalFocus))
 parseHOI4NationalFocus vars country ordinal stmt@[pdx| %left = %right |] = case right of
     CompoundRhs parts -> case left of
         CustomLhs _ -> rejectForm "national focus" stmt
@@ -169,8 +166,8 @@ parseHOI4NationalFocus _ _ _ stmt = rejectForm "national focus" stmt
 
 -- | Interpret one section of an national focus. If understood, add it to the
 -- event data. If not understood, throw an exception.
-nationalFocusAddSection :: (IsGameState (GameState g), MonadError Text m) =>
-    HashMap Text Double -> Maybe HOI4NationalFocus -> GenericStatement -> PPT g m (Maybe HOI4NationalFocus)
+nationalFocusAddSection :: MonadError Text m =>
+    HashMap Text Double -> Maybe HOI4NationalFocus -> GenericStatement -> PPT m (Maybe HOI4NationalFocus)
 nationalFocusAddSection _ Nothing _ = return Nothing
 nationalFocusAddSection vars nf stmt
     = return $ (`nationalFocusAddSection'` stmt) <$> nf
@@ -295,7 +292,7 @@ nationalFocusAddSection vars nf stmt
 
 
 
-writeHOI4NationalFocuses :: (HOI4Info g, MonadIO m) => PPT g m ()
+writeHOI4NationalFocuses :: MonadIO m => PPT m ()
 writeHOI4NationalFocuses = do
 --    nationalFocuses <- getNationalFocus
     nationalFocuses <- getNationalFocusScripts
@@ -315,8 +312,8 @@ writeHOI4NationalFocuses = do
 --            let xs = reverse $ map (nf_path &&& id) nf in
 --            HM.fromListWith (++) [ (k, [v]) | (k, v) <- xs ]
 
-parseHOI4NationalFocusesPath :: (HOI4Info g, Monad m) =>
-    HashMap String GenericScript -> PPT g m (HashMap FilePath [HOI4NationalFocus])
+parseHOI4NationalFocusesPath :: Monad m =>
+    HashMap String GenericScript -> PPT m (HashMap FilePath [HOI4NationalFocus])
 parseHOI4NationalFocusesPath scripts = HM.filter (not . null) <$>
     parseScriptFiles "national focus"
         (\scr -> mapM (\(ordinal, (country, stmt)) ->
@@ -334,7 +331,7 @@ parseHOI4NationalFocusesPath scripts = HM.filter (not . null) <$>
             [pdx| joint_focus = @_ |] -> [(Nothing, scr)]
             _ -> []
 
-ppNationalFocuses :: forall g m. (HOI4Info g, Monad m) => [HOI4NationalFocus] -> PPT g m Doc
+ppNationalFocuses :: forall m. Monad m => [HOI4NationalFocus] -> PPT m Doc
 ppNationalFocuses nfs = do
     version <- gets (gameVersion . getSettings)
     nfDoc <- mapM (scope HOI4Country . ppNationalFocus) nfs -- Better to leave unsorted? (sortOn (sortName . nf_name_loc) nfs)
@@ -354,9 +351,9 @@ ppNationalFocuses nfs = do
 --        nn = T.stripPrefix "the " ln
 --    in fromMaybe ln nn
 
-ppNationalFocus :: forall g m. (HOI4Info g, Monad m) => HOI4NationalFocus -> PPT g m Doc
+ppNationalFocus :: forall m. Monad m => HOI4NationalFocus -> PPT m Doc
 ppNationalFocus nf = setCurrentFile (nf_path nf) $ withFocusIdents nf $ do
-    let nfArg :: (HOI4NationalFocus -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+    let nfArg :: (HOI4NationalFocus -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
         nfArg field fmt
             = maybe (return [])
                 (\field_content -> do
@@ -365,7 +362,7 @@ ppNationalFocus nf = setCurrentFile (nf_path nf) $ withFocusIdents nf $ do
                         [content_pp'd
                         ,PP.line])
             (field nf)
-        nfArgExtra :: Doc -> (HOI4NationalFocus -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+        nfArgExtra :: Doc -> (HOI4NationalFocus -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
         nfArgExtra extra field fmt
             = maybe (return [])
                 (\field_content -> do
@@ -376,7 +373,7 @@ ppNationalFocus nf = setCurrentFile (nf_path nf) $ withFocusIdents nf $ do
                         ,"}}"
                         ,PP.line])
             (field nf)
-        nfArgClari :: Doc -> (HOI4NationalFocus -> Maybe a) -> (a -> PPT g m Doc) -> PPT g m [Doc]
+        nfArgClari :: Doc -> (HOI4NationalFocus -> Maybe a) -> (a -> PPT m Doc) -> PPT m [Doc]
         nfArgClari extra field fmt
             = maybe (return [])
                 (\field_content -> do
@@ -446,8 +443,8 @@ ppNationalFocus nf = setCurrentFile (nf_path nf) $ withFocusIdents nf $ do
 -- turns into rather than as two unrelated changes. The conditions are written
 -- above what they bring about; a box's own fields are the focus's name and
 -- description, and the description belongs to the focus however it is named.
-ppAlternatives :: (HOI4Info g, Monad m) =>
-    [(Text, GenericScript)] -> [(Text, GenericScript)] -> PPT g m Doc
+ppAlternatives :: Monad m =>
+    [(Text, GenericScript)] -> [(Text, GenericScript)] -> PPT m Doc
 ppAlternatives [] [] = return mempty
 ppAlternatives names icons = do
     alternatives_pp'd <- mapM ppAlternative alternatives
@@ -482,7 +479,7 @@ ppAlternatives names icons = do
             where named = maybe mempty (\nm -> mconcat ["'''", Doc.strictText nm, "'''"]) mname
 
 -- | A trigger written as a single line, for a label with no room for a list.
-ppOneLine :: (HOI4Info g, Monad m) => GenericScript -> PPT g m Doc
+ppOneLine :: Monad m => GenericScript -> PPT m Doc
 ppOneLine scr = do
     msgs <- levelled 1 <$> ppMany scr
     texts <- mapM (\(i, msg) -> (,) i . T.strip <$> messageText msg) msgs
@@ -501,7 +498,7 @@ ppOneLine scr = do
                     | ":" `T.isSuffixOf` before = " "
                     | otherwise = ": "
 
-ppPrereq :: (HOI4Info g, Monad m) => [GenericScript] -> PPT g m [Doc]
+ppPrereq :: Monad m => [GenericScript] -> PPT m [Doc]
 ppPrereq [] = return [""]
 ppPrereq prereqs = mapM ppTitle prereqs
     where
@@ -515,7 +512,7 @@ ppPrereq prereqs = mapM ppTitle prereqs
                 ]
             return . mconcat $ reqfol ++ reqs
 
-ppMutuallyExclusive :: (HOI4Info g, Monad m) => Maybe GenericScript -> PPT g m [Doc]
+ppMutuallyExclusive :: Monad m => Maybe GenericScript -> PPT m [Doc]
 ppMutuallyExclusive Nothing = return [""]
 ppMutuallyExclusive (Just mex) = ppTitle mex
     where
@@ -608,7 +605,7 @@ stripObsoleteBranchRule = concatMap strip
         isLimit [pdx| limit = @_ |] = True
         isLimit _ = False
 
-ppAllowBranch :: (HOI4Info g, Monad m) => Maybe GenericScript -> PPT g m [Doc]
+ppAllowBranch :: Monad m => Maybe GenericScript -> PPT m [Doc]
 ppAllowBranch Nothing = return [""]
 ppAllowBranch (Just abr) =
     case stripObsoleteBranchRule (filter (not . hidesObsoleteBranch) abr) of

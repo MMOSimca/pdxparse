@@ -32,8 +32,7 @@ import Control.Monad (when, forM_, unless)
 
 import Localization (readL10n)
 import Interface (readInterface)
-import SettingsTypes ( CLArgs (..), Settings (..)
-                     , setGameL10n)
+import SettingsTypes (CLArgs (..), Settings (..), setGameL10n)
 import Paths_pdxparse (version, getDataFileName)
 
 -- | Intermediate structure. Maybe values don't need to be present in the

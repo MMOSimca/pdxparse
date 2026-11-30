@@ -24,10 +24,7 @@ import System.Directory.Recursive (getSubdirsRecursive)
 import System.FilePath ((</>),takeBaseName, isExtensionOf)
 
 import Abstract -- everything
-import SettingsTypes ( Settings (..)
-
-
-                     , concatMapM)
+import SettingsTypes (Settings (..), concatMapM)
 import QQ (pdx)
 import FileIO (readPathScript)
 
