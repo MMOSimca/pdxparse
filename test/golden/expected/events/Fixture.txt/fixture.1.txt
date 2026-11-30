@@ -14,7 +14,7 @@
 * {{flag|France}}<!-- FRA -->: Exists
 * Owns {{state|1}}
 * Is not a puppet
-* Has opinion of {{flag|France}} of exactly {{icon|opinion}} {{green|+25}}
+* Has opinion of {{flag|France}} of at least {{icon|opinion}} {{green|+25}}
 * Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set Is set to 1.
 * {{flag|France}} has exactly '''50%''' of the number divisions than current scope's
 * Game rule {{flag|German Reich}} is set to the option <tt>DEFAULT</tt>
