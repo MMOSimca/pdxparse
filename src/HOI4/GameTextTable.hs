@@ -77,6 +77,10 @@ data Slot
     | SlotOption
         -- ^ What the thing a statement names is set to, where the statement
         -- names both: the option a game rule is set to.
+    | SlotScopeCountry
+        -- ^ The country the statement stands in, by name. No handler works
+        -- this out: it is filled in wherever one country is known to stand
+        -- there, and left empty wherever it could be any of several.
     deriving (Eq, Show)
 
 -- | One localization key, and how to fill it in.
@@ -96,17 +100,26 @@ data Sentence = Sentence
         -- the icon's term: where the game writes "Political Power" the wiki
         -- draws @{{icon|Political Power|1}}@.
     ,   sFix :: Maybe Override
-        -- ^ Wording of our own, where the game's is wrong.
+        -- ^ Wording of our own, where the game's will not do.
     } deriving (Show)
 
--- | Wording of our own for a key whose text in the game is wrong. The game's
--- text is kept as it stood when it was overridden, so that a game version that
--- changes it -- perhaps to fix it -- is noticed.
-data Override = Override
-    {   oGameText :: Text -- ^ The game's text, as it was overridden; empty for a key the game has no text for.
-    ,   oText :: Text     -- ^ Ours, written the same way, placeholders and all.
-    ,   oWhy :: Text      -- ^ What is wrong with the game's.
-    } deriving (Show)
+-- | Wording of our own in place of the game's for a key. Both texts here are
+-- wording, written the way the game writes its own, placeholders and all. Why
+-- the game's will not do is said in a comment where the override is made.
+data Override
+    = Corrected
+        {   gameSays :: Text
+            -- ^ The game's text as it stood when it was overridden, so that a
+            -- game version that changes it -- perhaps to fix it -- is noticed.
+        ,   weSay :: Text
+            -- ^ What is written instead.
+        }
+    | Unworded
+        {   weSay :: Text
+            -- ^ What is written for a key the game uses and ships no text for,
+            -- so that in the game the key itself is what shows.
+        }
+    deriving (Show)
 
 -- | Which of several keys a statement is written with, where the game words it
 -- differently depending on what it applies to.
@@ -124,6 +137,9 @@ data Pick
     | ByNumber [(Double, Sentence)] Sentence
         -- ^ By the number the statement gives: one research slot, but any
         -- other number of research slots. The last for any other number.
+    | ByKnown Slot Sentence Sentence
+        -- ^ By whether there is a value for the slot: the first sentence where
+        -- there is, and the second, which does without it, where there is not.
     deriving (Show)
 
 -- | How the game words a statement.
@@ -369,26 +385,29 @@ gameTextTable = HM.fromList
             (sentence "TRIGGER_FULL_CONTROLS_STATE" state)
             (sentence "TRIGGER_NOT_FULL_CONTROLS_STATE" state))
     , ("is_fully_controlled_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_FULLY_CONTROLLED_BY" "TRIGGER_NOT_FULLY_CONTROLLED_BY")
+      -- The game's words for a state not both owned and controlled read as
+      -- neither, though being only one of the two fails the condition too.
     , ("is_owned_and_controlled_by", readAs ReadCountry $ polar
             (sentence "TRIGGER_IS_OWNED_AND_CONTROLLED_BY" country)
-            (corrected "TRIGGER_IS_NOT_OWNED_AND_CONTROLLED_BY" country
-                "Not owned and controlled by $COUNTRY|H$"
-                "Not both owned and controlled by $COUNTRY|H$"
-                "The game's sentence reads as neither, but being only one of the two fails the condition too."))
+            (override "TRIGGER_IS_NOT_OWNED_AND_CONTROLLED_BY" country Corrected
+                { gameSays = "Not owned and controlled by $COUNTRY|H$"
+                , weSay = "Not both owned and controlled by $COUNTRY|H$" }))
     , ("is_claimed_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_STATE_CLAIMED_BY_COUNTRY" "TRIGGER_STATE_NOT_CLAIMED_BY_COUNTRY")
     , ("occupied_country_tag", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_OCCUPIED_TAG_IS" "TRIGGER_HAS_NOT_OCCUPIED_TAG_IS_NOT")
+      -- The game calls not being in a defensive war with a country being at
+      -- peace with it, but an offensive war with it fails the condition too.
+      -- For not being in an offensive war with it the game looks a key up
+      -- that has no text in any language, so the key itself is what it shows;
+      -- ours is its words for the defensive war with the one word changed.
     , ("has_defensive_war_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_DEFENSIVE_WAR_WITH" country)
-            (corrected "TRIGGER_HAS_NOT_DEFENSIVE_WAR_WITH" country
-                "At peace with @$TAG$§Y$COUNTRY$§!"
-                "Is not at defensive war with @$TAG$§Y$COUNTRY$§!"
-                "An offensive war with the country fails the condition too, so it is not the same as peace."))
+            (override "TRIGGER_HAS_NOT_DEFENSIVE_WAR_WITH" country Corrected
+                { gameSays = "At peace with @$TAG$§Y$COUNTRY$§!"
+                , weSay = "Is not at defensive war with @$TAG$§Y$COUNTRY$§!" }))
     , ("has_offensive_war_with", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_OFFENSIVE_WAR_WITH" country)
-            (corrected "TRIGGER_HAS_NOT_OFFENSIVE_WAR_WITH" country
-                ""
-                "Is not at offensive war with @$TAG$§Y$COUNTRY$§!"
-                "The game has no text for this key in any language."))
+            (override "TRIGGER_HAS_NOT_OFFENSIVE_WAR_WITH" country Unworded
+                { weSay = "Is not at offensive war with @$TAG$§Y$COUNTRY$§!" }))
     , ("has_war_together_with", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_WAR_TOGETHER_WITH" "TRIGGER_HAS_NOT_WAR_TOGETHER_WITH")
     , ("has_truce_with", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_TRUCE_WITH" "TRIGGER_HAS_NOT_TRUCE_WITH")
     , ("can_declare_war_on", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_CAN_DECLARE_WAR_ON" "TRIGGER_NOT_CAN_DECLARE_WAR_ON")
@@ -398,12 +417,12 @@ gameTextTable = HM.fromList
     , ("civilwar_target", readAs ReadCountry $ countryBy "COUNTRY" "CIVILWAR_TARGET_IS" "CIVILWAR_TARGET_IS_NOT")
     , ("has_guaranteed", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_HAS_GUARANTEED" "TRIGGER_HAS_NOT_GUARANTEED")
     , ("is_guaranteed_by", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_IS_GUARANTEED_BY" "TRIGGER_IS_NOT_GUARANTEED_BY")
+      -- "Has not military access to" is not English.
     , ("has_military_access_to", readAs ReadCountry $ polar
             (sentence "TRIGGER_HAS_MILITARY_ACCESS_TO" country)
-            (corrected "TRIGGER_HAS_NOT_MILITARY_ACCESS_TO" country
-                "Has not military access to $COUNTRY|H$"
-                "Does not have military access to $COUNTRY|H$"
-                "The game's sentence is not English."))
+            (override "TRIGGER_HAS_NOT_MILITARY_ACCESS_TO" country Corrected
+                { gameSays = "Has not military access to $COUNTRY|H$"
+                , weSay = "Does not have military access to $COUNTRY|H$" }))
     , ("gives_military_access_to", readAs ReadCountry $ countryBy "COUNTRY" "TRIGGER_GIVES_MILITARY_ACCESS_TO" "TRIGGER_GIVES_NOT_MILITARY_ACCESS_TO")
     , ("has_non_aggression_pact_with", readAs ReadCountry $ polar
             ((sentence "TRIGGER_HAS_NAP_WITH" country) { sIcons = [("non-aggression pact", "nap")] })
@@ -463,7 +482,10 @@ gameTextTable = HM.fromList
       -- words after the game's: not more than a number is at most it, and not
       -- less than it at least it. A number held in a variable keeps our own
       -- message, and one compared with =, which the game will not read for
-      -- these, is written as script. Left out: faction_influence_ratio, whose
+      -- these, is written as script. Each entry gives, for each of the two
+      -- comparisons, its key, the game's text for the key -- kept so that a
+      -- rewording is noticed -- and our words for that comparison denied. Left
+      -- out: faction_influence_ratio, whose
       -- game text says less than ours;
       -- num_of_civilian_factories_available_for_projects, whose game text reads
       -- as though the number could be used for projects;
@@ -556,56 +578,64 @@ gameTextTable = HM.fromList
             (sentence "TRIGGER_HAS_NOT_AUTONOMY_STATE" named))
       -- Effects that take nothing to say what they do, or only a yes or a no.
       -- An agency made with a name of its own keeps our message, which gives
-      -- the name. Left to our own messages: add_to_faction and
-      -- remove_from_faction, whose game text does not say whose faction, which
-      -- the wiki's own pages mostly do; and set_unit_organization, whose game
+      -- the name. Left to our own messages: set_unit_organization, whose game
       -- text leaves out that the share is of what the unit has.
     , ("promote_leader", readAs ReadAlways $ effect "EFFECT_PROMOTE_LEADER" [])
     , ("demote_leader", readAs ReadAlways $ effect "EFFECT_DEMOTE_LEADER" [])
     , ("create_intelligence_agency", entry $ effect "EFFECT_CREATE_INTELLIGENCE_AGENCY" [])
     , ("set_demilitarized_zone", readAs ReadYesNo $ Toggle (Fixed (sentence "EFFECT_DEMILITARIZED_ZONE" [])) (Fixed (sentence "EFFECT_NOT_DEMILITARIZED_ZONE" [])))
+      -- Joining and leaving a faction. The game names the faction where it
+      -- has a name ("joins Axis"), which only a game being played can tell. The
+      -- wiki's own focus pages mostly say whose faction it is instead, and so
+      -- do these wherever the one country the effect stands in is known; the
+      -- game's plain "joins faction" stands everywhere else.
+    , ("add_to_faction", readAs ReadCountry $ Plain (ByKnown SlotScopeCountry
+            (override "EFFECT_ADD_TO_FACTION_NAME" [("COUNTRY", SlotCountry), ("FACTION", SlotScopeCountry)] Corrected
+                { gameSays = "$COUNTRY|UY$ joins $FACTION|Y$."
+                , weSay = "$COUNTRY|UY$ joins $FACTION$'s faction." })
+            (sentence "EFFECT_ADD_TO_FACTION" country)))
+    , ("remove_from_faction", readAs ReadCountry $ Plain (ByKnown SlotScopeCountry
+            (override "EFFECT_REMOVE_FROM_FACTION_NAME" [("COUNTRY", SlotCountry), ("FACTION", SlotScopeCountry)] Corrected
+                { gameSays = "$COUNTRY|UY$ leaves $FACTION|Y$."
+                , weSay = "$COUNTRY|UY$ leaves $FACTION$'s faction." })
+            (sentence "EFFECT_REMOVE_FROM_FACTION" country)))
       -- Effects whose game text says less than a sentence of ours would, taken
       -- all the same because the wiki's hand-written focus pages use the game's
       -- words for them: a research slot, an organization's size, and a state's
       -- compliance and resistance. The game writes the share into the last
-      -- four itself before its text is filled in, so the format is ours: a
-      -- change signed, to one place, and coloured by whether it is good news
-      -- for the occupier.
+      -- four itself before its text is filled in, which leaves the placeholder
+      -- no format to go by, so the format is ours: a change signed, to one
+      -- place, and coloured by whether it is good news for the occupier; a
+      -- share set written whole, with the percent sign the game puts on.
     , ("add_research_slot", readAs ReadNumber $ effect "EFFECT_ADD_RESEARCH_SLOT" [("COUNT", SlotNumber)])
     , ("add_mio_size", readAs ReadNumber $ Plain (ByNumber
             [(1, sentence "EFFECT_MIO_ADD_SIZE_SINGULAR" amount)]
             (sentence "EFFECT_MIO_ADD_SIZE_PLURAL" amount)))
-    , ("add_compliance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_ADD_COMPLIANCE" [("VALUE", SlotNumber)]
-            "Compliance: $VALUE$." "Compliance: $VALUE|+=1%%$."
-            "The game writes the share into its text already formatted, which leaves the placeholder no format to go by.")))
-    , ("add_resistance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_ADD_RESISTANCE" [("VALUE", SlotNumber)]
-            "Resistance: $VALUE$." "Resistance: $VALUE|-=1%%$."
-            "The game writes the share into its text already formatted, which leaves the placeholder no format to go by.")))
-    , ("set_compliance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_SET_COMPLIANCE" [("VALUE", SlotNumber)]
-            "Set Compliance: $VALUE|H$." "Set Compliance: $VALUE|H0%%$."
-            "The game writes the share into its text with its percent sign already on.")))
-    , ("set_resistance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_SET_RESISTANCE" [("VALUE", SlotNumber)]
-            "Set Resistance: $VALUE|H$." "Set Resistance: $VALUE|H0%%$."
-            "The game writes the share into its text with its percent sign already on.")))
+    , ("add_compliance", readAs ReadNumber $ Plain (Fixed (override "EFFECT_ADD_COMPLIANCE" [("VALUE", SlotNumber)] Corrected
+            { gameSays = "Compliance: $VALUE$.", weSay = "Compliance: $VALUE|+=1%%$." })))
+    , ("add_resistance", readAs ReadNumber $ Plain (Fixed (override "EFFECT_ADD_RESISTANCE" [("VALUE", SlotNumber)] Corrected
+            { gameSays = "Resistance: $VALUE$.", weSay = "Resistance: $VALUE|-=1%%$." })))
+    , ("set_compliance", readAs ReadNumber $ Plain (Fixed (override "EFFECT_SET_COMPLIANCE" [("VALUE", SlotNumber)] Corrected
+            { gameSays = "Set Compliance: $VALUE|H$.", weSay = "Set Compliance: $VALUE|H0%%$." })))
+    , ("set_resistance", readAs ReadNumber $ Plain (Fixed (override "EFFECT_SET_RESISTANCE" [("VALUE", SlotNumber)] Corrected
+            { gameSays = "Set Resistance: $VALUE|H$.", weSay = "Set Resistance: $VALUE|H0%%$." })))
       -- A leader taken prisoner, by the country named.
     , ("capture_by", readAs ReadCountry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
       -- The shine a focus is drawn with in the tree.
     , ("activate_shine_on_focus", readAs ReadFocus $ effect "EFFECT_ACTIVATE_SHINE" focus)
     , ("deactivate_shine_on_focus", readAs ReadFocus $ effect "EFFECT_DEACTIVATE_SHINE" focus)
+      -- The game's words for a focus without the shine leave out the "not",
+      -- and so say that it has it.
     , ("has_shine_effect_on_focus", readAs ReadFocus $ polar
             (sentence "TRIGGER_HAS_SHINE_EFFECT_ON_FOCUS" focus)
-            (corrected "TRIGGER_HAS_NOT_SHINE_EFFECT_ON_FOCUS" focus
-                "Has shine effect $FOCUS|H$"
-                "Does not have shine effect on $FOCUS|H$"
-                "The game's sentence leaves out the not, and so says the focus has the shine."))
+            (override "TRIGGER_HAS_NOT_SHINE_EFFECT_ON_FOCUS" focus Corrected
+                { gameSays = "Has shine effect $FOCUS|H$"
+                , weSay = "Does not have shine effect on $FOCUS|H$" }))
       -- Things named by a lookup of their own: an agency upgrade by its link, an
       -- organization by its name, an order of battle by its file.
     , ("has_done_agency_upgrade", entry $ polar
             (sentence "TRIGGER_HAS_COMPLETED_AGENCY_UPGRADE" upgrade)
-            (corrected "TRIGGER_HAS_NOT_COMPLETED_AGENCY_UPGRADE" upgrade
-                "Has not done Agency Upgrade $UPGRADE|H$"
-                "Has not completed Agency Upgrade $UPGRADE|H$"
-                "The game's sentence says done where its positive says completed, and an upgrade can be partly done."))
+            (sentence "TRIGGER_HAS_NOT_COMPLETED_AGENCY_UPGRADE" upgrade))
     , ("upgrade_intelligence_agency", entry $ effect "EFFECT_UPGRADE_INTELLIGENCE_AGENCY" upgrade)
     , ("is_military_industrial_organization", entry $ polar
             (sentence "TRIGGER_MIO_IS_MIO" named)
@@ -625,10 +655,11 @@ gameTextTable = HM.fromList
     , ("add_skill_level", readAs ReadNumber $ effect "ADD_SKILL_LEVEL" [("NUM", SlotNumber)])
     , ("add_divisional_commander_xp", readAs ReadNumber $ effect "ADD_DIVISIONAL_COMMANDER_XP" amount)
     , ("set_research_slots", readAs ReadNumber $ effect "EFFECT_SET_RESEARCH_SLOTS" [("COUNT", SlotNumber)])
-    , ("set_equipment_fraction", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_EQUIPMENT_FRACTION" amount
-            "Modify all equipment by $VAL|+0%$."
-            "Modify all equipment by $VAL|H0%$."
-            "The game colours the share by its sign, so a cut to the stockpile reads as good news.")))
+      -- The game colours the share the stockpile is cut to by its sign, and
+      -- so shows any cut in green, as good news; ours only picks it out.
+    , ("set_equipment_fraction", readAs ReadNumber $ Plain (Fixed (override "EFFECT_EQUIPMENT_FRACTION" amount Corrected
+            { gameSays = "Modify all equipment by $VAL|+0%$."
+            , weSay = "Modify all equipment by $VAL|H0%$." })))
     , ("add_mio_funds", readAs ReadNumber $ effect "EFFECT_MIO_ADD_FUNDS" amount)
     , ("add_mio_funds_gain_factor", readAs ReadNumber $ effect "EFFECT_MIO_ADD_FUNDS_GAIN_FACTOR" amount)
     , ("add_mio_research_bonus", readAs ReadNumber $ effect "EFFECT_MIO_ADD_RESEARCH_BONUS" amount)
@@ -646,15 +677,19 @@ gameTextTable = HM.fromList
       -- game writes the number its own way before putting it in, it is written
       -- here in the format given, except that a share keeps what decimals it
       -- has where the game would round it to a whole percent. The fuel ratio
-      -- the game writes to two places.
+      -- the game writes to two places. A few of the game's words for what is
+      -- compared were written for another line and are trimmed to fit this
+      -- one: the fuel ratio's end in a colon, for a line that gives the ratio
+      -- after them; the days since a bombing keep their capital after the
+      -- number; and the researched technologies go on to give the count a
+      -- country has in the game being played, which a wiki page has none of.
     , ("has_stability", readAs (ReadComparison "more than" "less than" MsgHasStabilityVar) $ amountOf (SlotNumberAs "%") (label "STABILITY_TRIGGER") [("Stability", "stability")])
     , ("has_war_support", readAs (ReadComparison "more than" "less than" MsgHasWarSupportVar) $ amountOf (SlotNumberAs "%") (label "WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
     , ("has_bombing_war_support", readAs (ReadComparison "more than" "less than" MsgHasBombingWarSupportVar) $ amountOf (SlotNumberAs "%") (label "BOMBING_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
     , ("has_casualties_war_support", readAs (ReadComparison "more than" "less than" MsgHasCasualtiesWarSupportVar) $ amountOf (SlotNumberAs "%") (label "CASUALTIES_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
     , ("has_convoys_war_support", readAs (ReadComparison "more than" "less than" MsgHasConvoysWarSupportVar) $ amountOf (SlotNumberAs "%") (label "CONVOYS_WAR_SUPPORT_TRIGGER") [("War Support", "war support")])
     , ("fuel_ratio", readAs (ReadComparison "more than" "less than" MsgFuelRatioVar) $ amountOf (SlotNumberAs "%2")
-            (corrected "TRIGGER_FUEL_RATIO" [] "Fuel Ratio: " "Fuel Ratio"
-                "The game's words end in a colon, written for a line that gives the ratio after them.")
+            (override "TRIGGER_FUEL_RATIO" [] Corrected { gameSays = "Fuel Ratio: ", weSay = "Fuel Ratio" })
             [])
     , ("has_legitimacy", readAs (ReadComparison "more than" "less than" MsgHasLegitimacyVar) $ amountOf SlotNumber (label "TRIGGER_LEGITIMACY") [])
     , ("has_fuel", readAs (ReadComparison "more than" "less than" MsgHasFuelVar) $ amountOf SlotNumber (label "FUEL") [])
@@ -667,14 +702,14 @@ gameTextTable = HM.fromList
     , ("agency_upgrade_number", readAs (ReadComparison "more than" "fewer than" MsgAgencyUpgradesVar) $ amountOf SlotNumber (label "TRIGGER_AGENCY_UPGRADE_NUMBER") [])
     , ("manpower_per_military_factory", readAs (ReadComparison "more than" "less than" MsgManpowerPerMilitaryFactoryVar) $ amountOf SlotNumber (label "TRIGGER_MANPOWER_PER_FACTORY") [])
     , ("days_since_last_strategic_bombing", readAs (ReadComparison "more than" "fewer than" MsgDaysSinceLastStrategicBombingVar) $ amountOf SlotNumber
-            (corrected "TRIGGER_NUM_DAYS_SINCE_LAST_STRATEGIC_BOMBING" []
-                "Days since last strategic bombing" "days since last strategic bombing"
-                "The game puts these words after the number with their capital still on.")
+            (override "TRIGGER_NUM_DAYS_SINCE_LAST_STRATEGIC_BOMBING" [] Corrected
+                { gameSays = "Days since last strategic bombing"
+                , weSay = "days since last strategic bombing" })
             [])
     , ("num_researched_technologies", readAs (ReadComparison "more than" "fewer than" MsgNumResearchedTechnologiesVar) $ amountOf SlotNumber
-            (corrected "TRIGGER_NUM_RESEARCHED_TECHS" []
-                "researched technologies (Current: §Y[?num_researched_technologies]§!)" "researched technologies"
-                "The game's words go on to give the count a country has in the game being played, which a wiki page has none of.")
+            (override "TRIGGER_NUM_RESEARCHED_TECHS" [] Corrected
+                { gameSays = "researched technologies (Current: §Y[?num_researched_technologies]§!)"
+                , weSay = "researched technologies" })
             [])
     , ("amount_research_slots", readAs (ReadComparison "more than" "less than" MsgAmountResearchSlotsVar) $ comparedIn $ \word -> ByNumber
             [(1, amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_SINGULAR") [] word)]
@@ -690,10 +725,12 @@ gameTextTable = HM.fromList
     , ("has_collaboration", entry $ valueOf (SlotNumberAs "%") (sentence "TRIGGER_COLLABORATION_RATIO" country) [])
     , ("core_compliance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_COMPLIANCE" [("OCCUPPIED", SlotCountry)]) [])
     , ("core_resistance", entry $ valueOf (SlotNumberAs "%%") (sentence "TRIGGER_CORE_RESISTANCE" [("OCCUPPIED", SlotCountry)]) [])
+      -- Script counts these casualties in thousands, which the game's words
+      -- leave out.
     , ("casualties_inflicted_by", entry $ amountOf SlotNumber
-            (corrected "TRIGGER_CASUALTIES_INFLICTED_BY" [("OPPONENT", SlotCountry)]
-                "Casualties inflicted by $OPPONENT|H$" "thousand casualties inflicted by $OPPONENT|H$"
-                "The game's words leave out that the number counts thousands.")
+            (override "TRIGGER_CASUALTIES_INFLICTED_BY" [("OPPONENT", SlotCountry)] Corrected
+                { gameSays = "Casualties inflicted by $OPPONENT|H$"
+                , weSay = "thousand casualties inflicted by $OPPONENT|H$" })
             [])
     , ("non_damaged_building_level", entry $ amountOf SlotNumber (sentence "NON_DAMAGED_TYPE" [("TYPE", SlotName)]) [])
     ]
@@ -727,12 +764,13 @@ gameTextTable = HM.fromList
             ((sentence "TRIGGER_TYPE_COMPARISON_VALUE" [("VALUE", number)])
                 { sParts =
                     [ ("TYPE", what)
-                    , ("COMPARISON", corrected word [] text (T.toLower text)
-                        "The game puts its words for the comparison after what is compared, with their capital still on.") ]
+                    , ("COMPARISON", override word [] Corrected { gameSays = text, weSay = T.toLower text }) ]
                 , sIcons = icons })
         -- A number compared: each way's key, its text in the game, and our words
-        -- for that comparison denied, which are checked against the text they
-        -- follow.
+        -- for that comparison denied. The game has no words of its own for a
+        -- comparison denied; ours follow its words for the comparison, and are
+        -- kept with them as an override of its key so that a rewording of the
+        -- one is noticed and the other looked at again.
         comparedBy placeholder icons (more, moreText, atMost) (less, lessText, atLeast) = Compare
             { wMore = Fixed (numbered more), wLess = Fixed (numbered less)
             , wAtMost = Just (Fixed (denied more moreText atMost))
@@ -740,16 +778,16 @@ gameTextTable = HM.fromList
             where
                 numbered key = (sentence key [(placeholder, SlotNumber)]) { sIcons = icons }
                 denied key gameText ours = (numbered key)
-                    { sFix = Just (Override gameText ours "The game has no words for this comparison denied; ours follow its words for the comparison.") }
+                    { sFix = Just Corrected { gameSays = gameText, weSay = ours } }
         countryBy placeholder holds fails =
             polar (sentence holds [(placeholder, SlotCountry)]) (sentence fails [(placeholder, SlotCountry)])
-        corrected key binds gameText ours why = (sentence key binds) { sFix = Just (Override gameText ours why) }
+        override key binds fix = (sentence key binds) { sFix = Just fix }
         namedBy placeholder holds fails =
             polar (sentence holds [(placeholder, SlotName)]) (sentence fails [(placeholder, SlotName)])
         amount = [("VAL", SlotNumber)]
         statAmount key word term = (sentence key amount) { sIcons = [(word, term)] }
-        misspelt key gameText ours = (sentence key [])
-            { sFix = Just (Override gameText ours "The game spells Marshal with two Ls.") }
+        -- The game spells Marshal with two Ls.
+        misspelt key gameText ours = override key [] Corrected { gameSays = gameText, weSay = ours }
         country = [("COUNTRY", SlotCountry)]
         state = [("STATE", SlotState)]
         named = [("NAME", SlotName)]
@@ -814,6 +852,7 @@ pickSentences (ByScope alts other) = map snd alts ++ catMaybes [other]
 pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
 pickSentences (ByTarget alts other) = map snd alts ++ [other]
 pickSentences (ByNumber alts other) = map snd alts ++ [other]
+pickSentences (ByKnown _ known other) = [known, other]
 
 -- | Every sentence a wording can come to.
 wordingSentences :: Wording -> [Sentence]
@@ -831,7 +870,7 @@ wordingSentences wording = concatMap pickSentences $ case wording of
 -- our own for it.
 composedText :: Monad m => (Text -> m (Maybe Text)) -> Sentence -> m (Maybe Text)
 composedText look s = do
-    mtext <- maybe (look (sKey s)) (return . Just . oText) (sFix s)
+    mtext <- maybe (look (sKey s)) (return . Just . weSay) (sFix s)
     foldM putIn mtext (sParts s)
     where
         putIn Nothing _ = return Nothing

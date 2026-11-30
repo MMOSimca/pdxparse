@@ -29,6 +29,7 @@
 * {{icon|Political Power|1}}: {{red|−25}}
 * Gain Base {{icon|Stability|1}}: {{green|+5.00%}}
 * Gain {{green|1}} Research Slot
+* {{flag|France}}<!-- FRA --> joins faction
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
 :* Will no longer be a demilitarized zone
@@ -36,6 +37,8 @@
 :* Set Resistance: '''0%'''
 * {{flag|France}}<!-- FRA -->:
 :* Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 3 days
+:* {{flag|German Reich}}<!-- GER --> joins France's faction
+:* {{flag|German Reich}}<!-- GER --> leaves France's faction
 ::* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 ::* One random owned state: Local Population: {{green|+1000}}
 ::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}

@@ -643,10 +643,8 @@ handlersSimpleIcon = Tr.fromList
 handlersSimpleFlag :: Monad m => Trie (StatementHandler m)
 handlersSimpleFlag = Tr.fromList
         [("add_nationality"         , withFlag MsgAddNationality)
-        ,("add_to_faction"          , withFlag MsgAddToFaction)
         ,("change_tag_from"         , withFlag MsgChangeTagFrom)
         ,("has_border_war_with"     , withFlag MsgHasBorderWarWith)
-        ,("remove_from_faction"     , withFlag MsgRemoveFromFaction)
         ,("tag"                     , withFlag MsgCountryIs)
         ,("end_puppet"              , withFlag MsgEndPuppet)
         ,("has_annex_war_goal"      , withFlag MsgHasAnnexWarGoal)

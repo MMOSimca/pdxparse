@@ -27,12 +27,14 @@ import HOI4.Messages (ScriptMessage (..))
 data Relation
     = SameWords Text
         -- ^ It says what the game says, whose text is this.
-    | Reworded Text Text
-        -- ^ It says it differently: the game's text, and why ours differs.
+    | Reworded Text
+        -- ^ It says it differently from the game, whose text is this. Why is
+        -- said in a comment on the record.
     | Fragment
         -- ^ The game has only pieces of a sentence, which ours puts together.
-    | SaysMore Text
-        -- ^ The game's text leaves out something ours gives: what that is.
+    | SaysMore
+        -- ^ The game's text leaves out something ours gives, which a comment
+        -- on the record names.
 
 -- | One message of ours, and the game's keys it was worded after.
 data Citation = Citation
@@ -114,51 +116,40 @@ citations =
         (SameWords "All countries with the same original tag as $COUNTRY|H$")
     , Citation 'MsgAnyMio ["TRIGGER_MIO_ANY_ORGANIZATION_STARTS"]
         (SameWords "Any military industrial organization")
+      -- The game's is in the singular.
     , Citation 'MsgAllMio ["TRIGGER_MIO_ALL_ORGANIZATION_STARTS"]
-        (Reworded "All military industrial organization"
-            "The game's is in the singular.")
+        (Reworded "All military industrial organization")
+      -- Neighbouring, as the wiki's other headings spell it.
     , Citation 'MsgAnyNeighborCountry ["TRIGGER_ANY_NEIGHBOR_COUNTRY_STARTS"]
-        (Reworded "Any neighbor country"
-            "Neighbouring, as the wiki's other headings spell it.")
+        (Reworded "Any neighbor country")
     , Citation 'MsgAllNeighborCountry ["TRIGGER_ALL_NEIGHBOR_COUNTRY_STARTS"]
-        (Reworded "All neighbor countries"
-            "Neighbouring, as the wiki's other headings spell it.")
+        (Reworded "All neighbor countries")
     , Citation 'MsgAnyNeighborState ["TRIGGER_ANY_NEIGHBOR_STATE_STARTS"]
-        (Reworded "Any neighbor state"
-            "Neighbouring, as the wiki's other headings spell it.")
+        (Reworded "Any neighbor state")
     , Citation 'MsgAllNeighborState ["TRIGGER_ALL_NEIGHBOR_STATE_STARTS"]
-        (Reworded "All neighbor states"
-            "Neighbouring, as the wiki's other headings spell it.")
+        (Reworded "All neighbor states")
+      -- Ours says what the home area is: a direct land connection.
     , Citation 'MsgAnyHomeAreaNeighborCountry ["TRIGGER_ANY_HOME_AREA_NEIGHBOR_COUNTRY_STARTS"]
-        (Reworded "Any neighbor country in the home area"
-            "Ours says what the home area is: a direct land connection.")
+        (Reworded "Any neighbor country in the home area")
+      -- Ours says whose core it is: one on the state in scope.
     , Citation 'MsgAnyCountryWithCore ["TRIGGER_ANY_COUNTRY_WITH_CORE_STARTS"]
-        (Reworded "Any country with state core"
-            "Ours says whose core it is: one on the state in scope.")
+        (Reworded "Any country with state core")
+      -- Ours says which state the divisions are in.
     , Citation 'MsgAnyStateDivision ["TRIGGER_ANY_STATE_ARMY_STARTS"]
-        (Reworded "Any State Division"
-            "Ours says which state the divisions are in.")
+        (Reworded "Any State Division")
+      -- The game names the state, which a wiki page written from script cannot.
     , Citation 'MsgAllClaimant ["TRIGGER_ALL_CLAIMANT_STARTS"]
-        (Reworded "All countries with claim on $STATE$"
-            "The game names the state, which a wiki page written from script cannot.")
-    , Citation 'MsgAnyUnitLeader ["TRIGGER_ANY_UNIT_LEADER_STARTS"]
-        (SaysMore "that the leaders are employed")
-    , Citation 'MsgAllUnitLeader ["TRIGGER_ALL_UNIT_LEADER_STARTS"]
-        (SaysMore "that the leaders are employed")
-    , Citation 'MsgAnyArmyLeader ["TRIGGER_ANY_ARMY_LEADER_STARTS"]
-        (SaysMore "that the leaders are employed")
-    , Citation 'MsgAllArmyLeader ["TRIGGER_ALL_ARMY_LEADER_STARTS"]
-        (SaysMore "that the leaders are employed")
-    , Citation 'MsgAnyNavyLeader ["TRIGGER_ANY_NAVY_LEADER_STARTS"]
-        (SaysMore "that the leaders are employed")
-    , Citation 'MsgAllNavyLeader ["TRIGGER_ALL_NAVY_LEADER_STARTS"]
-        (SaysMore "that the leaders are employed")
-    , Citation 'MsgAnyOperativeLeader ["TRIGGER_ANY_OPERATIVE_LEADER_STARTS"]
-        (SaysMore "that the operatives are employed")
-    , Citation 'MsgAllOperativeLeader ["TRIGGER_ALL_OPERATIVE_LEADER_STARTS"]
-        (SaysMore "that the operatives are employed")
-    , Citation 'MsgAnyCharacter ["TRIGGER_ANY_CHARACTER_STARTS"]
-        (SaysMore "that the characters are recruited")
-    , Citation 'MsgAllCharacter ["TRIGGER_ALL_CHARACTER_STARTS"]
-        (SaysMore "that the characters are recruited")
+        (Reworded "All countries with claim on $STATE$")
+      -- Ours say that the leaders and operatives are employed and that the
+      -- characters are recruited, which the game's leave out.
+    , Citation 'MsgAnyUnitLeader ["TRIGGER_ANY_UNIT_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAllUnitLeader ["TRIGGER_ALL_UNIT_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAnyArmyLeader ["TRIGGER_ANY_ARMY_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAllArmyLeader ["TRIGGER_ALL_ARMY_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAnyNavyLeader ["TRIGGER_ANY_NAVY_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAllNavyLeader ["TRIGGER_ALL_NAVY_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAnyOperativeLeader ["TRIGGER_ANY_OPERATIVE_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAllOperativeLeader ["TRIGGER_ALL_OPERATIVE_LEADER_STARTS"] SaysMore
+    , Citation 'MsgAnyCharacter ["TRIGGER_ANY_CHARACTER_STARTS"] SaysMore
+    , Citation 'MsgAllCharacter ["TRIGGER_ALL_CHARACTER_STARTS"] SaysMore
     ]

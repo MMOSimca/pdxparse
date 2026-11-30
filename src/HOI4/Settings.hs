@@ -389,7 +389,7 @@ checkGameText ideas advisors = do
             (Nothing, _) -> warnM (StaleEntry citationTable what)
             (Just text, SameWords recorded)
                 | text /= recorded -> warnM (ChangedEntry citationTable what)
-            (Just text, Reworded recorded _)
+            (Just text, Reworded recorded)
                 | text /= recorded -> warnM (ChangedEntry citationTable what)
             _ -> return ()
     where
@@ -400,13 +400,17 @@ checkGameText ideas advisors = do
             let what = stmt <> ": " <> sKey s
             case mgame of
                 -- A key the game has no text for, whose text is ours.
-                Nothing | Just fix <- sFix s, T.null (oGameText fix) -> return ()
+                Nothing | Just (Unworded _) <- sFix s -> return ()
                 Nothing -> warnM (StaleEntry entryTable what)
                 Just gameText -> do
-                    forM_ (sFix s) $ \fix ->
-                        unless (oGameText fix == gameText) $
-                            warnM (ChangedEntry entryTable what)
-                    let text = maybe gameText oText (sFix s)
+                    -- Our words stand in for the game's as they were: a text
+                    -- that now reads differently, or one where there was none,
+                    -- wants the override looked at again.
+                    case sFix s of
+                        Just (Corrected recorded _) | recorded == gameText -> return ()
+                        Nothing -> return ()
+                        _ -> warnM (ChangedEntry entryTable what)
+                    let text = maybe gameText weSay (sFix s)
                         named = placeholderNames text
                         filled = map fst (sBinds s) ++ map fst (sParts s)
                     forM_ filled $ \name ->

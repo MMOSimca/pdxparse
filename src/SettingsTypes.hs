@@ -161,9 +161,10 @@ formatLocValue colours mfmt arg = case colour of
         body = case arg of
             LocText t -> capitalised t
             LocNum n -> formatLocNumber fmt n
-            LocWiki t -> t
+            LocWiki t -> capitalised t
         -- A @U@ asks for the value to start with a capital, as where it opens
-        -- the sentence.
+        -- the sentence. That goes for a value written the wiki's way too, where
+        -- it opens with a word: "our country", but not a template or a tag.
         capitalised t
             | T.any ('U' ==) fmt = T.toUpper (T.take 1 t) <> T.drop 1 t
             | otherwise = t

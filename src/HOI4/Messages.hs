@@ -341,11 +341,9 @@ data ScriptMessage
     | MsgStatePopulationVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     -- simpleflag/WithFlag messages
     | MsgAddNationality {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgAddToFaction {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgChangeTagFrom {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgHasBorderWarWith {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgPuppet {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
-    | MsgRemoveFromFaction {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgCountryIs {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgMakeWhitePeace {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     -- flagyesno messages
@@ -1969,13 +1967,6 @@ instance RenderMessage Script ScriptMessage where
                 , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
                 , " nationality"
                 ]
-        MsgAddToFaction {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Add "
-                , _whom
-                , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
-                , " to the current scope's faction"
-                ]
         MsgChangeTagFrom {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
                 [ "Country becomes "
@@ -1992,13 +1983,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ _whom
                 , " becomes a puppet of the current scope."
-                ]
-        MsgRemoveFromFaction {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Remove "
-                , _who
-                , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
-                , " from faction led by current scope"
                 ]
         MsgCountryIs {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat

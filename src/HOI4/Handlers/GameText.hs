@@ -42,7 +42,7 @@ import qualified SettingsTypes as S (formatOwnNumber)
 import qualified HOI4.GameL10n as S
 
 import HOI4.GameTextTable
-import HOI4.Localization (fillLocScopes)
+import HOI4.Localization (fillLocScopes, getCountryName)
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
@@ -114,7 +114,13 @@ ownLines fc render = do
 -- enough to fill that in.
 gameSentence :: Monad m =>
     GenericStatement -> Facts -> PPT m (Maybe Lines)
-gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
+gameSentence stmt given = sentenceFrom stmt =<< withScopeCountry given
+
+-- | As 'gameSentence', from facts that have had added to them what no handler
+-- works out.
+sentenceFrom :: Monad m =>
+    GenericStatement -> Facts -> PPT m (Maybe Lines)
+sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     Nothing -> return Nothing
     Just e -> do
         negated <- getNegated
@@ -155,6 +161,18 @@ gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
         opposite AtMost = More
         headingShape (Header _) = Just Heading
         headingShape _ = Nothing
+
+-- | The facts with the country the statement stands in added to them, where one
+-- country is known to stand there: something no handler works out, since it is
+-- no part of the statement.
+withScopeCountry :: Monad m => Facts -> PPT m Facts
+withScopeCountry fc = do
+    mtag <- (>>= scopeValTag) <$> getThisIdent
+    case mtag of
+        Just tag -> do
+            name <- getCountryName tag
+            return fc { fcValues = (SlotScopeCountry, LocText name) : fcValues fc }
+        Nothing -> return fc
 
 -- | The handler's own message for the statement, with the text the game puts in
 -- front of such a line -- the "Not:" in front of a flag -- put in front of it.
@@ -199,6 +217,8 @@ resolvePick fc (ByNumber alts other) =
     where
         numbered (LocNum n) = lookup n alts
         numbered _ = Nothing
+resolvePick fc (ByKnown slot known other) =
+    return . Just $ if isJust (lookup slot (fcValues fc)) then known else other
 
 -- | Look a name up among alternatives, whatever its case.
 lookupNamed :: Maybe Text -> [(Text, a)] -> Maybe a
