@@ -128,8 +128,9 @@ hasOpinion msg stmt@[pdx| %_ = @scr |]
     where
         addLine :: HasOpinion -> GenericStatement -> HasOpinion
         addLine hop [pdx| target = ?target |] = hop { hop_target = Just target }
-        -- An opinion compared with @=@ is taken for a threshold, where any
-        -- other number compared that way is taken for that number exactly: the
+        -- An opinion compared with @=@ is taken for a threshold wherever it
+        -- stands, where any other number compared that way is taken for that
+        -- number exactly outside an AI weight (see 'equalityWord'): the
         -- game's only words for an opinion are "at least" and "at most", and
         -- its own script writes ladders of them (25, 100, 150) with an @=@.
         addLine hop [pdx| value = !val |] = hop { hop_value = Just val, hop_ltgt = "at least" }

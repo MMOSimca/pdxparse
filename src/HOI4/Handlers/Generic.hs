@@ -294,7 +294,8 @@ tabledCompare gt lt = compareAtom gt lt Nothing
 -- stands in for. The game reads an @=@ as a test for that number and no other,
 -- where earlier Paradox games read it as that number or more: the wiki's
 -- account of the operators says so, and of the triggers that take only @>@ or
--- @<@ it warns that @=@ "checks for the exact value".
+-- @<@ it warns that @=@ "checks for the exact value". 'equalityWord' has the
+-- last say on it, by where the comparison stands.
 exactly :: Text -> Text
 exactly like
     | Just (c, _) <- T.uncons like, isUpper c = "Exactly"
@@ -306,9 +307,9 @@ compareAtom :: Monad m =>
     (Text -> Text -> ScriptMessage)
         -> StatementHandler m
 compareAtom gt _ mmsg msgvar stmt@[pdx| %_ = %num |] = case num of
-    (floatRhs -> Just n) -> maybe (preStatement stmt) (\msg -> msgToPP $ msg n $ exactly gt) mmsg
-    GenericRhs n [] -> msgToPP $ msgvar n $ exactly gt
-    GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n $ exactly gt
+    (floatRhs -> Just n) -> maybe (preStatement stmt) (\msg -> msgToPP . msg n =<< equalityWord (exactly gt)) mmsg
+    GenericRhs n [] -> msgToPP . msgvar n =<< equalityWord (exactly gt)
+    GenericRhs nt [nv] -> let n = nt <> nv in msgToPP . msgvar n =<< equalityWord (exactly gt)
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
 compareAtom gt _ mmsg msgvar stmt@[pdx| %_ > %num |] = case num of
     (floatRhs -> Just n) -> compared stmt More n ((\msg -> msg n gt) <$> mmsg)
@@ -346,10 +347,11 @@ numericCompareLoc :: Monad m =>
         -> StatementHandler m
 numericCompareLoc gt lt msg msgvar stmt@[pdx| $txt = %num |] = do
     loc <- getGameL10n txt
+    eq <- equalityWord (exactly gt)
     case num of
-        (floatRhs -> Just n) -> msgToPP $ msg n (exactly gt) loc
-        GenericRhs n [] -> msgToPP $ msgvar n (exactly gt) loc
-        GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n (exactly gt) loc
+        (floatRhs -> Just n) -> msgToPP $ msg n eq loc
+        GenericRhs n [] -> msgToPP $ msgvar n eq loc
+        GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n eq loc
         _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
 numericCompareLoc gt lt msg msgvar stmt@[pdx| $txt > %num |] = do
     loc <- getGameL10n txt
@@ -664,11 +666,13 @@ textValueCompare whatlabel vallabel gt lt valmsg varmsg loc stmt@[pdx| %_ = @scr
     where
         pp_tv :: TextValueComp -> PPT m ScriptMessage
         pp_tv tvc = case (tvc_what tvc, tvc_value tvc, tvc_var tvc, tvc_comp tvc) of
-            (Just what, Just value, _, Just comp) -> do
+            (Just what, Just value, _, Just written) -> do
                 (what_icon, what_loc) <- loc what
+                comp <- equalityWord written
                 return $ valmsg what_icon what_loc comp value
-            (Just what, _, Just var, Just comp) -> do
+            (Just what, _, Just var, Just written) -> do
                 (what_icon, what_loc) <- loc what
+                comp <- equalityWord written
                 return $ varmsg what_icon what_loc comp var
             _ -> return $ preMessage stmt
 textValueCompare _ _ _ _ _ _ _ stmt = preStatement stmt

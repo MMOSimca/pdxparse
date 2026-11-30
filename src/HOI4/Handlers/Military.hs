@@ -560,7 +560,8 @@ shipsIn wherelabel wherelocof msg stmt@[pdx| %_ = @scr |]
         ppSI si = do
             -- With no kind named the trigger counts every ship there is.
             typeloc <- maybe (return "ships") getGameL10n (si_type si)
-            return $ msg (si_comp si) (si_size si) typeloc
+            comp <- equalityWord (si_comp si)
+            return $ msg comp (si_size si) typeloc
                          (fromMaybe "<!-- Check Script -->" (si_where si))
 shipsIn _ _ _ stmt = preStatement stmt
 

@@ -374,7 +374,8 @@ hasResourcesAmount :: forall m. Monad m => StatementHandler m
 hasResourcesAmount stmt@[pdx| %_ = @scr |] = case hra_resource hra of
         Just res -> do
             stateloc <- traverse getStateLoc (hra_state hra)
-            msgToPP $ MsgHasResourcesAmount (hra_delivered hra) (hra_comp hra)
+            comp <- equalityWord (hra_comp hra)
+            msgToPP $ MsgHasResourcesAmount (hra_delivered hra) comp
                         (hra_amount hra) (iconText res) (fromMaybe "" stateloc)
         Nothing -> preStatement stmt
     where

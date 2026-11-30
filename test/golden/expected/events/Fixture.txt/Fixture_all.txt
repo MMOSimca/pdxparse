@@ -62,6 +62,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* Less than '''30%''' {{icon|stability|1}}
 * Base weight * '''3''' if the following are true:
 :* {{flag|France}}<!-- FRA -->: At war
+* Base weight * '''2''' if the following is true: {{flag|France}} has at least '''50%''' of the number divisions than current scope's
 }}
 {{Option
 | option_text = Let them wait.

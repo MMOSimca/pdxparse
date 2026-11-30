@@ -554,8 +554,9 @@ anyProvinceBuildingLevel :: forall m. Monad m => StatementHandler m
 anyProvinceBuildingLevel stmt@[pdx| %_ = @scr |] = case apb_building apb of
         Just bld -> do
             icon <- buildingIcon bld
+            comp <- equalityWord (apb_comp apb)
             msgToPP $ MsgAnyProvinceBuildingLevel icon
-                        (apb_comp apb) (apb_level apb) whichProvinces
+                        comp (apb_level apb) whichProvinces
         Nothing -> preStatement stmt
     where
         apb = foldl' addLine newAPB scr

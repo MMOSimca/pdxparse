@@ -178,6 +178,7 @@ runWithInitState settings st =
             ,   hoi4Junction = AllOf
             ,   hoi4PendingJunction = AllOf
             ,   hoi4Dispatched = Nothing
+            ,   hoi4InAIWeight = False
             }))
 
 -- | Read all scripts in a directory.

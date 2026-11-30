@@ -201,14 +201,14 @@ ppAiWillDo (AIWillDo mbase mods) = do
 -- @ai_will_do@ clause.
 ppAiMod :: Monad m => AIModifier -> PPT m Lines
 ppAiMod (AIModifier (Just multiplier) Nothing triggers) = do
-    triggers_pp'd <- ppMany triggers
+    triggers_pp'd <- withAIWeight (ppMany triggers)
     case triggers_pp'd of
         [Line triggerMsg []] -> do
             triggerText <- messageText triggerMsg
             return [Line (MsgAIFactorOneline triggerText multiplier) []]
         _ -> return [Line (MsgAIFactorHeader multiplier) triggers_pp'd]
 ppAiMod (AIModifier Nothing (Just addition) triggers) = do
-    triggers_pp'd <- ppMany triggers
+    triggers_pp'd <- withAIWeight (ppMany triggers)
     case triggers_pp'd of
         [Line triggerMsg []] -> do
             triggerText <- messageText triggerMsg

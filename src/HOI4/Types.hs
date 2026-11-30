@@ -14,6 +14,7 @@ module HOI4.Types (
     ,   getRootIdent, withRootIdent, getFromIdent, withFromIdent
     ,   getThisIdent, withThisIdent, getPrevIdent
     ,   getNegated, withNegated
+    ,   getInAIWeight, withAIWeight, equalityWord
     ,   getJunction, withJunction, getPendingJunction, withPendingJunction
     ,   getDispatched, withDispatched
     ,   setEventScripts
@@ -197,6 +198,9 @@ data HOI4State = HOI4State {
     -- field that shares a statement's name -- the @tag@ of
     -- @white_peace = { tag = … }@ -- says nothing like what that statement says.
     ,   hoi4Dispatched :: Maybe Text
+    -- | Whether the conditions in hand are those of an AI weight: what a
+    -- modifier of an @ai_will_do@ or an @ai_chance@ asks for.
+    ,   hoi4InAIWeight :: Bool
     } deriving (Show)
 
 -- | How to write out one modifier: the localization that names it, the message
@@ -356,6 +360,28 @@ getNegated = asks hoi4Negated
 -- of the given action.
 withNegated :: Monad m => Bool -> PPT m a -> PPT m a
 withNegated b = local $ \st -> st { hoi4Negated = b }
+
+-- | Whether the conditions in hand are those of an AI weight.
+getInAIWeight :: Monad m => PPT m Bool
+getInAIWeight = asks hoi4InAIWeight
+
+-- | Note that the conditions written out in the given action are those of an
+-- AI weight.
+withAIWeight :: Monad m => PPT m a -> PPT m a
+withAIWeight = local $ \st -> st { hoi4InAIWeight = True }
+
+-- | Our words for a comparison as they read where they stand. A number
+-- compared with @=@ is written "exactly" that number, which is how the game
+-- reads it in the conditions a player meets; in an AI weight the game's own
+-- script writes @=@ for a threshold, so there it is written "at least". Any
+-- other words are left as they are.
+equalityWord :: Monad m => Text -> PPT m Text
+equalityWord comp = do
+    weighing <- getInAIWeight
+    return $ case comp of
+        "exactly" | weighing -> "at least"
+        "Exactly" | weighing -> "At least"
+        _ -> comp
 
 -- | How the list the statement in hand stands in joins its items.
 getJunction :: Monad m => PPT m Junction
