@@ -546,7 +546,7 @@ shipsIn wherelabel wherelocof msg stmt@[pdx| %_ = @scr |]
         addLine :: ShipsIn -> GenericStatement -> PPT m ShipsIn
         addLine si [pdx| size > !num |] = return si { si_comp = "more than", si_size = num }
         addLine si [pdx| size < !num |] = return si { si_comp = "less than", si_size = num }
-        addLine si [pdx| size = !num |] = return si { si_comp = "at least", si_size = num }
+        addLine si [pdx| size = !num |] = return si { si_comp = "exactly", si_size = num }
         addLine si [pdx| type = $txt |] = return si { si_type = Just txt }
         addLine si st@[pdx| $label = %_ |] | sameKey label wherelabel = case st of
             [pdx| %_ = !num |] -> do

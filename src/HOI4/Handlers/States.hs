@@ -562,7 +562,7 @@ anyProvinceBuildingLevel stmt@[pdx| %_ = @scr |] = case apb_building apb of
         addLine a [pdx| building = $b |] = a { apb_building = Just b }
         addLine a [pdx| level > !n |] = a { apb_comp = "more than", apb_level = n }
         addLine a [pdx| level < !n |] = a { apb_comp = "fewer than", apb_level = n }
-        addLine a [pdx| level = !n |] = a { apb_comp = "at least", apb_level = n }
+        addLine a [pdx| level = !n |] = a { apb_comp = "exactly", apb_level = n }
         addLine a [pdx| province = !n |] = a { apb_provinces = apb_provinces a ++ [n] }
         addLine a [pdx| province = @pscr |] = foldl' addProv a pscr
         addLine a stmt = warn (UnknownSection "any_province_building_level" stmt) a

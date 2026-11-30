@@ -134,8 +134,9 @@ hasFlag msgft stmt@[pdx| %_ = @scr |]
         addLine :: HasFlag -> GenericStatement -> PPT m HasFlag
         addLine hf [pdx| flag = $flag |] =
             return hf { hf_flag = flag }
+        -- The game's own words for this are "Value is", of the one value.
         addLine hf [pdx| value = !amt |] =
-            let amtd = " Is set equal to or more than " <> show (amt :: Int) <> "." in
+            let amtd = " Is set to " <> show (amt :: Int) <> "." in
             return hf { hf_value = Just $ T.pack amtd }
         addLine hf [pdx| value < !amt |] =
             let amtd = " Is set to less than " <> show (amt :: Int) <> "." in

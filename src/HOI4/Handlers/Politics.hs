@@ -418,13 +418,13 @@ powerBalanceRange stmt = preStatement stmt
 -- Handler for compare_autonomy_state --
 ---------------------------------------
 -- | Handler for @compare_autonomy_state@, which ranks the subject's autonomy
--- level against a named one. It is written with a @>@ or a @<@ rather than an
--- @=@, so it reads as a comparison and not as a check for that level itself.
+-- level against a named one. It is written with a @>@ or a @<@ to compare, and
+-- with an @=@ it asks for that level itself.
 compareAutonomyState :: Monad m => StatementHandler m
 compareAutonomyState stmt = case stmt of
     [pdx| %_ > $lvl |] -> withLevel "more autonomous than" lvl
     [pdx| %_ < $lvl |] -> withLevel "less autonomous than" lvl
-    [pdx| %_ = $lvl |] -> withLevel "at least as autonomous as" lvl
+    [pdx| %_ = $lvl |] -> withLevel "at the autonomy level" lvl
     _ -> preStatement stmt
     where
         withLevel comp lvl = do

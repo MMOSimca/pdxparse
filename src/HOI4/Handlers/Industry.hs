@@ -382,7 +382,7 @@ hasResourcesAmount stmt@[pdx| %_ = @scr |] = case hra_resource hra of
         addLine h [pdx| resource = ?r |] = h { hra_resource = Just r }
         addLine h [pdx| amount > !n |] = h { hra_comp = "more than", hra_amount = n }
         addLine h [pdx| amount < !n |] = h { hra_comp = "less than", hra_amount = n }
-        addLine h [pdx| amount = !n |] = h { hra_comp = "at least", hra_amount = n }
+        addLine h [pdx| amount = !n |] = h { hra_comp = "exactly", hra_amount = n }
         addLine h [pdx| state = !n |] = h { hra_state = Just n }
         addLine h [pdx| delivered = yes |] = h { hra_delivered = True }
         addLine h [pdx| delivered = no |] = h { hra_delivered = False }

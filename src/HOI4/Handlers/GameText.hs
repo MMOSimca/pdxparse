@@ -49,7 +49,9 @@ import HOI4.Types -- everything
 import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback, preStatement)
 
 -- | Which way a statement compares a number, as its script is written: @>@,
--- @<@, and @=@, which the game takes to mean "at least". The fourth, "at most",
+-- @<@, and what each comes to under a @NOT@: "at least" and "at most". A
+-- number compared with @=@ is none of these and has no words of the game's. The
+-- fourth, "at most",
 -- is what a @>@ comes to under a @NOT@.
 data Comparison = More | Less | AtLeast | AtMost
     deriving (Eq, Show)

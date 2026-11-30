@@ -128,12 +128,12 @@ hasOpinion msg stmt@[pdx| %_ = @scr |]
     where
         addLine :: HasOpinion -> GenericStatement -> HasOpinion
         addLine hop [pdx| target = ?target |] = hop { hop_target = Just target }
-        addLine hop [pdx| value = !val |] = hop { hop_value = Just val, hop_ltgt = "equal to or more than" } -- at least
-        addLine hop [pdx| value > !val |] = hop { hop_value = Just val, hop_ltgt = "more than" } -- at least
-        addLine hop [pdx| value < !val |] = hop { hop_value = Just val, hop_ltgt = "less than" } -- less than
-        addLine hop [pdx| value = $val |] = hop { hop_valuevar = Just val, hop_ltgt = "equal to or more than" } -- at least
-        addLine hop [pdx| value > $val |] = hop { hop_valuevar = Just val, hop_ltgt = "more than" } -- at least
-        addLine hop [pdx| value < $val |] = hop { hop_valuevar = Just val, hop_ltgt = "less than" } -- less than
+        addLine hop [pdx| value = !val |] = hop { hop_value = Just val, hop_ltgt = "exactly" }
+        addLine hop [pdx| value > !val |] = hop { hop_value = Just val, hop_ltgt = "more than" }
+        addLine hop [pdx| value < !val |] = hop { hop_value = Just val, hop_ltgt = "less than" }
+        addLine hop [pdx| value = $val |] = hop { hop_valuevar = Just val, hop_ltgt = "exactly" }
+        addLine hop [pdx| value > $val |] = hop { hop_valuevar = Just val, hop_ltgt = "more than" }
+        addLine hop [pdx| value < $val |] = hop { hop_valuevar = Just val, hop_ltgt = "less than" }
         addLine hop _ = warn (UnknownSection "has_opinion" stmt) hop
         pp_hasOpinion :: HasOpinion -> PPT m ScriptMessage
         pp_hasOpinion hop = case (hop_target hop, hop_value hop, hop_valuevar hop, hop_ltgt hop) of

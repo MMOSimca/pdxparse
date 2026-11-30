@@ -18,6 +18,9 @@ country_event = {
 		FRA = { exists = yes }
 		owns_state = 1
 		is_puppet = no
+		has_opinion = { target = FRA value = 25 }
+		has_country_flag = { flag = fixture_engineers_sent value = 1 }
+		strength_ratio = { tag = FRA ratio = 0.5 }
 		has_game_rule = { rule = FIXTURE_AI_BEHAVIOR option = DEFAULT }
 		NOT = { has_game_rule = { rule = fixture_tempo option = FAST } }
 	}

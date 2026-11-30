@@ -62,7 +62,7 @@ module HOI4.Handlers.Generic (
     ,   withRegion
     ) where
 
-import Data.Char (toLower)
+import Data.Char (isUpper, toLower)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -290,15 +290,25 @@ tabledCompare :: Monad m =>
     Text -> Text -> (Text -> Text -> ScriptMessage) -> StatementHandler m
 tabledCompare gt lt = compareAtom gt lt Nothing
 
+-- | Our word for a number compared with @=@, in the case of the words it
+-- stands in for. The game reads an @=@ as a test for that number and no other,
+-- where earlier Paradox games read it as that number or more: the wiki's
+-- account of the operators says so, and of the triggers that take only @>@ or
+-- @<@ it warns that @=@ "checks for the exact value".
+exactly :: Text -> Text
+exactly like
+    | Just (c, _) <- T.uncons like, isUpper c = "Exactly"
+    | otherwise = "exactly"
+
 compareAtom :: Monad m =>
     Text -> Text ->
     Maybe (Double -> Text -> ScriptMessage) ->
     (Text -> Text -> ScriptMessage)
         -> StatementHandler m
 compareAtom gt _ mmsg msgvar stmt@[pdx| %_ = %num |] = case num of
-    (floatRhs -> Just n) -> maybe (preStatement stmt) (\msg -> msgToPP $ msg n $ "equal to or " <> gt) mmsg
-    GenericRhs n [] -> msgToPP $ msgvar n $ "equal to or " <> gt
-    GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n $ "equal to or " <> gt
+    (floatRhs -> Just n) -> maybe (preStatement stmt) (\msg -> msgToPP $ msg n $ exactly gt) mmsg
+    GenericRhs n [] -> msgToPP $ msgvar n $ exactly gt
+    GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n $ exactly gt
     _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
 compareAtom gt _ mmsg msgvar stmt@[pdx| %_ > %num |] = case num of
     (floatRhs -> Just n) -> compared stmt More n ((\msg -> msg n gt) <$> mmsg)
@@ -337,9 +347,9 @@ numericCompareLoc :: Monad m =>
 numericCompareLoc gt lt msg msgvar stmt@[pdx| $txt = %num |] = do
     loc <- getGameL10n txt
     case num of
-        (floatRhs -> Just n) -> msgToPP $ msg n ("equal to or " <> gt) loc
-        GenericRhs n [] -> msgToPP $ msgvar n ("equal to or " <> gt) loc
-        GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n ("equal to or " <> gt) loc
+        (floatRhs -> Just n) -> msgToPP $ msg n (exactly gt) loc
+        GenericRhs n [] -> msgToPP $ msgvar n (exactly gt) loc
+        GenericRhs nt [nv] -> let n = nt <> nv in msgToPP $ msgvar n (exactly gt) loc
         _ -> warn (BadValue "numeric comparison" stmt) $ preStatement stmt
 numericCompareLoc gt lt msg msgvar stmt@[pdx| $txt > %num |] = do
     loc <- getGameL10n txt
@@ -580,19 +590,19 @@ parseTVC whatlabel vallabel gt lt = foldl' addLine newTVC
         addLine tvc [pdx| $label = ?what |] | sameKey label whatlabel
             = tvc { tvc_what = Just what }
         addLine tvc [pdx| $label = !val |] | sameKey label vallabel
-            = tvc { tvc_value = Just val, tvc_comp = Just ("equal to or " <> gt), tvc_compare = Nothing }
+            = tvc { tvc_value = Just val, tvc_comp = Just (exactly gt), tvc_compare = Nothing }
         addLine tvc [pdx| $label > !val |] | sameKey label vallabel
             = tvc { tvc_value = Just val, tvc_comp = Just gt, tvc_compare = Just More }
         addLine tvc [pdx| $label < !val |] | sameKey label vallabel
             = tvc { tvc_value = Just val, tvc_comp = Just lt, tvc_compare = Just Less }
         addLine tvc [pdx| $label = $vartag:$val |] | sameKey label vallabel
-            = tvc { tvc_var = Just (vartag <> ":" <> val), tvc_comp = Just ("equal to or " <> gt) }
+            = tvc { tvc_var = Just (vartag <> ":" <> val), tvc_comp = Just (exactly gt) }
         addLine tvc [pdx| $label > $vartag:$val |] | sameKey label vallabel
             = tvc { tvc_var = Just (vartag <> ":" <> val), tvc_comp = Just gt }
         addLine tvc [pdx| $label < $vartag:$val |] | sameKey label vallabel
             = tvc { tvc_var = Just (vartag <> ":" <> val), tvc_comp = Just lt }
         addLine tvc [pdx| $label = $val |] | label == vallabel
-            = tvc { tvc_var = Just val, tvc_comp = Just ("equal to or " <> gt) }
+            = tvc { tvc_var = Just val, tvc_comp = Just (exactly gt) }
         addLine tvc [pdx| $label > $val |] | label == vallabel
             = tvc { tvc_var = Just val, tvc_comp = Just gt }
         addLine tvc [pdx| $label < $val |] | label == vallabel
