@@ -437,7 +437,6 @@ data ScriptMessage
     | MsgReduceFocusCompletionCost {scriptMessageAmt :: Double}
     | MsgFocusLink {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgFocusNamed {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
-    | MsgAddMioSize {scriptMessageAmt :: Double}
     | MsgSetDivisionTemplateLock {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
     | MsgClearDivisionTemplateCap {scriptMessageWhat :: Text}
     | MsgCompleteNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
@@ -478,9 +477,6 @@ data ScriptMessage
     | MsgModifierYesNo {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgModifierVar {scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgCustomModifierTooltip {scriptMessageLoc :: Text}
-    | MsgAddCompliance {scriptMessageAmt :: Double}
-    | MsgAddResearchSlot {scriptMessageAmt :: Double}
-    | MsgAddResistance {scriptMessageAmt :: Double}
     | MsgAddThreat {scriptMessageAmt :: Double}
     | MsgSaveEventTargetAs {scriptMessageName :: Text}
     | MsgSaveGlobalEventTargetAs {scriptMessageName :: Text}
@@ -488,8 +484,6 @@ data ScriptMessage
     | MsgDropCosmeticTag
     | MsgSetFactionLeader
     | MsgSetMajor {scriptMessageYn :: Bool}
-    | MsgSetCompliance {scriptMessageAmt :: Double}
-    | MsgSetResistance {scriptMessageAmt :: Double}
     | MsgSurrenderProgressVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgVariableTooltip { scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgSetVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
@@ -2573,12 +2567,6 @@ instance RenderMessage Script ScriptMessage where
                 , " -->"
                 , toMessage (iquotes _loc)
                 ]
-        MsgAddMioSize {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage $ templateColor (colourNum True _amt)
-                , plural _amt " size" " sizes"
-                ]
         MsgSetDivisionTemplateLock {scriptMessageWhat = _what, scriptMessageYn = _yn}
             -> mconcat
                 [ toMessage (ifThenElseT _yn "Disable" "Enable")
@@ -2870,23 +2858,6 @@ instance RenderMessage Script ScriptMessage where
         -- what the modifiers around it come to, so it is given as it stands.
         MsgCustomModifierTooltip {scriptMessageLoc = _what}
             -> _what
-        MsgAddCompliance {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Compliance:"
-                , toMessage $ templateColor (colourPcSign True _amt)
-                ]
-        MsgAddResearchSlot {scriptMessageAmt = _amt}
-            -> mconcat
-                [ gainOrLose _amt
-                , " "
-                , toMessage $ templateColor (colourNum True _amt)
-                , plural _amt " research slot" " research slots"
-                ]
-        MsgAddResistance {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Resistance: "
-                , toMessage $ templateColor (colourPcSign False _amt)
-                ]
         MsgAddThreat {scriptMessageAmt = _amt}
             -> mconcat
                 [ "{{icon|world tension|1}} is "
@@ -3001,16 +2972,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Our country will "
                 , toMessage (ifThenElseT _yn "receive" "lose")
                 , " default major status in the world."
-                ]
-        MsgSetCompliance {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set compliance to "
-                , toMessage (bold (plainPcMin _amt))
-                ]
-        MsgSetResistance {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set resistance to "
-                , toMessage (bold (plainPcMin _amt))
                 ]
         MsgSurrenderProgressVar  {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat

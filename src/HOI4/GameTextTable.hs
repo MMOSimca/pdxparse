@@ -556,16 +556,37 @@ gameTextTable = HM.fromList
             (sentence "TRIGGER_HAS_NOT_AUTONOMY_STATE" named))
       -- Effects that take nothing to say what they do, or only a yes or a no.
       -- An agency made with a name of its own keeps our message, which gives
-      -- the name. Left to our own messages: add_research_slot, which the game
-      -- writes "Research Slot" of however many; add_to_faction and
-      -- remove_from_faction, whose game text does not say whose faction;
-      -- add_mio_size, whose game text does not say what the size is of; and
-      -- set_unit_organization, whose game text leaves out that the share is of
-      -- what the unit has.
+      -- the name. Left to our own messages: add_to_faction and
+      -- remove_from_faction, whose game text does not say whose faction, which
+      -- the wiki's own pages mostly do; and set_unit_organization, whose game
+      -- text leaves out that the share is of what the unit has.
     , ("promote_leader", readAs ReadAlways $ effect "EFFECT_PROMOTE_LEADER" [])
     , ("demote_leader", readAs ReadAlways $ effect "EFFECT_DEMOTE_LEADER" [])
     , ("create_intelligence_agency", entry $ effect "EFFECT_CREATE_INTELLIGENCE_AGENCY" [])
     , ("set_demilitarized_zone", readAs ReadYesNo $ Toggle (Fixed (sentence "EFFECT_DEMILITARIZED_ZONE" [])) (Fixed (sentence "EFFECT_NOT_DEMILITARIZED_ZONE" [])))
+      -- Effects whose game text says less than a sentence of ours would, taken
+      -- all the same because the wiki's hand-written focus pages use the game's
+      -- words for them: a research slot, an organization's size, and a state's
+      -- compliance and resistance. The game writes the share into the last
+      -- four itself before its text is filled in, so the format is ours: a
+      -- change signed, to one place, and coloured by whether it is good news
+      -- for the occupier.
+    , ("add_research_slot", readAs ReadNumber $ effect "EFFECT_ADD_RESEARCH_SLOT" [("COUNT", SlotNumber)])
+    , ("add_mio_size", readAs ReadNumber $ Plain (ByNumber
+            [(1, sentence "EFFECT_MIO_ADD_SIZE_SINGULAR" amount)]
+            (sentence "EFFECT_MIO_ADD_SIZE_PLURAL" amount)))
+    , ("add_compliance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_ADD_COMPLIANCE" [("VALUE", SlotNumber)]
+            "Compliance: $VALUE$." "Compliance: $VALUE|+=1%%$."
+            "The game writes the share into its text already formatted, which leaves the placeholder no format to go by.")))
+    , ("add_resistance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_ADD_RESISTANCE" [("VALUE", SlotNumber)]
+            "Resistance: $VALUE$." "Resistance: $VALUE|-=1%%$."
+            "The game writes the share into its text already formatted, which leaves the placeholder no format to go by.")))
+    , ("set_compliance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_SET_COMPLIANCE" [("VALUE", SlotNumber)]
+            "Set Compliance: $VALUE|H$." "Set Compliance: $VALUE|H0%%$."
+            "The game writes the share into its text with its percent sign already on.")))
+    , ("set_resistance", readAs ReadNumber $ Plain (Fixed (corrected "EFFECT_SET_RESISTANCE" [("VALUE", SlotNumber)]
+            "Set Resistance: $VALUE|H$." "Set Resistance: $VALUE|H0%%$."
+            "The game writes the share into its text with its percent sign already on.")))
       -- A leader taken prisoner, by the country named.
     , ("capture_by", readAs ReadCountry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
       -- The shine a focus is drawn with in the tree.

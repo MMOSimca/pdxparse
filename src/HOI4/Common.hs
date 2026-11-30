@@ -332,16 +332,10 @@ handlersRhsIrrelevant = Tr.fromList
 -- | Handlers for numeric statements
 handlersNumeric :: Monad m => Trie (StatementHandler m)
 handlersNumeric = Tr.fromList
-        [("add_compliance"                   , numeric MsgAddCompliance)
-        ,("add_research_slot"                , numeric MsgAddResearchSlot)
-        ,("add_resistance"                   , numeric MsgAddResistance)
-        ,("add_threat"                       , numeric MsgAddThreat)
+        [("add_threat"                       , numeric MsgAddThreat)
         ,("reset_province_name"              , withProvince MsgResetProvinceName)
-        ,("set_compliance"                   , numeric MsgSetCompliance)
-        ,("set_resistance"                   , numeric MsgSetResistance)
         ,("add_faction_initiative"           , numeric MsgAddFactionInitiative)
         ,("add_faction_influence_ratio"      , numericOrVar MsgAddFactionInfluenceRatio MsgAddFactionInfluenceRatioVar)
-        ,("add_mio_size"                     , numeric MsgAddMioSize)
         ,("controls_province"                , withProvince MsgControlsProvince)
         ,("random_select_amount"             , numeric MsgRandomSelectAmount)
         ,("harm_operative_leader"            , numeric MsgHarmOperativeLeader)
