@@ -14,6 +14,7 @@ module HOI4.Handlers.Characters (
     ,   setCharacterName
     ,   removeAdvisorRole
     ,   withCharacter
+    ,   tabledCharacter
     ,   addAdvisorRole
     ,   addLeaderRole
     ,   createLeader
@@ -52,7 +53,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
-import HOI4.Handlers.Generic (parseTA, taTypeFlag, textAtom, TextAtom (..), withBool, withFlag, withLocAtom, withLookupAtom)
+import HOI4.Handlers.Generic (parseTA, taTypeFlag, textAtom, TextAtom (..), withBool, withFlag, tabledLookupAtom, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
 
@@ -173,6 +174,12 @@ removeAdvisorRole stmt = preStatement stmt
 
 withCharacter :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 withCharacter = withLookupAtom getCharacterName
+
+-- | As 'withCharacter', for a statement the game-text table words. The game
+-- picks the name out in colour, which a name put in the wiki's way is not, so
+-- it goes in already in bold.
+tabledCharacter :: Monad m => StatementHandler m
+tabledCharacter = tabledLookupAtom (fmap (\name -> "'''" <> name <> "'''") . getCharacterName)
 
 addAdvisorRole :: Monad m => StatementHandler m
 addAdvisorRole stmt@[pdx| %_ = @scr |] = do

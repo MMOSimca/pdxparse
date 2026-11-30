@@ -20,6 +20,7 @@ module HOI4.Handlers.Modifiers (
     ,   ppDynModBox
     ,   removeDynamicModifier
     ,   projectInBlock
+    ,   tabledProjectInBlock
     ,   specialProjectScope
     ,   stripProjectPrefix
     ,   hasDynamicModifier
@@ -52,7 +53,7 @@ import HOI4.ModifierTable (modifiersTable)
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (compoundMessage, msgToPP, plainLine, preStatement, tooltipText, underLast)
-import HOI4.Handlers.GameText (facts, ownLines, ownOr)
+import HOI4.Handlers.GameText (facts, ownLines, ownOr, ownOrScript)
 import HOI4.Handlers.Generic (numericLoc, textAtom, withLocAtom, withLocAtom')
 import HOI4.Handlers.Research (masteryGainModifier)
 
@@ -478,6 +479,19 @@ projectInBlock msg stmt@[pdx| %_ = @scr |] =
         Just proj -> withLocAtom' msg stripProjectPrefix proj
         _ -> preStatement stmt
 projectInBlock msg stmt = withLocAtom' msg stripProjectPrefix stmt
+
+-- | As 'projectInBlock', for a statement the game-text table words.
+tabledProjectInBlock :: Monad m => StatementHandler m
+tabledProjectInBlock stmt = case stmt of
+    [pdx| %_ = @scr |] -> case fst (extractStmt (matchLhsText "project") scr) of
+        Just [pdx| %_ = ?key |] -> named key
+        _ -> preStatement stmt
+    [pdx| %_ = ?key |] -> named key
+    _ -> preStatement stmt
+    where
+        named key = do
+            loc <- getGameL10n (stripProjectPrefix key)
+            ownOrScript stmt (facts [(SlotName, LocText loc)]) Nothing
 
 -- | Script names a special project with a @sp:@ in front of it, where the name
 -- itself is localized under the key without it.

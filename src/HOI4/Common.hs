@@ -334,7 +334,6 @@ handlersNumeric :: Monad m => Trie (StatementHandler m)
 handlersNumeric = Tr.fromList
         [("add_threat"                       , numeric MsgAddThreat)
         ,("reset_province_name"              , withProvince MsgResetProvinceName)
-        ,("add_faction_initiative"           , numeric MsgAddFactionInitiative)
         ,("add_faction_influence_ratio"      , numericOrVar MsgAddFactionInfluenceRatio MsgAddFactionInfluenceRatioVar)
         ,("controls_province"                , withProvince MsgControlsProvince)
         ,("random_select_amount"             , numeric MsgRandomSelectAmount)
@@ -827,7 +826,7 @@ handlersSpecialComplex = Tr.fromList
         ,("compare_autonomy_state"       , compareAutonomyState)
         ,("create_ship"                  , createShip)
         ,("create_railway_gun"           , createRailwayGun)
-        ,("complete_special_project"     , projectInBlock MsgCompleteSpecialProject)
+        ,("complete_special_project"     , tabledProjectInBlock)
         ,("set_division_force_allow_recruiting" , setDivisionForceAllowRecruiting)
         ,("add_mines"                    , addMines)
         ,("collection_size"              , collectionSize)
@@ -906,11 +905,11 @@ handlersSpecialComplex = Tr.fromList
         ,("export_to_variable"           , exportVariable)
 
         -- Decisions
-        ,("activate_decision"            , locandid MsgActivateDecision)
-        ,("remove_decision"              , locandid MsgRemoveDecision)
+        ,("activate_decision"            , tabledLocAndId)
+        ,("remove_decision"              , tabledLocAndId)
         ,("remove_decision_on_cooldown"  , locandid MsgRemoveDecisionOnCooldown)
         ,("activate_mission"             , locandid MsgActivateMission)
-        ,("remove_mission"               , locandid MsgRemoveMission)
+        ,("remove_mission"               , tabledLocAndId)
         ,("has_active_mission"           , locandid MsgHasActiveMission)
         ,("activate_targeted_decision"   , textAtomKey "target" "decision" MsgActivateTargetedDecision flagMaybeText)
         ,("remove_targeted_decision"     , textAtomKey "target" "decision" MsgRemoveTargetedDecision flagMaybeText)
@@ -994,7 +993,7 @@ handlersMisc = Tr.fromList
         ,("remove_trait"        , handleTrait False)
         ,("diplomatic_relation" , diplomaticRelation)
         ,("give_resource_rights" , giveResourceRights)
-        ,("has_character"       , withCharacter MsgHasCharacter)
+        ,("has_character"       , tabledCharacter)
         ,("retire_character"    , withCharacter MsgRetireCharacter)
         ,("has_dlc"             , hasDlc)
         ,("has_wargoal_against" , hasWarGoalAgainst)
@@ -1134,6 +1133,10 @@ negationSupport stmt = case stmt of
         -- compared with @=@, or held in a variable, is not in the game's words,
         -- and is denied as its handler wrote it.
         comparesNumber Compare {} = case stmt of
+            -- An opinion is compared in the game's words however it is
+            -- written, an @=@ being taken for "at least".
+            Statement (GenericLhs l _) OpEq (CompoundRhs body)
+                | T.toLower l == "has_opinion" -> any givesValue body
             Statement _ OpEq (CompoundRhs body) -> case filter (not . equates) body of
                 [one] -> comparesOutright one
                 _ -> False
@@ -1143,6 +1146,9 @@ negationSupport stmt = case stmt of
         comparesOutright _ = False
         equates (Statement _ op _) = op == OpEq
         equates _ = True
+        givesValue (Statement (GenericLhs l _) _ rhs) =
+            T.toLower l == "value" && isJust (floatRhs rhs :: Maybe Double)
+        givesValue _ = False
 
 -- | The @any_@ and @all_@ scopes that go over the same things, each way round.
 -- Denied, one comes to the other with its conditions denied. A scope going over

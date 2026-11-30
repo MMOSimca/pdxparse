@@ -44,14 +44,17 @@ import qualified Doc -- everything
 import MessageTools (plural, iquotes, typewriterText, colourNumSign)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
+import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import HOI4.Localization
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Messages -- everything
 import HOI4.Templates
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, statedFrom, tooltipText, underLast)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
 import HOI4.Handlers.Generic (textAtom, withFlag)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
@@ -115,16 +118,20 @@ data HasOpinion = HasOpinion
         ,   hop_value :: Maybe Double
         ,   hop_valuevar :: Maybe Text
         ,   hop_ltgt :: Text
+        ,   hop_compare :: Comparison
         }
 
 newHasOpinion :: HasOpinion
-newHasOpinion = HasOpinion Nothing Nothing Nothing undefined
+newHasOpinion = HasOpinion Nothing Nothing Nothing "at least" More
 
+-- | Handler for @has_opinion@. An opinion given outright is written in the
+-- game's words; one held in a variable, which the game has no words for, in
+-- the message given.
 hasOpinion :: forall m. Monad m =>
     (Text -> Text -> Text -> ScriptMessage) ->
     StatementHandler m
 hasOpinion msg stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_hasOpinion (foldl' addLine newHasOpinion scr)
+    = pp_hasOpinion (foldl' addLine newHasOpinion scr)
     where
         addLine :: HasOpinion -> GenericStatement -> HasOpinion
         addLine hop [pdx| target = ?target |] = hop { hop_target = Just target }
@@ -133,23 +140,27 @@ hasOpinion msg stmt@[pdx| %_ = @scr |]
         -- number exactly outside an AI weight (see 'equalityWord'): the
         -- game's only words for an opinion are "at least" and "at most", and
         -- its own script writes ladders of them (25, 100, 150) with an @=@.
-        addLine hop [pdx| value = !val |] = hop { hop_value = Just val, hop_ltgt = "at least" }
-        addLine hop [pdx| value > !val |] = hop { hop_value = Just val, hop_ltgt = "more than" }
-        addLine hop [pdx| value < !val |] = hop { hop_value = Just val, hop_ltgt = "less than" }
-        addLine hop [pdx| value = $val |] = hop { hop_valuevar = Just val, hop_ltgt = "at least" }
-        addLine hop [pdx| value > $val |] = hop { hop_valuevar = Just val, hop_ltgt = "more than" }
-        addLine hop [pdx| value < $val |] = hop { hop_valuevar = Just val, hop_ltgt = "less than" }
+        addLine hop [pdx| value = !val |] = (atLeast hop) { hop_value = Just val }
+        addLine hop [pdx| value > !val |] = (atLeast hop) { hop_value = Just val, hop_ltgt = "more than" }
+        addLine hop [pdx| value < !val |] = (atMost hop) { hop_value = Just val }
+        addLine hop [pdx| value = $val |] = (atLeast hop) { hop_valuevar = Just val }
+        addLine hop [pdx| value > $val |] = (atLeast hop) { hop_valuevar = Just val, hop_ltgt = "more than" }
+        addLine hop [pdx| value < $val |] = (atMost hop) { hop_valuevar = Just val }
         addLine hop _ = warn (UnknownSection "has_opinion" stmt) hop
-        pp_hasOpinion :: HasOpinion -> PPT m ScriptMessage
-        pp_hasOpinion hop = case (hop_target hop, hop_value hop, hop_valuevar hop, hop_ltgt hop) of
-            (Just target, Just value, _, ltgt) -> do
+        atLeast hop = hop { hop_ltgt = "at least", hop_compare = More }
+        atMost hop = hop { hop_ltgt = "less than", hop_compare = Less }
+        pp_hasOpinion :: HasOpinion -> PPT m Lines
+        pp_hasOpinion hop = case (hop_target hop, hop_value hop, hop_valuevar hop) of
+            (Just target, Just value, _) -> do
                 target_flag <- flagText (Just HOI4Country) target
                 let valuet = templateColor' (colourNumSign True value)
-                return (msg valuet target_flag ltgt)
-            (Just target, _, Just valuet, ltgt) -> do
+                    fc = (facts [(SlotCountry, LocWiki target_flag), (SlotNumber, LocNum value)])
+                            { fcCompare = Just (hop_compare hop) }
+                ownOr stmt fc (msg valuet target_flag (hop_ltgt hop))
+            (Just target, _, Just valuet) -> do
                 target_flag <- flagText (Just HOI4Country) target
-                return (msg valuet target_flag ltgt)
-            _ -> return (preMessage stmt)
+                msgToPP (msg valuet target_flag (hop_ltgt hop))
+            _ -> preStatement stmt
 hasOpinion _ stmt = preStatement stmt
 
 ----------------------------------

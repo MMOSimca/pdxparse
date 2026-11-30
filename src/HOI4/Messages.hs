@@ -450,7 +450,6 @@ data ScriptMessage
     | MsgSetCapital {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgSetCharacterName {scriptMessageWhat :: Text}
     | MsgSetCharacterNameType {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgHasCharacter {scriptMessageWho :: Text}
     | MsgRetireCharacter {scriptMessageWho :: Text}
     | MsgSetPopularity {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgSetPopularityVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
@@ -520,10 +519,7 @@ data ScriptMessage
     | MsgRoundTempVariable { scriptMessageVar :: Text }
     | MsgClearVariable { scriptMessageVar :: Text }
     | MsgHasVariable { scriptMessageVar :: Text }
-    | MsgActivateDecision { scriptMessageLoc :: Text, scriptMessageKey :: Text }
-    | MsgRemoveDecision { scriptMessageLoc :: Text, scriptMessageKey :: Text }
     | MsgActivateMission { scriptMessageLoc :: Text, scriptMessageKey :: Text }
-    | MsgRemoveMission { scriptMessageLoc :: Text, scriptMessageKey :: Text }
     | MsgHasActiveMission { scriptMessageLoc :: Text, scriptMessageKey :: Text }
     | MsgActivateTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
     | MsgRemoveTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
@@ -723,7 +719,6 @@ data ScriptMessage
     | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
     | MsgClearGlobalEventTarget {scriptMessageWhat :: Text}
-    | MsgAddFactionInitiative {scriptMessageAmt :: Double}
     | MsgAddFactionInfluenceRatio {scriptMessageAmt :: Double}
     | MsgRandomSelectAmount {scriptMessageAmt :: Double}
     | MsgSetTruce {scriptMessageWho :: Text, scriptMessageDays :: Double}
@@ -778,7 +773,6 @@ data ScriptMessage
     | MsgAddFactionGoal {scriptMessageWhat :: Text}
     | MsgSetFactionManifest {scriptMessageWhat :: Text}
     | MsgSetOccupationLawWhereAvailable {scriptMessageWhat :: Text}
-    | MsgCompleteSpecialProject {scriptMessageWhat :: Text}
     | MsgSpecialProjectScope {scriptMessageWhat :: Text}
     | MsgNumDivisionsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDifficulty {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
@@ -2692,11 +2686,6 @@ instance RenderMessage Script ScriptMessage where
         -- The name is set in bold so that it reads as a name wherever the
         -- sentence is used, including where a condition is read on from a
         -- heading and everything else about it is lowered to suit.
-        MsgHasCharacter {scriptMessageWho = _who}
-            -> mconcat
-                [ toMessage (bold (Doc.strictText _who))
-                , " is active in this country"
-                ]
         MsgRetireCharacter {scriptMessageWho = _who}
             -> mconcat
                 [ "Retire "
@@ -3241,33 +3230,9 @@ instance RenderMessage Script ScriptMessage where
                 [ "Has variable "
                 , typewriterText _var
                 ]
-        MsgActivateDecision { scriptMessageLoc = _loc, scriptMessageKey = _key }
-            -> mconcat
-                [ "Activate Decision: "
-                , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "-->"
-                ]
-        MsgRemoveDecision { scriptMessageLoc = _loc, scriptMessageKey = _key }
-            -> mconcat
-                [ "Remove Decision: "
-                , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "-->"
-                ]
         MsgActivateMission { scriptMessageLoc = _loc, scriptMessageKey = _key }
             -> mconcat
                 [ "Activate Mission: "
-                , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "-->"
-                ]
-        MsgRemoveMission { scriptMessageLoc = _loc, scriptMessageKey = _key }
-            -> mconcat
-                [ "Remove Mission: "
                 , toMessage (iquotes _loc)
                 , "<!--"
                 , _key
@@ -4682,12 +4647,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Clear the global event target "
                 , typewriterText _what
                 ]
-        MsgAddFactionInitiative {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "The faction gains "
-                , toMessage (bold (plainNumMin _amt))
-                , " Faction Initiative"
-                ]
         MsgAddFactionInfluenceRatio {scriptMessageAmt = _amt}
             -> mconcat
                 [ "Add "
@@ -5038,11 +4997,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Set the occupation law to "
                 , toMessage (italic (Doc.strictText _what))
                 , " wherever it is available"
-                ]
-        MsgCompleteSpecialProject {scriptMessageWhat = _what}
-            -> mconcat
-                [ "Complete special project "
-                , toMessage (iquotes _what)
                 ]
         MsgSpecialProjectScope {scriptMessageWhat = _what}
             -> mconcat

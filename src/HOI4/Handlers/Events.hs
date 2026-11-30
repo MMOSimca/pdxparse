@@ -15,6 +15,7 @@ module HOI4.Handlers.Events (
     ,   loadFocusTree
     ,   addHistoryEntry
     ,   locandid
+    ,   tabledLocAndId
     ,   unlockDecisionTooltip
     ,   reduceFocusCompletionCost
     ) where
@@ -311,16 +312,29 @@ addHistoryEntry stmt = preStatement stmt
 locandid :: Monad m =>
     (Text -> Text -> ScriptMessage) -> StatementHandler m
 locandid msg [pdx| %_ = ?key |] = do
-    -- The name is the other decision's: its FROM is that decision's own
-    -- target, and it is drawn for whoever the script in hand works it for --
-    -- the current scope.
-    decs <- getDecisions
-    mthis <- getThisIdent
-    loc <- withRootIdent mthis $
-        withFromIdent (decTargetIdent =<< HM.lookup key decs) $
-            getGameL10n key
+    loc <- decisionName key
     msgToPP $ msg loc key
 locandid _ stmt = preStatement stmt
+
+-- | As 'locandid', for a statement the game-text table words: the name goes
+-- into the game's wording with the key behind it for whoever edits the page.
+tabledLocAndId :: Monad m => StatementHandler m
+tabledLocAndId stmt@[pdx| %_ = ?key |] = do
+    loc <- decisionName key
+    let shown = Doc.doc2text (iquotes loc) <> "<!--" <> key <> "-->"
+    ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
+tabledLocAndId stmt = preStatement stmt
+
+-- | The name of a decision or mission another piece of script names. The name
+-- is that decision's own: its FROM is that decision's target, and it is drawn
+-- for whoever the script in hand works it for -- the current scope.
+decisionName :: Monad m => Text -> PPT m Text
+decisionName key = do
+    decs <- getDecisions
+    mthis <- getThisIdent
+    withRootIdent mthis $
+        withFromIdent (decTargetIdent =<< HM.lookup key decs) $
+            getGameL10n key
 
 -- unlock decision tooltip
 

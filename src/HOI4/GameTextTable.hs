@@ -599,6 +599,27 @@ gameTextTable = HM.fromList
                 { gameSays = "$COUNTRY|UY$ leaves $FACTION|Y$."
                 , weSay = "$COUNTRY|UY$ leaves $FACTION$'s faction." })
             (sentence "EFFECT_REMOVE_FROM_FACTION" country)))
+      -- An opinion of a country. The game has words for two things only, an
+      -- opinion of at least a number and one of at most it, and takes whatever
+      -- is not written with a @<@ for the first, an @=@ included; under a NOT
+      -- it says the other of the two.
+    , ("has_opinion", entry $ Compare
+            { wMore = Fixed (opinion "TRIGGER_HAS_OPINION_AT_LEAST")
+            , wLess = Fixed (opinion "TRIGGER_HAS_OPINION_AT_MOST")
+            , wAtLeast = Just (Fixed (opinion "TRIGGER_HAS_OPINION_AT_LEAST"))
+            , wAtMost = Just (Fixed (opinion "TRIGGER_HAS_OPINION_AT_MOST")) })
+      -- A character, by the name the handler looks up.
+    , ("has_character", entry $ polar
+            (sentence "TRIGGER_HAS_CHARACTER" named)
+            (sentence "TRIGGER_NOT_HAS_CHARACTER" named))
+      -- Decisions and missions, named with their key behind them for whoever
+      -- edits the page, and a special project named in a block.
+    , ("activate_decision", entry $ effect "EFFECT_ACTIVATE_DECISION" named)
+    , ("remove_decision", entry $ effect "EFFECT_REMOVE_DECISION" named)
+    , ("remove_mission", entry $ effect "EFFECT_REMOVE_MISSION" named)
+    , ("complete_special_project", entry $ effect "EFFECT_COMPLETE_SPECIAL_PROJECT" [("PROJECT", SlotName)])
+      -- The game names the faction where it can, which a wiki page cannot.
+    , ("add_faction_initiative", readAs ReadNumber $ effect "ADD_FACTION_INITIATIVE_EFFECT_NO_FACTION" [("AMOUNT", SlotNumber)])
       -- Effects whose game text says less than a sentence of ours would, taken
       -- all the same because the wiki's hand-written focus pages use the game's
       -- words for them: a research slot, an organization's size, and a state's
@@ -785,6 +806,7 @@ gameTextTable = HM.fromList
         namedBy placeholder holds fails =
             polar (sentence holds [(placeholder, SlotName)]) (sentence fails [(placeholder, SlotName)])
         amount = [("VAL", SlotNumber)]
+        opinion key = sentence key [("COUNTRY", SlotCountry), ("VALUE", SlotNumber)]
         statAmount key word term = (sentence key amount) { sIcons = [(word, term)] }
         -- The game spells Marshal with two Ls.
         misspelt key gameText ours = override key [] Corrected { gameSays = gameText, weSay = ours }

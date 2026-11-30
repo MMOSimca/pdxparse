@@ -19,7 +19,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * {{flag|France}}<!-- FRA -->: Exists
 * Owns {{state|1}}
 * Is not a puppet
-* Has opinion of {{flag|France}} of at least {{icon|opinion}} {{green|+25}}
+* Opinion of {{flag|France}} at least '''25'''
+* Opinion of {{flag|France}} at least '''−10'''
 * Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set Is set to 1.
 * {{flag|France}} has exactly '''50%''' of the number divisions than current scope's
 * Game rule {{flag|German Reich}} is set to the option <tt>DEFAULT</tt>
@@ -38,6 +39,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Gain Base {{icon|Stability|1}}: {{green|+5.00%}}
 * Gain {{green|1}} Research Slot
 * {{flag|France}}<!-- FRA --> joins faction
+* Activate decision: ''“Build the Bridge”''<!--fixture_build_bridge-->
+* Faction gets '''2''' initiative points
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
 :* Will no longer be a demilitarized zone
@@ -50,7 +53,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 ::* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 ::* One random owned state: Local Population: {{green|+1000}}
 ::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
-::* Activate Decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
+::* Activate decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
 :* Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
 * The bridge will stand for a century.
 | trigger = always
@@ -74,7 +77,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 :* One random owned state: Local Population: {{green|+1000}}
 :* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
-:* Activate Decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
+:* Activate decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
 * One of the following at random:
 :* 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
 {{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
@@ -112,7 +115,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 * One random owned state: Local Population: {{green|+1000}}
 * FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
-* Activate Decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
+* Activate decision: ''“Drain the Marsh”''<!--fixture_drain_marsh-->
 }}
 | collapse = no
 }}

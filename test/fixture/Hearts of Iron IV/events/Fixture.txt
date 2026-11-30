@@ -19,6 +19,7 @@ country_event = {
 		owns_state = 1
 		is_puppet = no
 		has_opinion = { target = FRA value = 25 }
+		NOT = { has_opinion = { target = FRA value < -10 } }
 		has_country_flag = { flag = fixture_engineers_sent value = 1 }
 		strength_ratio = { tag = FRA ratio = 0.5 }
 		has_game_rule = { rule = FIXTURE_AI_BEHAVIOR option = DEFAULT }
@@ -60,6 +61,8 @@ country_event = {
 		add_stability = 0.05
 		add_research_slot = 1
 		add_to_faction = FRA
+		activate_decision = fixture_build_bridge
+		add_faction_initiative = 2
 		1 = {
 			add_building_construction = {
 				type = infrastructure
