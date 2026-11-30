@@ -119,6 +119,11 @@ data Override
             -- ^ What is written for a key the game uses and ships no text for,
             -- so that in the game the key itself is what shows.
         }
+    | Ours
+        {   weSay :: Text
+            -- ^ What is written for a statement with no key of the game's
+            -- behind it at all: the sentence has none, and its words are ours.
+        }
     deriving (Show)
 
 -- | Which of several keys a statement is written with, where the game words it
@@ -280,7 +285,7 @@ gameTextTable = HM.fromList
     , ("has_country_flag", entry $ flag "TRIGGER_COUNTRY_FLAG_SET" "TRIGGER_COUNTRY_FLAG_NOT_SET")
     , ("has_global_flag", entry $ flag "TRIGGER_GLOBAL_FLAG_SET" "TRIGGER_GLOBAL_FLAG_NOT_SET")
     , ("has_state_flag", entry $ flag "TRIGGER_STATE_FLAG_SET" "TRIGGER_STATE_FLAG_NOT_SET")
-      -- Conditions written yes or no. Left to our own messages: is_ai,
+      -- Conditions written yes or no. Worded by us alone, further down: is_ai,
       -- is_country_leader, is_border_conflict, is_demilitarized_zone,
       -- and has_border_war, whose game text names the scope, which a
       -- yes or no cannot fill; advisor_can_be_fired, whose text starts with the
@@ -754,9 +759,57 @@ gameTextTable = HM.fromList
                 , weSay = "thousand casualties inflicted by $OPPONENT|H$" })
             [])
     , ("non_damaged_building_level", entry $ amountOf SlotNumber (sentence "NON_DAMAGED_TYPE" [("TYPE", SlotName)]) [])
+      -- Statements worded by us alone, with no key of the game's behind them:
+      -- ones the game has no words for, and ones whose game text a wiki page
+      -- cannot use because it names the scope, or says less than the reader
+      -- needs -- that an advisor is hired, that an army is a single one. They
+      -- stand here so that the same readers read them as read everything else.
+      -- Conditions written yes or no:
+    , ("is_ai", readAs ReadYesNo $ oursYesNo "Is AI-controlled" "Is player-controlled")
+    , ("advisor_can_be_fired", readAs ReadYesNo $ oursYesNo "May be dismissed from their advisor post" "May ''not'' be dismissed from their advisor post")
+    , ("is_leading_army", readAs ReadYesNo $ oursYesNo "Is leading a single army" "Is ''not'' leading a single army")
+    , ("is_political_advisor", readAs ReadYesNo $ oursYesNo "Is hired as a political advisor" "Is ''not'' hired as a political advisor")
+    , ("is_army_chief", readAs ReadYesNo $ oursYesNo "Is hired as an army chief" "Is ''not'' hired as an army chief")
+    , ("is_air_chief", readAs ReadYesNo $ oursYesNo "Is hired as an air chief" "Is ''not'' hired as an air chief")
+    , ("is_dynamic_country", readAs ReadYesNo $ oursYesNo "Is a dynamically created country" "Is ''not'' a dynamically created country")
+    , ("is_border_conflict", readAs ReadYesNo $ oursYesNo "Is in a border conflict" "Is ''not'' in a border conflict")
+    , ("has_border_war", readAs ReadYesNo $ oursYesNo "Is in a border war" "Is ''not'' in a border war")
+    , ("is_country_leader", readAs ReadYesNo $ oursYesNo "Is the country leader" "Is ''not'' the country leader")
+    , ("is_demilitarized_zone", readAs ReadYesNo $ oursYesNo "Is a demilitarized zone" "Is ''not'' a demilitarized zone")
+    , ("is_island_state", readAs ReadYesNo $ oursYesNo "Is an island state" "Is ''not'' an island state")
+    , ("is_in_home_area", readAs ReadYesNo $ oursYesNo "Has a direct land connection to the owner's capital" "Does ''not'' have a direct land connection to the owner's capital")
+    , ("is_locked", readAs ReadYesNo $ oursYesNo "The template is locked" "The template is ''not'' locked")
+    , ("is_tutorial", readAs ReadYesNo $ oursYesNo "The tutorial is running" "The tutorial is ''not'' running")
+    , ("is_debug", readAs ReadYesNo $ oursYesNo "The game is running in debug mode" "The game is not running in debug mode")
+    , ("is_historical_focus_on", readAs ReadYesNo $ oursYesNo "Historical Focus is '''on'''" "Historical Focus is '''off'''")
+      -- Effects that turn something on or off:
+    , ("set_border_war", readAs ReadYesNo $ Toggle (Fixed (ours "Starts a border war" [])) (Fixed (ours "Ends the border war" [])))
+    , ("set_faction_military_unlocked", readAs ReadYesNo $ Toggle (Fixed (ours "The faction may change its research section" [])) (Fixed (ours "The faction may ''not'' change its research section" [])))
+    , ("set_major", readAs ReadYesNo $ Toggle (Fixed (ours "Our country will receive default major status in the world" [])) (Fixed (ours "Our country will lose default major status in the world" [])))
+      -- Effects that take nothing to say what they do:
+    , ("drop_cosmetic_tag", readAs ReadAlways $ Plain (Fixed (ours "Remove cosmetic tag" [])))
+    , ("kill_country_leader", readAs ReadAlways $ Plain (Fixed (ours "Kill the current country leader" [])))
+    , ("retire_country_leader", readAs ReadAlways $ Plain (Fixed (ours "Retire the current country leader" [])))
+    , ("reserve_dynamic_country", readAs ReadAlways $ Plain (Fixed (ours "Keep this country in play rather than letting the game do away with it" [])))
+    , ("remove_unit_leader_role", readAs ReadAlways $ Plain (Fixed (ours "Stops serving as a unit leader" [])))
+      -- Effects that take a number:
+    , ("random_select_amount", readAs ReadNumber $ Plain (Fixed (ours "Only $VAL|H$ of them, picked at random" amount)))
+    , ("harm_operative_leader", readAs ReadNumber $ Plain (Fixed (ours "The operative is harmed by $VAL|H$" amount)))
+      -- Conditions on a country named in them, and effects on one:
+    , ("has_border_war_with", readAs ReadCountry $ polar (ours "Has border war with $COUNTRY$" country) (ours "Does ''not'' have border war with $COUNTRY$" country))
+    , ("has_annex_war_goal", readAs ReadCountry $ polar (ours "Has an annexation wargoal on $COUNTRY$" country) (ours "Does ''not'' have an annexation wargoal on $COUNTRY$" country))
+    , ("captured_by", readAs ReadCountry $ polar (ours "Is a prisoner of $COUNTRY$" country) (ours "Is ''not'' a prisoner of $COUNTRY$" country))
+    , ("is_lend_leasing", readAs ReadCountry $ polar (ours "Is lend-leasing to $COUNTRY$" country) (ours "Is ''not'' lend-leasing to $COUNTRY$" country))
+    , ("change_tag_from", readAs ReadCountry $ Plain (Fixed (ours "Country becomes $COUNTRY$" country)))
+    , ("end_puppet", readAs ReadCountry $ Plain (Fixed (ours "$COUNTRY$ stops being our puppet" country)))
+    , ("copy_tag", readAs ReadCountry $ Plain (Fixed (ours "Take on the appearance of $COUNTRY$" country)))
+    , ("add_nationality", readAs ReadCountry $ Plain (Fixed (ours "Operative gains $COUNTRY$ nationality" country)))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        -- A sentence of our own, with no key of the game's behind it.
+        ours text binds = (sentence "" binds) { sFix = Just Ours { weSay = text } }
+        oursYesNo holds fails = polar (ours holds []) (ours fails [])
         effect key binds = Plain (Fixed (sentence key binds))
         label key = sentence key []
         -- A number compared in a line the game makes up of several keys: its

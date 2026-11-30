@@ -314,15 +314,10 @@ ownHandlers =
 handlersRhsIrrelevant :: Monad m => Trie (StatementHandler m)
 handlersRhsIrrelevant = Tr.fromList
         [("dismantle_faction"       , rhsYesOrScope MsgDismantleFaction)
-        ,("drop_cosmetic_tag"       , rhsAlwaysYes MsgDropCosmeticTag)
-        ,("kill_country_leader"     , rhsAlwaysYes MsgKillCountryLeader)
         ,("leave_faction"           , rhsYesOrScope MsgLeaveFaction)
-        ,("reserve_dynamic_country" , rhsAlwaysYes MsgReserveDynamicCountry)
         ,("retire"                  , rhsYesOrScope MsgRetire)
-        ,("retire_country_leader"   , rhsAlwaysYes MsgRetireCountryLeader)
         ,("set_country_leader_description" , rhsIgnored MsgSetLeaderDescription)
         ,("set_faction_leader"      , rhsAlwaysYes MsgSetFactionLeader)
-        ,("remove_unit_leader_role" , rhsAlwaysYes MsgRemoveUnitLeaderRole)
         ,("set_portraits"           , rhsIgnored MsgSetPortraits)
         ,("set_country_leader_portrait" , rhsIgnored MsgSetPortraits)
         ,("set_mio_icon"            , rhsIgnored MsgSetMioIcon)
@@ -336,8 +331,6 @@ handlersNumeric = Tr.fromList
         ,("reset_province_name"              , withProvince MsgResetProvinceName)
         ,("add_faction_influence_ratio"      , numericOrVar MsgAddFactionInfluenceRatio MsgAddFactionInfluenceRatioVar)
         ,("controls_province"                , withProvince MsgControlsProvince)
-        ,("random_select_amount"             , numeric MsgRandomSelectAmount)
-        ,("harm_operative_leader"            , numeric MsgHarmOperativeLeader)
         ,("set_unit_organization"            , numeric MsgSetUnitOrganization)
         ,("add_project_progress_ratio"       , numeric MsgAddProjectProgressRatio)
         ]
@@ -641,15 +634,7 @@ handlersSimpleIcon = Tr.fromList
 -- | Handlers for simple statements with a flag or pronoun
 handlersSimpleFlag :: Monad m => Trie (StatementHandler m)
 handlersSimpleFlag = Tr.fromList
-        [("add_nationality"         , withFlag MsgAddNationality)
-        ,("change_tag_from"         , withFlag MsgChangeTagFrom)
-        ,("has_border_war_with"     , withFlag MsgHasBorderWarWith)
-        ,("tag"                     , withFlag MsgCountryIs)
-        ,("end_puppet"              , withFlag MsgEndPuppet)
-        ,("has_annex_war_goal"      , withFlag MsgHasAnnexWarGoal)
-        ,("copy_tag"                , withFlag MsgCopyTag)
-        ,("captured_by"             , withFlag MsgCapturedBy)
-        ,("is_lend_leasing"         , withFlag MsgIsLendLeasing)
+        [("tag"                     , withFlag MsgCountryIs)
         ]
 
 -- | Handlers for simple generic statements with a flag or "yes"/"no"
@@ -661,29 +646,9 @@ handlersFlagOrYesNo = Tr.fromList
 -- | Handlers for yes/no statements
 handlersYesNo :: Monad m => Trie (StatementHandler m)
 handlersYesNo = Tr.fromList
-        [("is_ai"                       , withBool MsgIsAIControlled)
-        ,("advisor_can_be_fired"        , withBool MsgAdvisorCanBeFired)
-        ,("is_leading_army"             , withBool MsgIsLeadingArmy)
-        ,("is_political_advisor"        , withBool MsgIsPoliticalAdvisor)
-        ,("is_dynamic_country"          , withBool MsgIsDynamicCountry)
-        ,("is_border_conflict"          , withBool MsgIsBorderConflict)
-        ,("is_army_chief"               , withBool MsgIsArmyChief)
-        ,("is_air_chief"                , withBool MsgIsAirChief)
-        ,("is_tutorial"                 , withBool MsgIsTutorial)
-        ,("set_faction_military_unlocked" , withBool MsgSetFactionMilitaryUnlocked)
-        ,("is_locked"                   , withBool MsgIsTemplateLocked)
-        ,("has_border_war"              , withBool MsgHasBorderWar)
-        ,("has_done_agency_upgrade"     , tabledLookupAtom agencyUpgradeLink)
+        [("has_done_agency_upgrade"     , tabledLookupAtom agencyUpgradeLink)
         ,("create_intelligence_agency"  , createIntelligenceAgency)
         ,("upgrade_intelligence_agency" , tabledLookupAtom agencyUpgradeLink)
-        ,("is_country_leader"           , withBool MsgIsCountryLeader)
-        ,("is_demilitarized_zone"       , withBool MsgIsDemilitarizedZone)
-        ,("is_historical_focus_on"      , withBool MsgIsHistoricalFocusOn)
-        ,("is_in_home_area"             , withBool MsgIsInHomeArea)
-        ,("is_island_state"             , withBool MsgIsIslandState)
-        ,("is_debug"                    , withBool MsgIsDebug)
-        ,("set_border_war"              , withBool MsgSetBorderWarState)
-        ,("set_major"                   , withBool MsgSetMajor)
         ]
 
 -- | Handlers for text/value pairs.

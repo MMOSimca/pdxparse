@@ -397,7 +397,11 @@ checkGameText ideas advisors = do
         entryTable = "gameTextTable (HOI4.GameTextTable)"
         citationTable = "citations (HOI4.GameTextCitations)"
         checkSentence stmt s = do
-            mgame <- getGameL10nRaw (sKey s)
+            -- A sentence of our own has no key to look up; its text is checked
+            -- as the game's would be.
+            mgame <- case sFix s of
+                Just (Ours text) -> return (Just text)
+                _ -> getGameL10nRaw (sKey s)
             let what = stmt <> ": " <> sKey s
             case mgame of
                 -- A key the game has no text for, whose text is ours.
@@ -409,6 +413,7 @@ checkGameText ideas advisors = do
                     -- wants the override looked at again.
                     case sFix s of
                         Just (Corrected recorded _) | recorded == gameText -> return ()
+                        Just (Ours _) -> return ()
                         Nothing -> return ()
                         _ -> warnM (ChangedEntry entryTable what)
                     let text = maybe gameText weSay (sFix s)

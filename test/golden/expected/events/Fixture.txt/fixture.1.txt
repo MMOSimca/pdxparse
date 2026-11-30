@@ -15,6 +15,9 @@
 * Owns {{state|1}}
 * Is not a puppet
 * Opinion of {{flag|France}} at least '''25'''
+* Historical Focus is '''on'''
+* The game is not running in debug mode
+* Does ''not'' have border war with {{flag|France}}<!-- FRA -->
 * Opinion of {{flag|France}} at least '''−10'''
 * Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set Is set to 1.
 * {{flag|France}} has exactly '''50%''' of the number divisions than current scope's
@@ -36,6 +39,8 @@
 * {{flag|France}}<!-- FRA --> joins faction
 * Activate decision: ''“Build the Bridge”''<!--fixture_build_bridge-->
 * Faction gets '''2''' initiative points
+* Remove cosmetic tag
+* Only '''3''' of them, picked at random
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
 :* Will no longer be a demilitarized zone
