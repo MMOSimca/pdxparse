@@ -143,6 +143,9 @@ gameSentence stmt fc = statementEntry stmt >>= \mentry -> case mentry of
                     AtMost -> atMost
                 return (pick, negated)
             Plain pick -> Just (pick, False)
+            -- Turning something off denies nothing: its line is no condition
+            -- said not to hold.
+            Toggle on off -> Just (if fcHolds fc then on else off, False)
             Header pick -> Just (pick, False)
             Prefix _ _ -> Nothing
         -- Not more than a number is at most that number, and so on round.

@@ -32,6 +32,9 @@ module HOI4.Handlers.Generic (
     ,   tabledState
     ,   tabledFlag
     ,   tabledBool
+    ,   tabledAlways
+    ,   tabledLocAtomIcon
+    ,   tabledTextAtom
     ,   tabledCompare
     ,   numericIcon
     ,   numericIconLoc
@@ -217,6 +220,20 @@ inState :: Text -> Facts
 inState loc = facts [(SlotState, LocWiki loc)]
 
 -- As withLocAtom but no l10n.
+-- | As 'withLocAtomIcon' with the icon named by the atom's localized name, for
+-- a statement the game-text table words in every form: the icon goes into the
+-- game's wording where the name would.
+tabledLocAtomIcon :: Monad m => StatementHandler m
+tabledLocAtomIcon stmt@[pdx| %_ = $vartag:$var |] = do
+    mtagloc <- tagged vartag var
+    case mtagloc of
+        Just tagloc -> ownOrScript stmt (facts [(SlotName, LocWiki tagloc)]) Nothing
+        Nothing -> preStatement stmt
+tabledLocAtomIcon stmt@[pdx| %_ = ?key |] = do
+    name <- getGameL10n key
+    ownOrScript stmt (facts [(SlotName, LocWiki (iconText name))]) Nothing
+tabledLocAtomIcon stmt = preStatement stmt
+
 withNonlocAtom :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 withNonlocAtom msg [pdx| %_ = ?text |] = msgToPP $ msg text
 withNonlocAtom _ stmt = preStatement stmt
@@ -390,6 +407,13 @@ withBool msg stmt = do
     maybe (preStatement stmt)
           return
           fullmsg
+
+-- | Handler for an effect written @= yes@ and no other way, which the game-text
+-- table words. Written any other way it is written as script, and noted.
+tabledAlways :: Monad m => StatementHandler m
+tabledAlways stmt@[pdx| %_ = ?rhs |]
+    | T.toLower rhs == "yes" = ownOrScript stmt (facts []) Nothing
+tabledAlways stmt = warn (BadValue "tabledAlways" stmt) $ preStatement stmt
 
 -- | As 'withBool', for a statement the game-text table words in every form, in
 -- whatever scope it stands.
@@ -785,6 +809,31 @@ textAtom whatlabel atomlabel msg loc stmt@[pdx| %_ = @scr |]
                 return $ msg what_icon what_loc atom_loc
             _ -> return $ preMessage stmt
 textAtom _ _ _ _ stmt = preStatement stmt
+
+-- | As 'textAtom', for a statement the game-text table words in every form.
+-- What it names and what it sets that to each go in under their localized
+-- name, or as script writes them where the localization has none.
+tabledTextAtom :: forall m. Monad m =>
+    Text -- ^ Label for "what" (e.g. "rule")
+        -> Text -- ^ Label for atom (e.g. "option")
+        -> (Text -> PPT m (Maybe Text)) -- ^ Action to localize the RHS of "what"
+        -> StatementHandler m
+tabledTextAtom whatlabel atomlabel loc stmt@[pdx| %_ = @scr |] =
+    case parseTA whatlabel atomlabel scr of
+        TextAtom (Just what) (Just atom) -> do
+            mwhat_loc <- loc what
+            atom_loc <- getGameL10n atom
+            -- A name the game draws a flag in front of, written @\@TAG Name@,
+            -- is that country as the wiki writes one.
+            what_shown <- case T.words <$> (T.stripPrefix "@" =<< mwhat_loc) of
+                Just (tag : _ : _) | T.length tag == 3 -> LocWiki <$> flagText (Just HOI4Country) tag
+                _ -> return (maybe (LocWiki (typewriterText what)) LocText mwhat_loc)
+            ownOrScript stmt (facts
+                [ (SlotName, what_shown)
+                , (SlotOption, if atom_loc == atom then LocWiki (typewriterText atom) else LocText atom_loc)
+                ]) Nothing
+        _ -> preStatement stmt
+tabledTextAtom _ _ _ stmt = preStatement stmt
 
 textAtomKey :: forall m. Monad m =>
     Text -- ^ Label for "what" (e.g. "who")

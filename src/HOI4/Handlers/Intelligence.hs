@@ -32,6 +32,7 @@ import HOI4.WikiTables (agencyUpgradeBranches)
 
 import HOI4.Handlers.Core (getbaretraits, msgToPP, plainLine, preStatement, sectionLink, underLast)
 import HOI4.Handlers.Characters (getUnitTraits)
+import HOI4.Handlers.GameText (facts, ownOrScript)
 
 ------------------------------------------------
 -- handlers for the intelligence effects       --
@@ -153,8 +154,8 @@ createOperativeLeader stmt = preStatement stmt
 -- reader, so only the name is written out. A name is sometimes spelled out in
 -- the block and sometimes given as a key to look up.
 createIntelligenceAgency :: forall m. Monad m => StatementHandler m
-createIntelligenceAgency [pdx| %_ = @scr |] = case foldl' addLine Nothing scr of
-    Nothing -> msgToPP MsgCreateIntelligenceAgencyPlain
+createIntelligenceAgency stmt@[pdx| %_ = @scr |] = case foldl' addLine Nothing scr of
+    Nothing -> ownOrScript stmt (facts []) Nothing
     Just name -> do
         nameloc <- getGameL10nIfPresent name
         msgToPP (MsgCreateIntelligenceAgency (fromMaybe name nameloc))
@@ -164,7 +165,7 @@ createIntelligenceAgency [pdx| %_ = @scr |] = case foldl' addLine Nothing scr of
         addLine acc [pdx| icon = %_ |] = acc
         addLine acc stmt = warn (UnknownSection "create_intelligence_agency" stmt) acc
 -- Written bare wherever the agency takes the country's own name.
-createIntelligenceAgency [pdx| %_ = yes |] = msgToPP MsgCreateIntelligenceAgencyPlain
+createIntelligenceAgency stmt@[pdx| %_ = yes |] = ownOrScript stmt (facts []) Nothing
 createIntelligenceAgency stmt = preStatement stmt
 
 -- | A link to an agency upgrade, on the wiki page the agency is written about

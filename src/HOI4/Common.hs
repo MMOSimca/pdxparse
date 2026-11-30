@@ -254,6 +254,7 @@ handlersGameText = Tr.fromList
 readerHandler :: Monad m => Reader -> Maybe (StatementHandler m)
 readerHandler reader = case reader of
     ReadYesNo -> Just tabledBool
+    ReadAlways -> Just tabledAlways
     ReadCountry -> Just tabledFlag
     ReadState -> Just tabledState
     ReadName -> Just tabledLocAtom
@@ -321,8 +322,6 @@ handlersRhsIrrelevant = Tr.fromList
         ,("retire_country_leader"   , rhsAlwaysYes MsgRetireCountryLeader)
         ,("set_country_leader_description" , rhsIgnored MsgSetLeaderDescription)
         ,("set_faction_leader"      , rhsAlwaysYes MsgSetFactionLeader)
-        ,("promote_leader"          , rhsAlwaysYes MsgPromoteToFieldMarshal)
-        ,("demote_leader"           , rhsAlwaysYes MsgDemoteLeader)
         ,("remove_unit_leader_role" , rhsAlwaysYes MsgRemoveUnitLeaderRole)
         ,("set_portraits"           , rhsIgnored MsgSetPortraits)
         ,("set_country_leader_portrait" , rhsIgnored MsgSetPortraits)
@@ -362,7 +361,6 @@ handlersNumericCompare = Tr.fromList
         ,("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
         ,("has_army_manpower"                , numericCompareCompound "At least" "At most" MsgHasArmyManpower MsgHasArmyManpowerVar)
         ,("num_of_civilian_factories_available_for_projects" , numericCompare "more than" "less than" MsgNumOfProjectFactories MsgNumOfProjectFactoriesVar)
-        ,("original_research_slots"          , numericCompare "more than" "fewer than" MsgOriginalResearchSlots MsgOriginalResearchSlotsVar)
         ,("num_faction_members"              , numericCompare "more than" "fewer than" MsgNumFactionMembers MsgNumFactionMembersVar)
         ,("faction_influence_ratio"          , numericCompare "more than" "less than" MsgFactionInfluenceRatio MsgFactionInfluenceRatioVar)
         ]
@@ -642,7 +640,7 @@ handlersTypewriter = Tr.fromList
 handlersSimpleIcon :: Monad m => Trie (StatementHandler m)
 handlersSimpleIcon = Tr.fromList
         [("can_construct_building"  , withLocAtomIcon MsgCanConstructBuilding False)
-        ,("has_autonomy_state"      , withLocAtomIcon MsgHasAutonomyState True)
+        ,("has_autonomy_state"      , tabledLocAtomIcon)
         ,("has_government"          , withPartyIcon MsgHasGovernment)
         ,("set_country_leader_ideology" , withPartyIcon MsgSetCountryLeaderIdeology)
         ]
@@ -692,9 +690,7 @@ handlersYesNo = Tr.fromList
         ,("is_historical_focus_on"      , withBool MsgIsHistoricalFocusOn)
         ,("is_in_home_area"             , withBool MsgIsInHomeArea)
         ,("is_island_state"             , withBool MsgIsIslandState)
-        ,("is_puppet"                   , withBool MsgIsPuppet)
         ,("is_debug"                    , withBool MsgIsDebug)
-        ,("set_demilitarized_zone"      , withBool MsgSetDemilitarizedZone)
         ,("set_border_war"              , withBool MsgSetBorderWarState)
         ,("set_major"                   , withBool MsgSetMajor)
         ]
@@ -745,7 +741,7 @@ handlersTextValue = Tr.fromList
 -- | Handlers for text/atom pairs
 handlersTextAtom :: Monad m => Trie (StatementHandler m)
 handlersTextAtom = Tr.fromList
-        [("has_game_rule"               , textAtom "rule" "option" MsgHasRule tryLoc)
+        [("has_game_rule"               , tabledTextAtom "rule" "option" tryLoc)
         ,("is_power_balance_side_active" , textAtom "id" "side" MsgIsPowerBalanceSideActive tryLoc)
         ,("has_core_occupation_modifier" , textAtom "occupied_country_tag" "modifier" MsgHasCoreOccupationModifier flagMaybeText)
         ]

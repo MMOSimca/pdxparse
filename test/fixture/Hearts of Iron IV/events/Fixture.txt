@@ -17,6 +17,9 @@ country_event = {
 		}
 		FRA = { exists = yes }
 		owns_state = 1
+		is_puppet = no
+		has_game_rule = { rule = FIXTURE_AI_BEHAVIOR option = DEFAULT }
+		NOT = { has_game_rule = { rule = fixture_tempo option = FAST } }
 	}
 
 	mean_time_to_happen = {
@@ -54,6 +57,7 @@ country_event = {
 				level = 1
 				instant_build = yes
 			}
+			set_demilitarized_zone = no
 		}
 		FRA = {
 			country_event = { id = fixture.2 days = 3 }

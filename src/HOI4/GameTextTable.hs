@@ -74,6 +74,9 @@ data Slot
     | SlotParty     -- ^ An ideology, as the icon the wiki draws it with.
     | SlotDlc       -- ^ An expansion, as its icon.
     | SlotTrait     -- ^ A trait, by name.
+    | SlotOption
+        -- ^ What the thing a statement names is set to, where the statement
+        -- names both: the option a game rule is set to.
     deriving (Eq, Show)
 
 -- | One localization key, and how to fill it in.
@@ -135,6 +138,9 @@ data Wording
         -- writes, such as the "Not:" in front of a flag.
     | Plain Pick
         -- ^ An effect, which has no polarity.
+    | Toggle { wOn :: Pick, wOff :: Pick }
+        -- ^ An effect written @= yes@ to turn something on and @= no@ to turn
+        -- it off again, with a key for each.
     | Header Pick
         -- ^ The heading over a block, e.g. "Any owned state".
     deriving (Show)
@@ -146,6 +152,9 @@ data Wording
 data Reader
     = ReadYesNo
         -- ^ Written @= yes@ or @= no@.
+    | ReadAlways
+        -- ^ Written @= yes@ and no other way: an effect that takes nothing
+        -- to say what it does.
     | ReadCountry
         -- ^ Names a country, by tag or by what a scope stands for.
     | ReadState
@@ -257,7 +266,7 @@ gameTextTable = HM.fromList
     , ("has_state_flag", entry $ flag "TRIGGER_STATE_FLAG_SET" "TRIGGER_STATE_FLAG_NOT_SET")
       -- Conditions written yes or no. Left to our own messages: is_ai,
       -- is_country_leader, is_border_conflict, is_demilitarized_zone,
-      -- has_border_war and is_puppet, whose game text names the scope, which a
+      -- and has_border_war, whose game text names the scope, which a
       -- yes or no cannot fill; advisor_can_be_fired, whose text starts with the
       -- advisor slot; is_political_advisor, is_army_chief and is_air_chief, whose
       -- game text leaves out that they must be hired, and is_leading_army, which
@@ -267,6 +276,7 @@ gameTextTable = HM.fromList
     , ("always", (readAs ReadYesNo $ yesNo "TRIGGER_ALWAYS_TRUE" "TRIGGER_ALWAYS_FALSE") { gtShape = Just Standalone })
     , ("exists", readAs ReadYesNo $ yesNo "TRIGGER_EXISTS" "TRIGGER_DOES_NOT_EXIST")
     , ("is_subject", readAs ReadYesNo $ yesNo "TRIGGER_IS_SUBJECT" "TRIGGER_IS_NOT_SUBJECT")
+    , ("is_puppet", readAs ReadYesNo $ yesNo "TRIGGER_IS_PUPPET" "TRIGGER_IS_NOT_PUPPET")
     , ("is_major", readAs ReadYesNo $ yesNo "TRIGGER_IS_MAJOR" "TRIGGER_IS_NOT_MAJOR")
     , ("is_faction_leader", readAs ReadYesNo $ yesNo "TRIGGER_IS_FACTION_LEADER" "TRIGGER_IS_NOT_FACTION_LEADER")
     , ("is_in_faction", readAs ReadYesNo $ yesNo "TRIGGER_IS_IN_FACTION" "TRIGGER_IS_NOT_IN_FACTION")
@@ -531,6 +541,31 @@ gameTextTable = HM.fromList
     , ("average_stats", readAs (ReadComparison "more than" "less than" MsgAverageStatsVar) $ comparedBy "VALUE" []
             ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_MORE_THAN", "Average stats over $VALUE|H$", "Average stats of at most $VALUE|H$")
             ("TRIGGER_AVERAGE_UNIT_LEADER_STAT_LESS_THAN", "Average stats under $VALUE|H$", "Average stats of at least $VALUE|H$"))
+    , ("original_research_slots", readAs (ReadComparison "more than" "fewer than" MsgOriginalResearchSlotsVar) $ comparedBy "VALUE" []
+            ("TRIGGER_MORE_THAN_ORIGINAL_RESEARCH_SLOTS", "Starts with more than $VALUE|H$ research slots", "Starts with at most $VALUE|H$ research slots")
+            ("TRIGGER_LESS_THAN_ORIGINAL_RESEARCH_SLOTS", "Starts with fewer than $VALUE|H$ research slots", "Starts with at least $VALUE|H$ research slots"))
+      -- A game rule and the option it is set to. Both go in as script names
+      -- them wherever the game's localization has no name for them. A rule
+      -- for one country's behaviour is named by that country's flag.
+    , ("has_game_rule", entry $ polar
+            (sentence "TRIGGER_HAS_GAME_RULE" [("RULE", SlotName), ("OPTION", SlotOption)])
+            (sentence "TRIGGER_HAS_GAME_RULE_NOT" [("RULE", SlotName), ("OPTION", SlotOption)]))
+      -- How far a subject answers to its overlord, named by the level's icon.
+    , ("has_autonomy_state", entry $ polar
+            (sentence "TRIGGER_HAS_AUTONOMY_STATE" named)
+            (sentence "TRIGGER_HAS_NOT_AUTONOMY_STATE" named))
+      -- Effects that take nothing to say what they do, or only a yes or a no.
+      -- An agency made with a name of its own keeps our message, which gives
+      -- the name. Left to our own messages: add_research_slot, which the game
+      -- writes "Research Slot" of however many; add_to_faction and
+      -- remove_from_faction, whose game text does not say whose faction;
+      -- add_mio_size, whose game text does not say what the size is of; and
+      -- set_unit_organization, whose game text leaves out that the share is of
+      -- what the unit has.
+    , ("promote_leader", readAs ReadAlways $ effect "EFFECT_PROMOTE_LEADER" [])
+    , ("demote_leader", readAs ReadAlways $ effect "EFFECT_DEMOTE_LEADER" [])
+    , ("create_intelligence_agency", entry $ effect "EFFECT_CREATE_INTELLIGENCE_AGENCY" [])
+    , ("set_demilitarized_zone", readAs ReadYesNo $ Toggle (Fixed (sentence "EFFECT_DEMILITARIZED_ZONE" [])) (Fixed (sentence "EFFECT_NOT_DEMILITARIZED_ZONE" [])))
       -- A leader taken prisoner, by the country named.
     , ("capture_by", readAs ReadCountry $ effect "EFFECT_CAPTURE_GENERAL" [("COUNTRY_NAME_DEF", SlotCountry)])
       -- The shine a focus is drawn with in the tree.
@@ -766,6 +801,7 @@ wordingSentences wording = concatMap pickSentences $ case wording of
     Compare more less atLeast atMost -> more : less : catMaybes [atLeast, atMost]
     Prefix holds fails -> catMaybes [holds, fails]
     Plain pick -> [pick]
+    Toggle on off -> [on, off]
     Header pick -> [pick]
 
 -- | The text of a sentence as the game puts it together, the text of each of

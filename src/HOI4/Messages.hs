@@ -337,7 +337,6 @@ data ScriptMessage
     | MsgNumOfNavalFactoriesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumOfOperativesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumSubjectsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgOriginalResearchSlots {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgOriginalResearchSlotsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgStatePopulationVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     -- simpleflag/WithFlag messages
@@ -357,7 +356,6 @@ data ScriptMessage
     | MsgHasBorderWar {scriptMessageYn :: Bool}
     | MsgIsInHomeArea {scriptMessageYn :: Bool}
     | MsgIsCountryLeader {scriptMessageYn :: Bool}
-    | MsgHasAutonomyState {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
     | MsgAddOpinion {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgAddTradeOpinion {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgReverseAddTradeOpinion {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text}
@@ -407,7 +405,6 @@ data ScriptMessage
     | MsgTriggerEventTime {scriptMessageEvttype :: Text, scriptMessageEvtid :: Text, scriptMessageName :: Text, scriptMessageTime :: Text}
     | MsgDeclareWarOn {scriptMessageWhom :: Text, scriptMessageWhat :: Text, scriptMessageStates :: Text}
     | MsgDeclareWarOnNoGoal {scriptMessageWhom :: Text, scriptMessageStates :: Text}
-    | MsgSetDemilitarizedZone {scriptMessageYn :: Bool}
     | MsgAddIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgRemoveIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgAddTimedIdea {scriptMessageWhat :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text, scriptMessageDays :: Double}
@@ -443,7 +440,6 @@ data ScriptMessage
     | MsgAddMioSize {scriptMessageAmt :: Double}
     | MsgSetDivisionTemplateLock {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
     | MsgClearDivisionTemplateCap {scriptMessageWhat :: Text}
-    | MsgPromoteToFieldMarshal
     | MsgCompleteNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgUnlockNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageAnchor :: Text}
@@ -544,7 +540,6 @@ data ScriptMessage
     | MsgAddDaysMissionTimeout { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmt :: Double }
     | MsgAddDaysMissionTimeoutVar { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmtText :: Text }
     | MsgCreateIntelligenceAgency {scriptMessageWhat :: Text}
-    | MsgCreateIntelligenceAgencyPlain
     | MsgAgencyUpgradesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgLoadFocusTree { scriptMessageWhat :: Text }
     | MsgLoadFocusTreeKeep {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageYesNo :: Text }
@@ -657,7 +652,6 @@ data ScriptMessage
     | MsgAddToTechSharingGroup {scriptMessageWhat :: Text}
     | MsgRemovePowerBalance {scriptMessageWhat :: Text}
     | MsgRemoveDynamicMod {scriptMessageWhat :: Text}
-    | MsgHasRule {scriptMessage_icon :: Text, scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgHasCoreOccupationModifier {scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgIsPowerBalanceInRange {scriptMessageWho :: Text, scriptMessageWhat :: Text, scriptMessageWhatKey :: Text, scriptMessageAtomKey :: Text, scriptMessageAmt :: Double}
     | MsgSendEquipment {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageYn :: Bool}
@@ -666,7 +660,6 @@ data ScriptMessage
     | MsgRandomListModifier {scriptMessageAmt :: Double}
     | MsgRandomListAddModifier {scriptMessageAmt :: Double}
     | MsgUnlockDecisionTooltip {scriptMessageWhat :: Text, scriptMessageKey :: Text}
-    | MsgIsPuppet {scriptMessageYn :: Bool}
     | MsgAddDynamicModifier {scriptMessageWho :: Text, scriptMessageDaysText :: Text}
     | MsgAddDynamicModifierNamed {scriptMessageWho :: Text, scriptMessageDaysText :: Text, scriptMessageIcon :: Text, scriptMessageKey :: Text, scriptMessageLoc :: Text}
     | MsgModifyDynamicModifier
@@ -763,7 +756,6 @@ data ScriptMessage
     | MsgKillIdeologyLeader {scriptMessageWhat :: Text}
     | MsgRemoveFromTechSharingGroup {scriptMessageWhat :: Text}
     | MsgRemoveDecisionOnCooldown {scriptMessageLoc :: Text, scriptMessageKey :: Text}
-    | MsgDemoteLeader
     | MsgFactionManifestFulfillmentVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgTeleportArmies {scriptMessageWhere :: Text}
     | MsgTeleportArmiesArray {scriptMessageWhat :: Text}
@@ -1959,14 +1951,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " Subject nations"
                 ]
-        MsgOriginalResearchSlots {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Starts with "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , plural _amt " research slot" " research slots"
-                ]
         MsgOriginalResearchSlotsVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Starts with "
@@ -2069,11 +2053,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Is"
                 , toMessage (ifThenElseT _yn "" " ''not''")
                 , " the country leader"
-                ]
-        MsgHasAutonomyState {scriptMessageIcon = _icon, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Has autonomy level of "
-                , _icon
                 ]
         MsgAddMastery {scriptMessageAmt = _amt, scriptMessageWhat = _what}
             -> mconcat
@@ -2332,11 +2311,6 @@ instance RenderMessage Script ScriptMessage where
                 , _states
                 , " against "
                 , _whom
-                ]
-        MsgSetDemilitarizedZone {scriptMessageYn = _yn}
-            -> mconcat
-                [ "Is "
-                , toMessage (ifThenElseT _yn "demilitarized" "remilitarized")
                 ]
         MsgAddIdea {scriptMessageWhat = _what, scriptMessageIcon = _icon, scriptMessageKey = _key, scriptMessageLoc = _loc}
             -> mconcat
@@ -2617,8 +2591,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Clear division cap for "
                 , toMessage (bold (Doc.strictText _what))
                 ]
-        MsgPromoteToFieldMarshal
-            -> "Is promoted to Field Marshal"
         MsgCompleteNationalFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
             -> mconcat
                 [ "Complete national focus "
@@ -3430,8 +3402,6 @@ instance RenderMessage Script ScriptMessage where
                 , _what
                 , ")"
                 ]
-        MsgCreateIntelligenceAgencyPlain
-            -> "Create an Intelligence Agency"
         MsgAgencyUpgradesVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -4262,13 +4232,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Remove the dynamic modifier "
                 , toMessage (iquotes _what)
                 ]
-        MsgHasRule {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Rule "
-                , _whom
-                , " is set to "
-                , typewriterText _what
-                ]
         MsgHasCoreOccupationModifier {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
                 [ "Has Occupation Modifier "
@@ -4327,11 +4290,6 @@ instance RenderMessage Script ScriptMessage where
                 , boldText _what
                 , "<!--", _key, "-->"
                 , " decision"
-                ]
-        MsgIsPuppet {scriptMessageYn = _yn}
-            -> mconcat
-                [ "Is "
-                , ifThenElseT _yn " the subject of another country" "fully independent"
                 ]
         -- The effect box that follows carries the modifier's name and image, so
         -- this only has to say that it is handed out, and for how long when the
@@ -4962,8 +4920,6 @@ instance RenderMessage Script ScriptMessage where
                 , "-->"
                 , " off cooldown"
                 ]
-        MsgDemoteLeader
-            -> "Gets demoted to '''General'''"
         MsgFactionManifestFulfillmentVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "The faction's manifest is fulfilled "
