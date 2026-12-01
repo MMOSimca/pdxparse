@@ -581,13 +581,6 @@ data ScriptMessage
     | MsgSetPoliticsVar {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageAmtText :: Text}
     | MsgavalStrengthComparison { scriptMessageAmt :: Double, scriptMessageCompare :: Text, scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgStartCivilWar {scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
-    | MsgStartBorderWar {scriptMessageWhere :: Text, scriptMessageWhere2 :: Text, scriptMessageYn :: Bool}
-    | MsgBorderWin
-    | MsgBorderLoss
-    | MsgBorderCancel
-    | MsgBorderDefender
-    | MsgBorderAttacker
-    | MsgTriggerBorderEvent {scriptMessageEvttype :: Text, scriptMessageEvtid :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
     | MsgSetPartyName {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgRemovePowerBalance {scriptMessageWhat :: Text}
     | MsgRemoveDynamicMod {scriptMessageWhat :: Text}
@@ -663,20 +656,12 @@ data ScriptMessage
     | MsgAddEquipmentProduction {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageWho :: Text, scriptMessageName :: Text, scriptMessageAmt2 :: Double, scriptMessageBonus :: Double}
     | MsgCreateProductionLicense {scriptMessageWho :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageBonus :: Double}
     | MsgAddUnitsToDivisionTemplate {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
-    | MsgSetPowerBalance {scriptMessageWhat :: Text, scriptMessageKey :: Text}
-    | MsgSetPowerBalanceValue {scriptMessageAmt :: Double}
-    | MsgSetPowerBalanceSides {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
-    | MsgSetPowerBalanceDefault
     | MsgRemoveDecisionOnCooldown {scriptMessageLoc :: Text, scriptMessageKey :: Text}
     | MsgFactionManifestFulfillmentVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgTeleportArmies {scriptMessageWhere :: Text}
     | MsgTeleportArmiesArray {scriptMessageWhat :: Text}
     | MsgTeleportArmiesProvince {scriptMessageAmt :: Double}
     | MsgTeleportArmiesCapital
-    | MsgSetBorderWarData {scriptMessageWhere :: Text, scriptMessageWhere2 :: Text}
-    | MsgBorderWarCombatWidth {scriptMessageAmt :: Double}
-    | MsgBorderWarSideModifier {scriptMessageWho :: Text, scriptMessageAmt :: Double}
-    | MsgBorderWarChangeState {scriptMessageYn :: Bool}
     | MsgDestroyShips {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgDestroyShipsVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgAllClaimant
@@ -3665,34 +3650,6 @@ instance RenderMessage Script ScriptMessage where
                 , _amtT
                 , " size)"
                 ]
-        MsgStartBorderWar {scriptMessageWhere = _where, scriptMessageWhere2 = _where2, scriptMessageYn = _yn}
-            -> mconcat
-                [ "Start a border war between "
-                , _where
-                , " and "
-                , _where2
-                , ifThenElseT _yn " and transferring ownership of the state to the winner" ""
-                ]
-        MsgBorderWin
-            -> "on win"
-        MsgBorderLoss
-            -> "on loss"
-        MsgBorderCancel
-            -> "on cancel"
-        MsgBorderDefender
-            -> "For the defender"
-        MsgBorderAttacker
-            -> "For the attacker"
-        MsgTriggerBorderEvent {scriptMessageEvttype = _evttype, scriptMessageEvtid = _evtid, scriptMessageName = _name, scriptMessageWho = _who}
-            -> mconcat
-                [ _who
-                , " trigger "
-                , toMessage (iquotes _name)
-                , " <!-- "
-                , _evtid
-                , " --> "
-                , _evttype
-                ]
         MsgSetPartyName {scriptMessageIcon = _icon, scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
                 [ "The "
@@ -4221,26 +4178,6 @@ instance RenderMessage Script ScriptMessage where
                 , boldText _what
                 , " division template"
                 ]
-        MsgSetPowerBalance {scriptMessageWhat = _what, scriptMessageKey = _key}
-            -> mconcat
-                [ "The "
-                , toMessage (bold (Doc.strictText _what))
-                , "<!--", _key, "-->"
-                , " becomes active"
-                ]
-        MsgSetPowerBalanceValue {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Set to "
-                , toMessage (bold (reducedNum plainPc _amt))
-                ]
-        MsgSetPowerBalanceSides {scriptMessageWhat = _what, scriptMessageWhat2 = _what2}
-            -> mconcat
-                [ ifThenElseT (T.null _what) "" ("Left side: " <> boldText _what)
-                , ifThenElseT (T.null _what || T.null _what2) "" ". "
-                , ifThenElseT (T.null _what2) "" ("Right side: " <> boldText _what2)
-                ]
-        MsgSetPowerBalanceDefault
-            -> "Set back to its starting value"
         MsgRemoveDecisionOnCooldown { scriptMessageLoc = _loc, scriptMessageKey = _key }
             -> mconcat
                 [ "Take Decision "
@@ -4274,29 +4211,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgTeleportArmiesCapital
             -> "Teleport the armies in the state to the capital of whoever owns them"
-        MsgSetBorderWarData {scriptMessageWhere = _where, scriptMessageWhere2 = _where2}
-            -> mconcat
-                [ "Update the border war between "
-                , _where
-                , " and "
-                , _where2
-                , ":"
-                ]
-        MsgBorderWarCombatWidth {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Combat width: "
-                , toMessage (bold (plainNum _amt))
-                ]
-        MsgBorderWarSideModifier {scriptMessageWho = _who, scriptMessageAmt = _amt}
-            -> mconcat
-                [ _who
-                , " combat modifier: "
-                , toMessage (reducedNum (colourPcSign True) _amt)
-                ]
-        MsgBorderWarChangeState {scriptMessageYn = _yn}
-            -> ifThenElseT _yn
-                "The winner takes the enemy state"
-                "The winner does ''not'' take the enemy state"
         MsgDestroyShips {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt}
             -> mconcat
                 [ "Destroy "

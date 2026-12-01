@@ -107,6 +107,11 @@ country_event = {
 		transfer_navy = { target = FRA is_government_in_exile = yes }
 		become_exiled_in = { target = FRA legitimacy = 50 }
 		add_scientist_level = { level = 2 specialization = fixture_law }
+		start_border_war = { change_state_after_war = no combat_width = 80 attacker = { state = 1 num_provinces = 4 on_win = fixture.2 on_lose = fixture.3 } defender = { state = 2 on_win = fixture.3 on_cancel = fixture.2 } }
+		start_border_war = { change_state_after_war = yes attacker = { state = 1 } defender = { state = 2 } }
+		set_border_war_data = { attacker = 1 defender = 2 combat_width = 100 attacker_modifier = 0.15 defender_modifier = -0.1 change_state_after_war = no }
+		set_power_balance = { id = fixture_law set_value = 0.25 left_side = fixture_law right_side = fixture_doctrine }
+		set_power_balance = { id = fixture_law set_default = yes }
 		cancel_border_war = { attacker = 1 defender = 2 dont_fire_events = yes }
 		finalize_border_war = { attacker = 1 defender = 2 defender_win = yes }
 		finalize_border_war = { attacker = 1 defender = 2 }

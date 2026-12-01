@@ -123,8 +123,8 @@ locAtom _ _ stmt = preStatement stmt
 -- script, as does a sentence that wants a field the script left out.
 tabledBlock :: forall m. Monad m => Maybe Text -> [Field] -> StatementHandler m
 tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
-    read'd <- mapM readField scr
-    case sequence read'd of
+    read'd <- readFields "" fields scr
+    case read'd of
         Just parts ->
             let fc = facts (concatMap fst parts ++ leftOn)
             in ownOrScript stmt fc { fcCompare = listToMaybe (mapMaybe snd parts) } Nothing
@@ -133,11 +133,19 @@ tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
         -- A flag that is on unless the block says otherwise.
         leftOn = [ (SlotField name, LocText "")
                  | Field name FieldFlagOn <- fields, not (any (matchLhsText name) scr) ]
-        readField :: GenericStatement -> PPT m (Maybe ([(Slot, LocArg)], Maybe Comparison))
-        readField inner = case [ f | f <- fields, matchLhsText (fName f) inner ] of
-            Field name FieldCompared : _ -> return (comparedValue name inner)
-            f : _ -> fmap (\values -> (values, Nothing)) <$> fieldValue f inner
-            [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just ([], Nothing)))
+        -- Each field's values, under the names of the blocks it stands in.
+        readFields :: Text -> [Field] -> GenericScript -> PPT m (Maybe [([(Slot, LocArg)], Maybe Comparison)])
+        readFields within known block = fmap concat . sequence <$> mapM (readField within known) block
+        readField :: Text -> [Field] -> GenericStatement -> PPT m (Maybe [([(Slot, LocArg)], Maybe Comparison)])
+        readField within known inner = case [ f | f <- known, matchLhsText (fName f) inner ] of
+            Field name FieldCompared : _ -> return (return <$> comparedValue (within <> name) inner)
+            Field name (FieldBlock its) : _ -> case inner of
+                [pdx| %_ = @block |] -> readFields (within <> name <> ".") its block
+                _ -> return Nothing
+            Field _ (FieldAs name kind) : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
+            Field name kind : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
+            [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
+        valued = fmap (\values -> [(values, Nothing)])
 tabledBlock (Just bare) fields stmt
     | f : _ <- [ f | f <- fields, fName f == bare ] = do
         mvalues <- fieldValue f stmt
@@ -178,6 +186,11 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
+    (FieldEvent, [pdx| %_ = ?eid |]) -> do
+        title <- fromMaybe eid <$> getEventTitle eid
+        return (Just (LocWiki ("''\x201C" <> title <> "\x201D'' <!-- " <> eid <> " -->")))
+    (FieldYesNo, [pdx| %_ = ?yn |])
+        | T.toLower yn `elem` ["yes", "no"] -> return (Just (LocText (T.toLower yn)))
     (FieldRegion, [pdx| %_ = !regionid |]) -> Just . LocWiki <$> getRegionLoc regionid
     (FieldRegion, [pdx| %_ = ?var |]) -> return (Just (LocWiki (typewriterText var)))
     (FieldDays, [pdx| %_ = !n |])

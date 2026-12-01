@@ -46,7 +46,7 @@ import HOI4.Localization (fillLocScopes, getCountryName)
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback, preStatement)
+import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback, preStatement, underLast)
 
 -- | Which way a statement compares a number, as its script is written: @>@,
 -- @<@, and what each comes to under a @NOT@: "at least" and "at most". A
@@ -131,11 +131,25 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
             Just (pick, saysNot, said) -> do
                 mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick said pick
                 case mtext of
-                    Just (key, text) | not (T.null text) ->
+                    Just (key, text) | not (T.null text) -> do
                         let shape = fromMaybe (shapeOf text) (gtShape e <|> headingShape (gtWording e))
-                        in Just <$> msgToPP (MsgGameText key text saysNot shape)
+                        said' <- msgToPP (MsgGameText key text saysNot shape)
+                        under <- case gtWording e of
+                            Listed _ listed -> concat <$> mapM (lineUnder said) listed
+                            _ -> return []
+                        return (Just (underLast said' under))
                     _ -> return Nothing
     where
+        -- A line under the statement's own, where there is a value for its
+        -- slot and its words can be filled in.
+        lineUnder said (slot, pick)
+            | isJust (lookup slot (fcValues said)) = do
+                mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick said pick
+                case mtext of
+                    Just (key, text) | not (T.null (T.strip text)) ->
+                        msgToPP (MsgGameText key (T.strip text) False (shapeOf text))
+                    _ -> return []
+            | otherwise = return []
         -- The wording wanted, and whether it is the one said of a condition
         -- that does not hold.
         wanted negated weighing wording = case wording of
@@ -180,6 +194,7 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
             -- said not to hold.
             Toggle on off -> Just (if fcHolds fc then on else off, False, fc)
             Header pick -> Just (pick, False, fc)
+            Listed pick _ -> Just (pick, False, fc)
             Prefix _ _ -> Nothing
         atLeastWhere weighing Exactly | weighing = AtLeast
         atLeastWhere _ comparison = comparison

@@ -23,7 +23,6 @@ module HOI4.Handlers.Politics (
     ,   forceEnableResistance
     ,   powerBalanceRange
     ,   compareAutonomyState
-    ,   setPowerBalance
     ,   addContestedOwner
     ,   addResistanceTarget
     ,   addPowerBalanceModifier
@@ -411,41 +410,6 @@ compareAutonomyState stmt = case stmt of
         withLevel comp lvl = do
             loc <- getGameL10n lvl
             msgToPP (MsgCompareAutonomyState comp loc)
-
-------------------------------------
--- Handler for set_power_balance --
-------------------------------------
--- | Handler for @set_power_balance@, which starts a balance of power or moves
--- one already running. Only the fields it is given take effect; whatever it
--- leaves out is left as it stands.
-setPowerBalance :: forall m. Monad m => StatementHandler m
-setPowerBalance stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing, Nothing, Nothing, False) scr of
-        (Just bopid, mvalue, mleft, mright, isdefault) -> do
-            boploc <- getGameL10n bopid
-            leftloc <- traverse getGameL10n mleft
-            rightloc <- traverse getGameL10n mright
-            valmsg <- case mvalue of
-                Just val -> msgToPP (MsgSetPowerBalanceValue val)
-                Nothing -> return []
-            sidemsg <- case (leftloc, rightloc) of
-                (Nothing, Nothing) -> return []
-                _ -> msgToPP (MsgSetPowerBalanceSides
-                        (fromMaybe "" leftloc) (fromMaybe "" rightloc))
-            defmsg <- if isdefault
-                then msgToPP MsgSetPowerBalanceDefault
-                else return []
-            return [Line (MsgSetPowerBalance boploc bopid) (valmsg ++ sidemsg ++ defmsg)]
-        _ -> preStatement stmt
-    where
-        addLine (i, v, l, r, d) [pdx| id = $bopid |] = (Just bopid, v, l, r, d)
-        addLine (i, v, l, r, d) [pdx| set_value = !n |] = (i, Just n, l, r, d)
-        addLine (i, v, l, r, d) [pdx| left_side = $s |] = (i, v, Just s, r, d)
-        addLine (i, v, l, r, d) [pdx| right_side = $s |] = (i, v, l, Just s, d)
-        addLine (i, v, l, r, d) [pdx| set_default = yes |] = (i, v, l, r, True)
-        addLine acc [pdx| set_default = no |] = acc
-        addLine acc stmt = warn (UnknownSection "set_power_balance" stmt) acc
-setPowerBalance stmt = preStatement stmt
 
 ------------------------------------
 -- Handler for add_contested_owner --

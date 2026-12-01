@@ -7,6 +7,7 @@
 | fire_only_once = yes
 | major = yes
 | triggered only = 
+* The event <!-- fixture.1 -->''“The Border Question”'' option ''“Send the engineers.”''
 * Finishing the decision <!-- fixture_build_bridge -->''“Build the Bridge”''
 * <!-- on_startup -->On startup
 * When the country [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”'' is added

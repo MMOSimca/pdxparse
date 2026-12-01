@@ -85,6 +85,23 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Transfer the entire navy to {{flag|France}}<!-- FRA --> as a government in exile
 * Becomes a '''Government in Exile''' in {{flag|France}}<!-- FRA --> with '''50''' legitimacy
 * Gain '''+2''' scientist levels in ''Fixture Rule''
+* Starts a border war between {{state|1}} and {{state|2}}
+:* For the attacker trigger ''“A Reply Arrives”'' <!-- fixture.2 --> on win
+:* For the defender trigger ''“Harvest Report”'' <!-- fixture.3 --> on win
+:* For the attacker trigger ''“Harvest Report”'' <!-- fixture.3 --> on loss
+:* For the defender trigger ''“A Reply Arrives”'' <!-- fixture.2 --> on cancel
+* Starts a border war between {{state|1}} and {{state|2}}, transferring ownership of the state to the winner
+* Updates the border war between {{state|1}} and {{state|2}}:
+:* Combat Width : '''100'''
+:* Attacker combat modifier: {{green|+15%}}
+:* Defender combat modifier: {{red|−10%}}
+:* Winner will get the enemy state : '''no'''
+* The '''Fixture Rule''' becomes active
+:* Set to '''25%'''
+:* Left side: '''Fixture Rule'''
+:* Right side: '''Fixture Warfare'''
+* The '''Fixture Rule''' becomes active
+:* Set back to its starting value
 * Cancels the border war between {{state|1}} and {{state|2}}
 * {{state|2}} wins the border war against {{state|1}}
 * Cancels the border war between {{state|1}} and {{state|2}}
@@ -193,6 +210,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 | fire_only_once = yes
 | major = yes
 | triggered only = 
+* The event <!-- fixture.1 -->''“The Border Question”'' option ''“Send the engineers.”''
 * Finishing the decision <!-- fixture_build_bridge -->''“Build the Bridge”''
 * <!-- on_startup -->On startup
 * When the country [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”'' is added

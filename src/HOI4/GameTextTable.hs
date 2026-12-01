@@ -24,6 +24,7 @@ module HOI4.GameTextTable (
     ,   Reader (..)
     ,   Field (..)
     ,   FieldKind (..)
+    ,   fieldSlots
     ,   GameTextEntry (..)
     ,   gameTextTable
     ,   ideaSlots
@@ -187,6 +188,10 @@ data Wording
         -- it off again, with a key for each.
     | Header Pick
         -- ^ The heading over a block, e.g. "Any owned state".
+    | Listed Pick [(Slot, Pick)]
+        -- ^ An effect with more to say than one line holds: what it does, and
+        -- under that a line for each of the slots that has a value, in the
+        -- order they are given here.
     deriving (Show)
 
 -- | How a statement's script is read to find the values its wording is filled
@@ -271,6 +276,14 @@ data FieldKind
     | FieldAs Text FieldKind
         -- ^ Another way script has of writing the field named, whose slot it
         -- fills.
+    | FieldEvent
+        -- ^ An event, written as its title with its id behind it.
+    | FieldYesNo
+        -- ^ A yes or no the line says either way, written as that word.
+    | FieldBlock [Field]
+        -- ^ A block of fields of its own. Each fills the slot of its name
+        -- with this field's name and a dot before it: the @state@ of an
+        -- @attacker@ fills @attacker.state@.
     | FieldFlag
         -- ^ A yes or no. Its slot is filled, with nothing, where it is yes,
         -- for a pick to tell by.
@@ -279,6 +292,14 @@ data FieldKind
         -- is filled as a 'FieldFlag''s is.
     | FieldUnsaid
         -- ^ Something the line has no need to say.
+
+-- | The name of every slot a block's fields fill.
+fieldSlots :: [Field] -> [Text]
+fieldSlots = concatMap slots
+    where
+        slots (Field name (FieldBlock within)) = map ((name <> ".") <>) (fieldSlots within)
+        slots (Field _ (FieldAs name _)) = [name]
+        slots (Field name _) = [name]
 
 -- | A statement's entry: how its script is read, how the game words it, and
 -- how the line reads where that cannot be told from its words.
@@ -1096,9 +1117,49 @@ gameTextTable = HM.fromList
             measured SlotNumber
                 (sentence "TRIGGER_HAS_ANY_WAR_SCORE_AT_LEAST" [("VALUE", SlotNumber)])
                 (sentence "TRIGGER_HAS_ANY_WAR_SCORE_AT_MOST" [("VALUE", SlotNumber)]))
+      -- Effects with more to say than one line holds.
+    , ("start_border_war", readAs (ReadBlock Nothing
+                ([Field "attacker" (FieldBlock side), Field "defender" (FieldBlock side), Field "change_state_after_war" FieldFlag]
+                 ++ map unsaid ["combat_width", "minimum_duration_in_days", "dig_in_factor", "terrain_factor"])) $
+            Listed (ByKnown (SlotField "change_state_after_war")
+                    (Fixed (ours "Starts a border war between $STATE1|H$ and $STATE2|H$, transferring ownership of the state to the winner"
+                        (sides "attacker.state" "defender.state")))
+                    (Fixed (sentence "EFFECT_START_BORDER_WAR" (sides "attacker.state" "defender.state"))))
+                [ fires "attacker.on_win" "For the attacker trigger $EVENT$ on win"
+                , fires "defender.on_win" "For the defender trigger $EVENT$ on win"
+                , fires "attacker.on_lose" "For the attacker trigger $EVENT$ on loss"
+                , fires "defender.on_lose" "For the defender trigger $EVENT$ on loss"
+                , fires "attacker.on_cancel" "For the attacker trigger $EVENT$ on cancel"
+                , fires "defender.on_cancel" "For the defender trigger $EVENT$ on cancel" ])
+      -- The game's line for a side's modifier does not say whose it is.
+    , ("set_border_war_data", readAs (ReadBlock Nothing
+                (borderWar ++
+                    [ Field "combat_width" FieldNumber, Field "attacker_modifier" FieldNumber, Field "defender_modifier" FieldNumber
+                    , Field "change_state_after_war" FieldYesNo, unsaid "dont_fire_events" ])) $
+            Listed (Fixed (sentence "EFFECT_UPDATE_BORDER_WAR" (sides "attacker" "defender")))
+                [ (SlotField "combat_width", Fixed (sentence "EFFECT_UPDATE_BORDER_WAR_COMBAT_WIDTH" [("NUM", SlotField "combat_width")]))
+                , (SlotField "attacker_modifier", Fixed (ours "Attacker combat modifier: $NUM|+=%0$" [("NUM", SlotField "attacker_modifier")]))
+                , (SlotField "defender_modifier", Fixed (ours "Defender combat modifier: $NUM|+=%0$" [("NUM", SlotField "defender_modifier")]))
+                , (SlotField "change_state_after_war", Fixed (sentence "EFFECT_UPDATE_BORDER_WAR_CHANGE_STATE" [("VAL", SlotField "change_state_after_war")])) ])
+      -- The game's line for a balance of power set to a value names the side
+      -- the value leans to, which script does not.
+    , ("set_power_balance", readAs (ReadBlock Nothing
+                [ Field "id" FieldName, Field "set_value" FieldNumber, Field "left_side" FieldName, Field "right_side" FieldName
+                , Field "set_default" FieldFlag ]) $
+            Listed (Fixed (ours "The '''$NAME$''' becomes active" [("NAME", SlotField "id")]))
+                [ (SlotField "set_value", Fixed (ours "Set to '''$VAL|%0$'''" [("VAL", SlotField "set_value")]))
+                , (SlotField "left_side", Fixed (ours "Left side: '''$NAME$'''" [("NAME", SlotField "left_side")]))
+                , (SlotField "right_side", Fixed (ours "Right side: '''$NAME$'''" [("NAME", SlotField "right_side")]))
+                , (SlotField "set_default", Fixed (ours "Set back to its starting value" [])) ])
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        unsaid name = Field name FieldUnsaid
+        -- One side of a border war as it is started: its state, and the
+        -- events its country gets as the war ends.
+        side = [Field "state" FieldState, Field "on_win" FieldEvent, Field "on_lose" FieldEvent, Field "on_cancel" FieldEvent]
+            ++ map unsaid ["num_provinces", "leader_score", "dig_in_factor", "terrain_factor", "modifier"]
+        fires field text = (SlotField field, Fixed (ours text [("EVENT", SlotField field)]))
         -- What a size is compared with, and what it is the size of.
         sized = Field "size" FieldCompared
         sizeOf = ("AMOUNT", SlotField "size")
@@ -1254,6 +1315,7 @@ wordingSentences wording = concatMap pickSentences $ case wording of
     Plain pick -> [pick]
     Toggle on off -> [on, off]
     Header pick -> [pick]
+    Listed pick under -> pick : map snd under
 
 -- | The text of a sentence as the game puts it together, the text of each of
 -- its parts in its place, with our words wherever we override the game's.

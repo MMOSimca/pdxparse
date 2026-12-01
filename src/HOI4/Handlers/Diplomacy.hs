@@ -15,8 +15,6 @@ module HOI4.Handlers.Diplomacy (
     ,   annexCountry
     ,   addToWar
     ,   diplomaticRelation
-    ,   startBorderWar
-    ,   setBorderWarData
     ,   relationModifier
     ,   addRelationRuleOverride
     ) where
@@ -38,7 +36,6 @@ import MessageTools (plural, iquotes, typewriterText, colourNumSign)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (LocArg (..))
-import StatementUtils -- everything
 
 import HOI4.Localization
 import HOI4.GameTextTable (Slot (..))
@@ -46,7 +43,7 @@ import HOI4.Messages -- everything
 import HOI4.Templates
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, statedFrom, tooltipText, underLast)
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, tooltipText)
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
@@ -347,133 +344,6 @@ foldCompound "diplomaticRelation" "DiplomaticRelation" "dr"
         flag <- flagText (Just HOI4Country) _country
         return $ MsgDiplomaticRelation relation flag
     |]
-
-----------------------------------
--- handler for start_border_war --
-----------------------------------
-
-data StartBorderWar = StartBorderWar
-        {   sbw_change_state_after_war :: Bool
-        ,   sbw_state_attacker :: Text
-        ,   sbw_state_defender :: Text
-        ,   sbw_on_win_attacker :: Text
-        ,   sbw_on_win_defender :: Text
-        ,   sbw_on_loss_attacker :: Text
-        ,   sbw_on_loss_defender :: Text
-        ,   sbw_on_cancel_attacker :: Text
-        ,   sbw_on_cancel_defender :: Text
-        }
-
-newSBW :: StartBorderWar
-newSBW = StartBorderWar False "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->" "<!--CHECK SCRIPT-->"
-
-startBorderWar :: forall m. Monad m => StatementHandler m
-startBorderWar stmt@[pdx| %_ = @scr |]
-    = ppSBW =<< foldM addLine newSBW scr
-    where
-        addLine :: StartBorderWar -> GenericStatement -> PPT m StartBorderWar
-        addLine sbw [pdx| change_state_after_war = %rhs |]
-            | GenericRhs "yes" [] <- rhs = return sbw { sbw_change_state_after_war = True }
-            | otherwise = return sbw
-        addLine sbw [pdx| attacker = @scr |] = foldM (addLine' True) sbw scr
-        addLine sbw [pdx| defender = @scr |] = foldM (addLine' False) sbw scr
-        addLine sbw [pdx| combat_width = %_ |] = return sbw
-        addLine sbw [pdx| minimum_duration_in_days = %_ |] = return sbw
-        addLine sbw [pdx| dig_in_factor = %_ |] = return sbw
-        addLine sbw [pdx| terrain_factor = %_ |] = return sbw
-        addLine sbw stmt = warn (UnknownSection "startBorderWar" stmt) $ return sbw
-
-        addLine' :: Bool -> StartBorderWar -> GenericStatement -> PPT m StartBorderWar
-        addLine' atde sbw [pdx| state = !num |] = do
-            stateloc <- getStateLoc num
-            if atde
-            then return  sbw { sbw_state_attacker = stateloc }
-            else return sbw { sbw_state_defender = stateloc }
-        addLine' atde sbw [pdx| state = $txt |] = do
-            if atde
-            then return  sbw { sbw_state_attacker = txt }
-            else return sbw { sbw_state_defender = txt }
-        addLine' atde sbw [pdx| state = $vartag:$var |] = do
-            if atde
-            then return  sbw { sbw_state_attacker = var }
-            else return sbw { sbw_state_defender = var }
-        addLine' atde sbw [pdx| on_win = $eid |] = do
-            if atde
-            then return  sbw { sbw_on_win_attacker = eid }
-            else return sbw { sbw_on_win_defender = eid }
-        addLine' atde sbw [pdx| on_lose = $eid |] = do
-            if atde
-            then return  sbw { sbw_on_loss_attacker = eid }
-            else return sbw { sbw_on_loss_defender = eid }
-        addLine' atde sbw [pdx| on_cancel = $eid |] = do
-            if atde
-            then return  sbw { sbw_on_cancel_attacker = eid }
-            else return sbw { sbw_on_cancel_defender = eid }
-        addLine' atde sbw [pdx| num_provinces = %_ |] = return sbw
-        addLine' _ sbw [pdx| leader_score = %_ |] = return sbw
-        addLine' _ sbw [pdx| dig_in_factor = %_ |] = return sbw
-        addLine' _ sbw [pdx| terrain_factor = %_ |] = return sbw
-        addLine' _ sbw [pdx| modifier = %_ |] = return sbw
-        addLine' _ sbw stmt = warn (UnknownSection "startBorderWar@attdef" stmt) $ return sbw
-        ppSBW :: StartBorderWar -> PPT m Lines
-        ppSBW sbw = do
-            headMsg <- msgToPP $ MsgStartBorderWar (sbw_state_attacker sbw) (sbw_state_defender sbw) (sbw_change_state_after_war sbw)
-            bordEventMsgs <- do
-                onwinmsg <- messageText MsgBorderWin
-                onlossmsg <- messageText MsgBorderLoss
-                oncancelmsg <- messageText MsgBorderCancel
-                defmsg <- messageText MsgBorderDefender
-                attmsg <- messageText MsgBorderAttacker
-                let getevntloc eid = do
-                        mloc <- getEventTitle eid
-                        return $ fromMaybe eid mloc
-                winattevt <- getevntloc (sbw_on_win_attacker sbw)
-                windefevt <- getevntloc (sbw_on_win_defender sbw)
-                lossattevt <- getevntloc (sbw_on_loss_attacker sbw)
-                lossdefevt <- getevntloc (sbw_on_loss_defender sbw)
-                cancattevt <- getevntloc (sbw_on_cancel_attacker sbw)
-                cancdefevt <- getevntloc (sbw_on_cancel_defender sbw)
-                msgwinatt <- msgToPP $ MsgTriggerBorderEvent onwinmsg (sbw_on_win_attacker sbw) winattevt attmsg
-                msgwindeff <- msgToPP $ MsgTriggerBorderEvent onwinmsg (sbw_on_win_defender sbw) windefevt defmsg
-                msglossatt <- msgToPP $ MsgTriggerBorderEvent onlossmsg (sbw_on_loss_attacker sbw) lossattevt attmsg
-                msglossdef <- msgToPP $ MsgTriggerBorderEvent onlossmsg (sbw_on_loss_defender sbw) lossdefevt defmsg
-                msgcancatt <- msgToPP $ MsgTriggerBorderEvent oncancelmsg (sbw_on_cancel_attacker sbw) cancattevt attmsg
-                msgcancdef <- msgToPP $ MsgTriggerBorderEvent oncancelmsg (sbw_on_cancel_defender sbw) cancdefevt defmsg
-                return $ msgwinatt ++ msgwindeff ++ msglossatt ++ msglossdef ++ msgcancatt ++ msgcancdef
-            return $ underLast headMsg bordEventMsgs
-startBorderWar stmt = preStatement stmt
-
--- | The two states a border war is fought between, as every effect that works
--- on an ongoing one names them, along with whatever else the block held.
-borderWarSides :: Monad m =>
-    GenericScript -> PPT m (Text, Text, GenericScript)
-borderWarSides scr = do
-    let (matt, rest) = extractStmt (matchLhsText "attacker") scr
-        (mdef, rest') = extractStmt (matchLhsText "defender") rest
-    att <- statedFrom matt
-    def <- statedFrom mdef
-    return (att, def, rest')
-
--- | Changes the terms an ongoing border war is fought on. What it changes is
--- listed under the two states, the way the game's own tooltip lists it.
-setBorderWarData :: forall m. Monad m => StatementHandler m
-setBorderWarData [pdx| %_ = @scr |] = do
-    (att, def, rest) <- borderWarSides scr
-    changes <- concat <$> traverse change rest
-    return [Line (MsgSetBorderWarData att def) changes]
-    where
-        change :: GenericStatement -> PPT m Lines
-        change [pdx| combat_width = !num |] = msgToPP $ MsgBorderWarCombatWidth num
-        change [pdx| attacker_modifier = !num |] = msgToPP $ MsgBorderWarSideModifier "Attacker" num
-        change [pdx| defender_modifier = !num |] = msgToPP $ MsgBorderWarSideModifier "Defender" num
-        change [pdx| change_state_after_war = %rhs |]
-            | GenericRhs "yes" [] <- rhs = msgToPP $ MsgBorderWarChangeState True
-            | otherwise = msgToPP $ MsgBorderWarChangeState False
-        -- Whether the events the war was started with fire is nothing the
-        -- reader can see either way.
-        change [pdx| dont_fire_events = %_ |] = return []
-        change stmt = preStatement stmt
-setBorderWarData stmt = preStatement stmt
 
 -----------------------------------------
 -- Handler for the relation modifiers  --

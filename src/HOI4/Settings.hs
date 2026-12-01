@@ -37,7 +37,7 @@ import HOI4.GameL10n (getGameL10nRaw)
 import HOI4.Types -- everything
 import HOI4.Localization
 import HOI4.GameTextCitations (Citation (..), Relation (..), citations)
-import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..), Reader (..), Field (..), Slot (..)
+import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..), Reader (..), Slot (..), fieldSlots
                           , allBinds, composedText, gameTextTable, ideaSlots, placeholderNames, wordingSentences)
 import HOI4.WikiTables (tagAliases, buildingIconTable)
 import Yaml (LocEntry (..))
@@ -374,7 +374,7 @@ checkGameText ideas advisors = do
         -- A sentence filled from a field of the statement's block wants the
         -- entry to read that field.
         let fields = case gtReader e of
-                ReadBlock mbare fs -> (map fName fs, mbare)
+                ReadBlock mbare fs -> (fieldSlots fs, mbare)
                 _ -> ([], Nothing)
             wanted = [ name | s <- wordingSentences (gtWording e), (_, SlotField name) <- allBinds s ]
                 ++ maybe [] return (snd fields)
