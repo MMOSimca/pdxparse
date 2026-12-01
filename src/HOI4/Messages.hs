@@ -336,7 +336,6 @@ data ScriptMessage
     | MsgOriginalResearchSlotsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgStatePopulationVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     -- simpleflag/WithFlag messages
-    | MsgPuppet {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgCountryIs {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     -- flagyesno messages
     | MsgCountryStartResistance {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -432,7 +431,6 @@ data ScriptMessage
     | MsgHasNavySizeVar {scriptMessageCompare :: Text, scriptMessageAmtText :: Text, scriptMessageWhat :: Text}
     | MsgHasDeployedAirForceSize {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text}
     | MsgHasDeployedAirForceSizeVar {scriptMessageCompare :: Text, scriptMessageAmtText :: Text, scriptMessageWhat :: Text}
-    | MsgSetCapital {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgSetCharacterName {scriptMessageWhat :: Text}
     | MsgSetCharacterNameType {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgRetireCharacter {scriptMessageWho :: Text}
@@ -537,8 +535,6 @@ data ScriptMessage
     | MsgNumFactionMembers {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgNumFactionMembersVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgAnnexCountry {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
-    | MsgSetNationality {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
-    | MsgSetNationalityChar {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgModifyTechSharingBonus { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageAmt :: Double }
     | MsgModifyTechSharingBonusVar { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageAmtText :: Text }
     | MsgAddResource {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
@@ -674,32 +670,25 @@ data ScriptMessage
     | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
     | MsgAddFactionInfluenceRatio {scriptMessageAmt :: Double}
-    | MsgSetTruce {scriptMessageWho :: Text, scriptMessageDays :: Double}
     | MsgRemoveCountryLeaderRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgSetDivisionTemplateCap {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgSetDivisionTemplateCapVar {scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgCreateShip {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
-    | MsgTransferShip {scriptMessageWhat :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
     | MsgAddEquipmentSubsidy {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentSubsidyVar {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentProduction {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageWho :: Text, scriptMessageName :: Text, scriptMessageAmt2 :: Double, scriptMessageBonus :: Double}
     | MsgCreateProductionLicense {scriptMessageWho :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageBonus :: Double}
-    | MsgCreateFactionFromTemplate {scriptMessageWhat :: Text, scriptMessageKey :: Text}
     | MsgAddUnitsToDivisionTemplate {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
-    | MsgPuppetCountry {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgSetPowerBalance {scriptMessageWhat :: Text, scriptMessageKey :: Text}
     | MsgSetPowerBalanceValue {scriptMessageAmt :: Double}
     | MsgSetPowerBalanceSides {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgSetPowerBalanceDefault
-    | MsgGetHighestScoredCountry {scriptMessageWhat :: Text, scriptMessageVar :: Text}
     | MsgRemoveDecisionOnCooldown {scriptMessageLoc :: Text, scriptMessageKey :: Text}
     | MsgFactionManifestFulfillmentVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgTeleportArmies {scriptMessageWhere :: Text}
     | MsgTeleportArmiesArray {scriptMessageWhat :: Text}
     | MsgTeleportArmiesProvince {scriptMessageAmt :: Double}
     | MsgTeleportArmiesCapital
-    | MsgCancelBorderWar {scriptMessageWhere :: Text, scriptMessageWhere2 :: Text}
-    | MsgFinalizeBorderWar {scriptMessageWhere :: Text, scriptMessageWhere2 :: Text}
     | MsgSetBorderWarData {scriptMessageWhere :: Text, scriptMessageWhere2 :: Text}
     | MsgBorderWarCombatWidth {scriptMessageAmt :: Double}
     | MsgBorderWarSideModifier {scriptMessageWho :: Text, scriptMessageAmt :: Double}
@@ -773,8 +762,6 @@ data ScriptMessage
     | MsgSetCountryLeaderIdeology {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
     | MsgNavalStrengthRatio {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgNavalStrengthRatioVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
-    | MsgAddMines {scriptMessageIcon :: Text, scriptMessageWhere :: Text, scriptMessageAmt :: Double}
-    | MsgAddMinesVar {scriptMessageIcon :: Text, scriptMessageWhere :: Text, scriptMessageAmtText :: Text}
     | MsgSetStateProvinceController {scriptMessageWhom :: Text}
     | MsgNumPlanesStationedInRegions {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
     | MsgROOTOverlordSCOPE
@@ -1852,11 +1839,6 @@ instance RenderMessage Script ScriptMessage where
                 , " state {{icon|pop|1}}"
                 ]
         -- withflag/simpleflag messages
-        MsgPuppet {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ _whom
-                , " becomes a puppet of the current scope."
-                ]
         MsgCountryIs {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
                 [ "Is "
@@ -2496,12 +2478,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , ifThenElseT (T.null _what) "" (" " <> _what)
                 , " aircraft"
-                ]
-        MsgSetCapital {scriptMessageWhat = _what, scriptMessageWhere = _where}
-            -> mconcat
-                [ "Change capital to "
-                , _what
-                , ifThenElseT (T.null _where) "" ("<!-- " <> _where <> " -->")
                 ]
         MsgSetCharacterName {scriptMessageWhat = _what}
             -> mconcat
@@ -3351,18 +3327,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Annex "
                 , _whom
-                , _what
-                ]
-        MsgSetNationality {scriptMessageWhat = _what}
-            -> mconcat
-                [ "Set nationality to "
-                , _what
-                ]
-        MsgSetNationalityChar {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Set nationality of "
-                , toMessage (iquotes _who)
-                , " to "
                 , _what
                 ]
         MsgModifyTechSharingBonus {scriptMessageWho = _who, scriptMessageAmt = _amt}
@@ -4334,12 +4298,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage $ templateColor (reducedNum (colourPcSign True) _amt)
                 , " '''Faction Influence''' for our country in our faction"
                 ]
-        MsgSetTruce {scriptMessageWho = _who, scriptMessageDays = _days}
-            -> mconcat
-                [ "Truce with "
-                , _who
-                , ifThenElseT (_days <= 0) "" (" for " <> boldText (formatDays _days))
-                ]
         MsgRemoveCountryLeaderRole {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
                 [ ifThenElseT (T.null _who) "Stops" (boldText _who <> " stops")
@@ -4374,14 +4332,6 @@ instance RenderMessage Script ScriptMessage where
                 , " to the reserve fleet"
                 , ifThenElseT (T.null _name) "" (", named " <> italicText _name)
                 , ifThenElseT (T.null _who) "" (", built to a design of " <> _who)
-                ]
-        MsgTransferShip {scriptMessageWhat = _what, scriptMessageName = _name, scriptMessageWho = _who}
-            -> mconcat
-                [ "Transfer a "
-                , _what
-                , ifThenElseT (T.null _name) "" (", by preference " <> italicText _name)
-                , ", to "
-                , _who
                 ]
         MsgAddEquipmentSubsidy {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWho = _who, scriptMessageWhy = _why}
             -> mconcat
@@ -4425,13 +4375,6 @@ instance RenderMessage Script ScriptMessage where
                 , ifThenElseT (T.null _what2) "" (" (" <> italicText _what2 <> ")")
                 , ifThenElseT (_factor == 1) "" (", at " <> boldText (Doc.doc2text (reducedNum plainPc _factor)) <> " of the usual cost")
                 ]
-        MsgCreateFactionFromTemplate {scriptMessageWhat = _what, scriptMessageKey = _key}
-            -> mconcat
-                [ "Create the faction "
-                , ifThenElseT (T.null _what) "" (boldText _what <> " ")
-                , "from the template "
-                , typewriterText _key
-                ]
         MsgAddUnitsToDivisionTemplate {scriptMessageWhat = _what, scriptMessageWhat2 = _what2}
             -> mconcat
                 [ "Add "
@@ -4439,12 +4382,6 @@ instance RenderMessage Script ScriptMessage where
                 , " to the "
                 , boldText _what
                 , " division template"
-                ]
-        MsgPuppetCountry {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ _who
-                , " becomes a puppet of the current scope"
-                , _what
                 ]
         MsgSetPowerBalance {scriptMessageWhat = _what, scriptMessageKey = _key}
             -> mconcat
@@ -4466,13 +4403,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgSetPowerBalanceDefault
             -> "Set back to its starting value"
-        MsgGetHighestScoredCountry {scriptMessageWhat = _what, scriptMessageVar = _var}
-            -> mconcat
-                [ "Save the country that scores highest by "
-                , typewriterText _what
-                , " in the variable "
-                , typewriterText _var
-                ]
         MsgRemoveDecisionOnCooldown { scriptMessageLoc = _loc, scriptMessageKey = _key }
             -> mconcat
                 [ "Take Decision "
@@ -4506,19 +4436,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgTeleportArmiesCapital
             -> "Teleport the armies in the state to the capital of whoever owns them"
-        MsgCancelBorderWar {scriptMessageWhere = _where, scriptMessageWhere2 = _where2}
-            -> mconcat
-                [ "Cancel the border war between "
-                , _where
-                , " and "
-                , _where2
-                ]
-        MsgFinalizeBorderWar {scriptMessageWhere = _where, scriptMessageWhere2 = _where2}
-            -> mconcat
-                [ _where
-                , " wins the border war against "
-                , _where2
-                ]
         MsgSetBorderWarData {scriptMessageWhere = _where, scriptMessageWhere2 = _where2}
             -> mconcat
                 [ "Update the border war between "
@@ -5034,20 +4951,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _amtT))
                 , " as strong as the navy of "
                 , _whom
-                ]
-        MsgAddMines {scriptMessageWhere = _where, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Lay "
-                , toMessage (bold (plainNum _amt))
-                , " mines in "
-                , _where
-                ]
-        MsgAddMinesVar {scriptMessageWhere = _where, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Lay "
-                , toMessage (bold (Doc.strictText _amtT))
-                , " mines in "
-                , _where
                 ]
         MsgSetStateProvinceController {scriptMessageWhom = _whom}
             -> mconcat

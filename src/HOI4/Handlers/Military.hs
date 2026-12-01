@@ -14,7 +14,6 @@ module HOI4.Handlers.Military (
     ,   numDivisionsInStates
     ,   createRailwayGun
     ,   numPlanesStationedInRegions
-    ,   addMines
     ,   setDivisionForceAllowRecruiting
     ,   addAce
     ,   hasNavySize
@@ -29,7 +28,6 @@ module HOI4.Handlers.Military (
     ,   setDivisionTemplateLock
     ,   clearDivisionTemplateCap
     ,   createShip
-    ,   transferShip
     ,   addUnitsToDivisionTemplate
     ,   setDivisionTemplateCap
     ,   transferUnitsFraction
@@ -205,25 +203,6 @@ numPlanesStationedInRegions stmt@[pdx| %_ = @scr |] = do
         Just [pdx| %_ = !num |] -> msgToPP $ MsgNumPlanesStationedInRegions "exactly" num whereloc
         _ -> preStatement stmt
 numPlanesStationedInRegions stmt = preStatement stmt
-
-----------------------------
--- handler for add_mines  --
-----------------------------
-
--- | Mines laid in a strategic region, which is named by its id.
-addMines :: forall m. Monad m => StatementHandler m
-addMines stmt@[pdx| %_ = @scr |] = do
-    let (mregion, rest) = extractStmt (matchLhsText "region") scr
-        (mamount, _) = extractStmt (matchLhsText "amount") rest
-    whereloc <- case mregion of
-        Just [pdx| %_ = !num |] -> getRegionLoc num
-        Just [pdx| %_ = ?var |] -> return (typewriterText var)
-        _ -> return "<!-- Check Script -->"
-    case mamount of
-        Just [pdx| %_ = !num |] -> msgToPP $ MsgAddMines "" whereloc num
-        Just [pdx| %_ = ?var |] -> msgToPP $ MsgAddMinesVar "" whereloc (typewriterText var)
-        _ -> preStatement stmt
-addMines stmt = preStatement stmt
 
 -------------------------------------------------------
 -- handler for set_division_force_allow_recruiting    --
@@ -658,31 +637,6 @@ createShip stmt@[pdx| %_ = @scr |] = case cs_type cs of
         addLine c [pdx| exclude_refitting = %_ |] = c
         addLine c stmt = warn (UnknownSection "create_ship" stmt) c
 createShip stmt = preStatement stmt
-
-------------------------------
--- Handler for transfer_ship --
-------------------------------
--- | Handler for @transfer_ship@, which hands one ship of a kind over to another
--- country. @prefer_name@ picks which one, where the fleet has a ship by that
--- name to give.
-transferShip :: forall m. Monad m => StatementHandler m
-transferShip stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing, Nothing) scr of
-        (Just shiptype, target, name) -> do
-            shiploc <- T.strip <$> getGameL10n shiptype
-            targetloc <- case target of
-                Just who -> fromMaybe "" <$> eflag (Just HOI4Country) who
-                Nothing -> return ""
-            msgToPP $ MsgTransferShip shiploc (fromMaybe "" name) targetloc
-        _ -> preStatement stmt
-    where
-        addLine (t, tg, n) [pdx| type = $ty |] = (Just ty, tg, n)
-        addLine (t, tg, n) [pdx| target = $vartag:$var |] = (t, Just (Right (vartag, var)), n)
-        addLine (t, tg, n) [pdx| target = ?tgt |] = (t, Just (Left tgt), n)
-        addLine (t, tg, n) [pdx| prefer_name = ?nm |] = (t, tg, Just nm)
-        addLine acc [pdx| exclude_refitting = %_ |] = acc
-        addLine acc stmt = warn (UnknownSection "transfer_ship" stmt) acc
-transferShip stmt = preStatement stmt
 
 ----------------------------------------------
 -- Handler for add_units_to_division_template --

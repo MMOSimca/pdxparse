@@ -27,6 +27,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
+* There is no border war between {{state|1}} and {{state|2}}
 * Has leader with the trait ''“fixture_trait”''
 * Has opinion modifier {{opinion|fixture_mod|0}}
 * Does ''not'' have variable <tt>fixture_<wbr>counter</tt>
@@ -59,6 +60,21 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Transfer the entire navy to {{flag|France}}<!-- FRA --> as a government in exile
 * Becomes a '''Government in Exile''' in {{flag|France}}<!-- FRA --> with '''50''' legitimacy
 * Gain '''+2''' scientist levels in ''Fixture Rule''
+* Cancels the border war between {{state|1}} and {{state|2}}
+* {{state|2}} wins the border war against {{state|1}}
+* Cancels the border war between {{state|1}} and {{state|2}}
+* {{flag|France}}<!-- FRA --> becomes a puppet of the current scope
+* {{flag|France}}<!-- FRA --> becomes a puppet of the current scope, ending its wars
+* {{flag|France}}<!-- FRA --> becomes a puppet of the current scope
+* Truce with {{flag|France}}<!-- FRA --> for '''1 year and 35 days'''
+* Set nationality of ''“Fixture Rule”'' to {{flag|France}}<!-- FRA -->
+* Set nationality to {{flag|France}}<!-- FRA -->
+* Transfer a Fixture Rule, by preference ''Fixture Queen'', to {{flag|France}}<!-- FRA -->
+* Save the country that scores highest by <tt>fixture_<wbr>scorer</tt> in the variable <tt>highest_scored_country</tt>
+* Lay '''150''' mines in Region9
+* Change capital to {{state|2}}
+* Create the faction '''Fixture Rule''' from the template <tt>fixture_<wbr>template</tt>
+* Create the faction from the template <tt>fixture_<wbr>template</tt>
 * Clear variable <tt>fixture_<wbr>counter</tt>
 * Add to the technology sharing group ''“fixture_group_name”''
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place

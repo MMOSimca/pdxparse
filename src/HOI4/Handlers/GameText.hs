@@ -220,7 +220,7 @@ resolvePick fc (ByNumber alts other) =
         numbered (LocNum n) = lookup n alts
         numbered _ = Nothing
 resolvePick fc (ByKnown slot known other) =
-    return . Just $ if isJust (lookup slot (fcValues fc)) then known else other
+    resolvePick fc (if isJust (lookup slot (fcValues fc)) then known else other)
 
 -- | Look a name up among alternatives, whatever its case.
 lookupNamed :: Maybe Text -> [(Text, a)] -> Maybe a

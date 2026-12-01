@@ -26,6 +26,7 @@ country_event = {
 		has_wargoal_against = FRA
 		NOT = { has_wargoal_against = { target = FRA type = annex_everything } }
 		has_core_occupation_modifier = { occupied_country_tag = FRA modifier = fixture_law }
+		NOT = { has_border_war_between = { attacker = 1 defender = 2 } }
 		has_country_leader_with_trait = fixture_trait
 		has_opinion_modifier = fixture_mod
 		NOT = { has_variable = fixture_counter }
@@ -81,6 +82,21 @@ country_event = {
 		transfer_navy = { target = FRA is_government_in_exile = yes }
 		become_exiled_in = { target = FRA legitimacy = 50 }
 		add_scientist_level = { level = 2 specialization = fixture_law }
+		cancel_border_war = { attacker = 1 defender = 2 dont_fire_events = yes }
+		finalize_border_war = { attacker = 1 defender = 2 defender_win = yes }
+		finalize_border_war = { attacker = 1 defender = 2 }
+		puppet = FRA
+		puppet = { target = FRA end_civil_wars = no }
+		puppet = { target = FRA end_wars = no end_civil_wars = no }
+		set_truce = { target = FRA days = 400 }
+		set_nationality = { target_country = FRA character = fixture_law }
+		set_nationality = FRA
+		transfer_ship = { type = fixture_law target = FRA prefer_name = "Fixture Queen" exclude_refitting = yes }
+		get_highest_scored_country = { scorer = fixture_scorer }
+		add_mines = { region = 9 amount = 150 }
+		set_capital = { state = 2 remember_old_capital = no }
+		create_faction_from_template = { template = fixture_template name = fixture_law icon = GFX_fixture }
+		create_faction_from_template = fixture_template
 		clear_variable = fixture_counter
 		add_to_tech_sharing_group = fixture_group
 		kill_ideology_leader = fascism

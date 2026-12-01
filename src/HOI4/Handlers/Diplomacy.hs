@@ -16,12 +16,7 @@ module HOI4.Handlers.Diplomacy (
     ,   addToWar
     ,   diplomaticRelation
     ,   startBorderWar
-    ,   cancelBorderWar
-    ,   finalizeBorderWar
     ,   setBorderWarData
-    ,   createFactionFromTemplate
-    ,   setTruce
-    ,   puppetCountry
     ,   relationModifier
     ,   addRelationRuleOverride
     ) where
@@ -53,7 +48,6 @@ import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, statedFrom, tooltipText, underLast)
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
-import HOI4.Handlers.Generic (withFlag)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
 
@@ -460,25 +454,6 @@ borderWarSides scr = do
     def <- statedFrom mdef
     return (att, def, rest')
 
-cancelBorderWar :: Monad m => StatementHandler m
-cancelBorderWar [pdx| %_ = @scr |] = do
-    (att, def, _) <- borderWarSides scr
-    msgToPP $ MsgCancelBorderWar att def
-cancelBorderWar stmt = preStatement stmt
-
--- | Ends a border war with one side declared the winner. Where neither side is
--- named the winner the war is called off instead, which is what cancelling it
--- comes to.
-finalizeBorderWar :: Monad m => StatementHandler m
-finalizeBorderWar [pdx| %_ = @scr |] = do
-    (att, def, rest) <- borderWarSides scr
-    let attwin = not (null [() | [pdx| attacker_win = yes |] <- rest])
-        defwin = not (null [() | [pdx| defender_win = yes |] <- rest])
-    msgToPP $ if attwin then MsgFinalizeBorderWar att def
-              else if defwin then MsgFinalizeBorderWar def att
-              else MsgCancelBorderWar att def
-finalizeBorderWar stmt = preStatement stmt
-
 -- | Changes the terms an ongoing border war is fought on. What it changes is
 -- listed under the two states, the way the game's own tooltip lists it.
 setBorderWarData :: forall m. Monad m => StatementHandler m
@@ -499,80 +474,6 @@ setBorderWarData [pdx| %_ = @scr |] = do
         change [pdx| dont_fire_events = %_ |] = return []
         change stmt = preStatement stmt
 setBorderWarData stmt = preStatement stmt
-
---------------------------------------------
--- Handler for create_faction_from_template --
---------------------------------------------
--- | Handler for @create_faction_from_template@, which starts a faction already
--- set up rather than an empty one. The template is named bare, or given inside a
--- block along with the name the faction is to go by.
-createFactionFromTemplate :: forall m. Monad m => StatementHandler m
-createFactionFromTemplate stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing) scr of
-        (Just tmpl, mname) -> do
-            nameloc <- traverse getGameL10n mname
-            msgToPP (MsgCreateFactionFromTemplate (fromMaybe "" nameloc) tmpl)
-        _ -> preStatement stmt
-    where
-        addLine (t, n) [pdx| template = $tm |] = (Just tm, n)
-        addLine (t, n) [pdx| name = $nm |] = (t, Just nm)
-        addLine (t, n) [pdx| name = ?nm |] = (t, Just nm)
-        addLine acc [pdx| icon = %_ |] = acc
-        addLine acc [pdx| color = %_ |] = acc
-        addLine acc stmt = warn (UnknownSection "create_faction_from_template" stmt) acc
-createFactionFromTemplate [pdx| %_ = $tmpl |] = msgToPP (MsgCreateFactionFromTemplate "" tmpl)
-createFactionFromTemplate stmt = preStatement stmt
-
--------------------------
--- Handler for set_truce --
--------------------------
--- | Handler for @set_truce@, which bars the two countries from going to war with
--- one another for a time.
-setTruce :: forall m. Monad m => StatementHandler m
-setTruce stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing) scr of
-        (Just target, mdays) -> do
-            targetloc <- fromMaybe "" <$> eflag (Just HOI4Country) target
-            msgToPP (MsgSetTruce targetloc (fromMaybe 0 mdays))
-        _ -> preStatement stmt
-    where
-        addLine (t, d) [pdx| target = $vartag:$var |] = (Just (Right (vartag, var)), d)
-        addLine (t, d) [pdx| target = ?tgt |] = (Just (Left tgt), d)
-        addLine (t, d) [pdx| days = !n |] = (t, Just n)
-        addLine acc stmt = warn (UnknownSection "set_truce" stmt) acc
-setTruce stmt = preStatement stmt
-
------------------------
--- Handler for puppet --
------------------------
--- | Handler for @puppet@, which makes the target a subject. Written as a block
--- it also says whether the subject's wars are ended along with it, which they
--- are unless the script says otherwise.
-puppetCountry :: forall m. Monad m => StatementHandler m
-puppetCountry stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, True, True) scr of
-        (Just target, endwars, endcivil) -> do
-            targetloc <- fromMaybe "" <$> eflag (Just HOI4Country) target
-            msgToPP (MsgPuppetCountry targetloc (endWarText endwars endcivil))
-        _ -> preStatement stmt
-    where
-        addLine (t, w, c) [pdx| target = $vartag:$var |] = (Just (Right (vartag, var)), w, c)
-        addLine (t, w, c) [pdx| target = ?tgt |] = (Just (Left tgt), w, c)
-        addLine (t, w, c) [pdx| end_wars = no |] = (t, False, c)
-        addLine (t, w, c) [pdx| end_wars = yes |] = (t, True, c)
-        addLine (t, w, c) [pdx| end_civil_wars = no |] = (t, w, False)
-        addLine (t, w, c) [pdx| end_civil_wars = yes |] = (t, w, True)
-        addLine acc [pdx| always = %_ |] = acc
-        addLine acc stmt = warn (UnknownSection "puppet" stmt) acc
-puppetCountry stmt = withFlag MsgPuppet stmt
-
--- | How a subject's own wars are dealt with as it is made one.
-endWarText :: Bool -> Bool -> Text
-endWarText endwars endcivil = case (endwars, endcivil) of
-    (True, True) -> ", ending its wars and civil wars"
-    (True, False) -> ", ending its wars"
-    (False, True) -> ", ending its civil wars"
-    (False, False) -> ""
 
 -----------------------------------------
 -- Handler for the relation modifiers  --

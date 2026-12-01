@@ -148,8 +148,8 @@ data Pick
     | ByNumber [(Double, Sentence)] Sentence
         -- ^ By the number the statement gives: one research slot, but any
         -- other number of research slots. The last for any other number.
-    | ByKnown Slot Sentence Sentence
-        -- ^ By whether there is a value for the slot: the first sentence where
+    | ByKnown Slot Pick Pick
+        -- ^ By whether there is a value for the slot: the first pick where
         -- there is, and the second, which does without it, where there is not.
     deriving (Show)
 
@@ -213,7 +213,8 @@ data Reader
         -- it, stands for. Each field's value fills the 'SlotField' of its
         -- name. None has to be there: a sentence that names one the script
         -- left out is not written, and a pick may choose between sentences by
-        -- which are there ('ByKnown').
+        -- which are there ('ByKnown'). A value written bare says nothing of
+        -- the other fields, and fills none of them.
     | ReadHandler
         -- ^ Read by a handler of its own, named for the statement in the
         -- handler table in "HOI4.Common", because reading it takes something
@@ -239,9 +240,18 @@ data FieldKind
     | FieldNumber
         -- ^ A number, or a variable holding one, which is written by name in
         -- typewriter face.
+    | FieldText
+        -- ^ A text of script's own, written as it stands.
+    | FieldRegion
+        -- ^ A strategic region, by name.
+    | FieldDays
+        -- ^ A number of days, written as the time it comes to.
     | FieldFlag
         -- ^ A yes or no. Its slot is filled, with nothing, where it is yes,
         -- for a pick to tell by.
+    | FieldFlagOn
+        -- ^ A yes or no that is yes where the block leaves it out. Its slot
+        -- is filled as a 'FieldFlag''s is.
     | FieldUnsaid
         -- ^ Something the line has no need to say.
 
@@ -637,15 +647,15 @@ gameTextTable = HM.fromList
       -- do these wherever the one country the effect stands in is known; the
       -- game's plain "joins faction" stands everywhere else.
     , ("add_to_faction", readAs ReadCountry $ Plain (ByKnown SlotScopeCountry
-            (override "EFFECT_ADD_TO_FACTION_NAME" [("COUNTRY", SlotCountry), ("FACTION", SlotScopeCountry)] Corrected
+            (Fixed (override "EFFECT_ADD_TO_FACTION_NAME" [("COUNTRY", SlotCountry), ("FACTION", SlotScopeCountry)] Corrected
                 { gameSays = "$COUNTRY|UY$ joins $FACTION|Y$."
-                , weSay = "$COUNTRY|UY$ joins $FACTION$'s faction." })
-            (sentence "EFFECT_ADD_TO_FACTION" country)))
+                , weSay = "$COUNTRY|UY$ joins $FACTION$'s faction." }))
+            (Fixed (sentence "EFFECT_ADD_TO_FACTION" country))))
     , ("remove_from_faction", readAs ReadCountry $ Plain (ByKnown SlotScopeCountry
-            (override "EFFECT_REMOVE_FROM_FACTION_NAME" [("COUNTRY", SlotCountry), ("FACTION", SlotScopeCountry)] Corrected
+            (Fixed (override "EFFECT_REMOVE_FROM_FACTION_NAME" [("COUNTRY", SlotCountry), ("FACTION", SlotScopeCountry)] Corrected
                 { gameSays = "$COUNTRY|UY$ leaves $FACTION|Y$."
-                , weSay = "$COUNTRY|UY$ leaves $FACTION$'s faction." })
-            (sentence "EFFECT_REMOVE_FROM_FACTION" country)))
+                , weSay = "$COUNTRY|UY$ leaves $FACTION$'s faction." }))
+            (Fixed (sentence "EFFECT_REMOVE_FROM_FACTION" country))))
       -- An opinion of a country. The game has words for two things only, an
       -- opinion of at least a number and one of at most it, and takes whatever
       -- is not written with a @<@ for the first, an @=@ included; under a NOT
@@ -904,16 +914,16 @@ gameTextTable = HM.fromList
       -- The game has no words for the navy going over to a government in exile.
     , ("transfer_navy", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "is_government_in_exile" FieldFlag]) $
             Plain (ByKnown (SlotField "is_government_in_exile")
-                (ours "Transfer the entire navy to $COUNTRY$ as a government in exile" [("COUNTRY", SlotField "target")])
-                (sentence "EFFECT_TRANSFER_NAVY" [("COUNTRY", SlotField "target")])))
+                (Fixed (ours "Transfer the entire navy to $COUNTRY$ as a government in exile" [("COUNTRY", SlotField "target")]))
+                (Fixed (sentence "EFFECT_TRANSFER_NAVY" [("COUNTRY", SlotField "target")]))))
       -- The game has no words for not having a war goal of a given type.
     , ("has_wargoal_against", readAs (ReadBlock (Just "target") [Field "target" FieldCountry, Field "type" FieldName]) $ Polar
             (Just (ByKnown (SlotField "type")
-                (warGoal (sentence "TRIGGER_HAS_WARGOAL_OF_TYPE_AGAINST" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")]))
-                (warGoal (sentence "TRIGGER_HAS_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")]))))
+                (Fixed (warGoal (sentence "TRIGGER_HAS_WARGOAL_OF_TYPE_AGAINST" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")])))
+                (Fixed (warGoal (sentence "TRIGGER_HAS_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")])))))
             (Just (ByKnown (SlotField "type")
-                (ours "Does ''not'' have a '''$TYPE$''' {{icon|war goal|1}} against $COUNTRY$" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")])
-                (warGoal (sentence "TRIGGER_HAS_NOT_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")])))))
+                (Fixed (ours "Does ''not'' have a '''$TYPE$''' {{icon|war goal|1}} against $COUNTRY$" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")]))
+                (Fixed (warGoal (sentence "TRIGGER_HAS_NOT_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")]))))))
     , ("is_power_balance_side_active", readAs (ReadBlock Nothing [Field "id" FieldName, Field "side" FieldName]) $ polar
             (sentence "TRIGGER_POWER_BALANCE_SIDE_ACTIVE" [("SIDE", SlotField "side"), ("POWER_BALANCE", SlotField "id")])
             (sentence "TRIGGER_POWER_BALANCE_SIDE_NOT_ACTIVE" [("SIDE", SlotField "side"), ("POWER_BALANCE", SlotField "id")]))
@@ -926,9 +936,66 @@ gameTextTable = HM.fromList
             (ours "Becomes a '''Government in Exile''' in $COUNTRY$ with '''$VAL$''' legitimacy" [("COUNTRY", SlotField "target"), ("VAL", SlotField "legitimacy")])))
     , ("add_scientist_level", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "level" FieldNumber]) $ Plain (Fixed
             (ours "Gain '''$VAL|=$''' scientist levels in ''$NAME$''" [("VAL", SlotField "level"), ("NAME", SlotField "specialization")])))
+      -- A border war is named by the two states it is fought between.
+    , ("has_border_war_between", readAs (ReadBlock Nothing borderWar) $ polar
+            (sentence "TRIGGER_HAS_BORDER_WAR" (sides "attacker" "defender"))
+            (sentence "TRIGGER_HAS_NOT_BORDER_WAR" (sides "attacker" "defender")))
+    , ("cancel_border_war", readAs (ReadBlock Nothing (Field "dont_fire_events" FieldUnsaid : borderWar)) $
+            effect "EFFECT_CANCEL_BORDER_WAR" (sides "attacker" "defender"))
+      -- Ended with neither side named the winner, the war is called off.
+    , ("finalize_border_war", readAs (ReadBlock Nothing (Field "attacker_win" FieldFlag : Field "defender_win" FieldFlag : borderWar)) $
+            Plain (ByKnown (SlotField "attacker_win")
+                (Fixed (sentence "EFFECT_FINALIZE_BORDER_WAR" (sides "attacker" "defender")))
+                (ByKnown (SlotField "defender_win")
+                    (Fixed (sentence "EFFECT_FINALIZE_BORDER_WAR" (sides "defender" "attacker")))
+                    (Fixed (sentence "EFFECT_CANCEL_BORDER_WAR" (sides "attacker" "defender"))))))
+      -- A subject's own wars end as it is made one unless script says not,
+      -- which the game's line says nothing of either way.
+    , ("puppet", readAs (ReadBlock (Just "target")
+                [Field "target" FieldCountry, Field "end_wars" FieldFlagOn, Field "end_civil_wars" FieldFlagOn, Field "always" FieldUnsaid]) $
+            Plain (ByKnown (SlotField "end_wars")
+                (ByKnown (SlotField "end_civil_wars")
+                    (Fixed (puppet ", ending its wars and civil wars"))
+                    (Fixed (puppet ", ending its wars")))
+                (ByKnown (SlotField "end_civil_wars")
+                    (Fixed (puppet ", ending its civil wars"))
+                    (Fixed (puppet "")))))
+      -- The game's line gives the date a truce runs to, which script does not.
+    , ("set_truce", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "days" FieldDays]) $
+            Plain (ByKnown (SlotField "days")
+                (Fixed (ours "Truce with $COUNTRY$ for '''$DAYS$'''" [("COUNTRY", SlotField "target"), ("DAYS", SlotField "days")]))
+                (Fixed (ours "Truce with $COUNTRY$" [("COUNTRY", SlotField "target")]))))
+    , ("set_nationality", readAs (ReadBlock (Just "target_country") [Field "target_country" FieldCountry, Field "character" FieldName]) $
+            Plain (ByKnown (SlotField "character")
+                (Fixed (ours "Set nationality of ''“$NAME$”'' to $COUNTRY$" [("NAME", SlotField "character"), ("COUNTRY", SlotField "target_country")]))
+                (Fixed (ours "Set nationality to $COUNTRY$" [("COUNTRY", SlotField "target_country")]))))
+    , ("transfer_ship", readAs (ReadBlock Nothing
+                [Field "type" FieldName, Field "target" FieldCountry, Field "prefer_name" FieldText, Field "exclude_refitting" FieldUnsaid]) $
+            Plain (ByKnown (SlotField "prefer_name")
+                (Fixed (ours "Transfer a $NAME$, by preference ''$SHIP$'', to $COUNTRY$"
+                    [("NAME", SlotField "type"), ("SHIP", SlotField "prefer_name"), ("COUNTRY", SlotField "target")]))
+                (Fixed (ours "Transfer a $NAME$, to $COUNTRY$" [("NAME", SlotField "type"), ("COUNTRY", SlotField "target")]))))
+      -- The winner is saved under a name the game gives it where script gives
+      -- none.
+    , ("get_highest_scored_country", readAs (ReadBlock Nothing [Field "scorer" FieldScriptName, Field "var" FieldScriptName]) $
+            Plain (ByKnown (SlotField "var")
+                (Fixed (ours "Save the country that scores highest by $SCORER$ in the variable $VAR$" [("SCORER", SlotField "scorer"), ("VAR", SlotField "var")]))
+                (Fixed (ours "Save the country that scores highest by $SCORER$ in the variable <tt>highest_scored_country</tt>" [("SCORER", SlotField "scorer")]))))
+    , ("add_mines", readAs (ReadBlock Nothing [Field "region" FieldRegion, Field "amount" FieldNumber]) $ Plain (Fixed
+            (ours "Lay '''$VAL$''' mines in $REGION$" [("VAL", SlotField "amount"), ("REGION", SlotField "region")])))
+    , ("set_capital", readAs (ReadBlock (Just "state") [Field "state" FieldState, Field "remember_old_capital" FieldUnsaid]) $ Plain (Fixed
+            (ours "Change capital to $STATE$" [("STATE", SlotField "state")])))
+    , ("create_faction_from_template", readAs (ReadBlock (Just "template")
+                [Field "template" FieldScriptName, Field "name" FieldName, Field "icon" FieldUnsaid, Field "color" FieldUnsaid]) $
+            Plain (ByKnown (SlotField "name")
+                (Fixed (ours "Create the faction '''$NAME$''' from the template $TEMPLATE$" [("NAME", SlotField "name"), ("TEMPLATE", SlotField "template")]))
+                (Fixed (ours "Create the faction from the template $TEMPLATE$" [("TEMPLATE", SlotField "template")]))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        borderWar = [Field "attacker" FieldState, Field "defender" FieldState]
+        sides one other = [("STATE1", SlotField one), ("STATE2", SlotField other)]
+        puppet rest = ours ("$COUNTRY$ becomes a puppet of the current scope" <> rest) [("COUNTRY", SlotField "target")]
         -- The wiki draws a war goal as its icon.
         warGoal s = s { sIcons = [("war goal", "war goal")] }
         -- A sentence of our own, with no key of the game's behind it.
@@ -1051,7 +1118,7 @@ pickSentences (ByScope alts other) = map snd alts ++ catMaybes [other]
 pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
 pickSentences (ByTarget alts other) = map snd alts ++ [other]
 pickSentences (ByNumber alts other) = map snd alts ++ [other]
-pickSentences (ByKnown _ known other) = [known, other]
+pickSentences (ByKnown _ known other) = pickSentences known ++ pickSentences other
 
 -- | Every sentence a wording can come to.
 wordingSentences :: Wording -> [Sentence]

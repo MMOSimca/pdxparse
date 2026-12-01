@@ -56,7 +56,6 @@ module HOI4.Handlers.Generic (
     ,   parseTA
     ,   textAtom
     ,   textAtomKey
-    ,   taTypeFlag
     ,   simpleEffectNum
     ,   simpleEffectAtom
     ,   withMaybelocAtom2
@@ -70,7 +69,7 @@ import qualified Data.Text as T
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (typewriterText)
+import MessageTools (formatDays, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (LocArg (..))
@@ -126,9 +125,12 @@ tabledBlock :: forall m. Monad m => Maybe Text -> [Field] -> StatementHandler m
 tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
     read'd <- mapM readField scr
     case sequence read'd of
-        Just values -> ownOrScript stmt (facts (concat values)) Nothing
+        Just values -> ownOrScript stmt (facts (concat values ++ leftOn)) Nothing
         Nothing -> preStatement stmt
     where
+        -- A flag that is on unless the block says otherwise.
+        leftOn = [ (SlotField name, LocText "")
+                 | Field name FieldFlagOn <- fields, not (any (matchLhsText name) scr) ]
         readField :: GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
         readField inner = case [ f | f <- fields, matchLhsText (fName f) inner ] of
             f : _ -> fieldValue f inner
@@ -144,6 +146,7 @@ tabledBlock _ _ stmt = preStatement stmt
 -- What a field's value fills its slot with, where it reads as the field's kind.
 fieldValue :: Monad m => Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
 fieldValue (Field _ FieldUnsaid) _ = return (Just [])
+fieldValue (Field name FieldFlagOn) stmt = fieldValue (Field name FieldFlag) stmt
 fieldValue (Field _ FieldFlag) [pdx| %_ = ?yn |]
     | T.toLower yn == "no" = return (Just [])
 fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <$> case (kind, stmt) of
@@ -156,6 +159,12 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldState, [pdx| %_ = $var |]) -> fmap LocWiki <$> eGetState (Left var)
     (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
+    (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
+    (FieldRegion, [pdx| %_ = !regionid |]) -> Just . LocText <$> getRegionLoc regionid
+    (FieldRegion, [pdx| %_ = ?var |]) -> return (Just (LocWiki (typewriterText var)))
+    (FieldDays, [pdx| %_ = !n |]) -> return (Just (LocText (formatDays n)))
+    (FieldDays, [pdx| %_ = $vartag:$var |]) -> return (Just (LocWiki (typewriterText (vartag <> ":" <> var))))
+    (FieldDays, [pdx| %_ = $var |]) -> return (Just (LocWiki (typewriterText var)))
     (FieldNumber, [pdx| %_ = !n |]) -> return (Just (LocNum n))
     (FieldNumber, [pdx| %_ = $vartag:$var |]) -> return (Just (LocWiki (typewriterText (vartag <> ":" <> var))))
     (FieldNumber, [pdx| %_ = $var |]) -> return (Just (LocWiki (typewriterText var)))
@@ -918,44 +927,6 @@ textAtomKey whatlabel atomlabel msg loc stmt@[pdx| %_ = @scr |]
                 return $ msg what_loc atom_loc what atom
             _ -> return $ preMessage stmt
 textAtomKey _ _ _ _ stmt = preStatement stmt
-
-data TextFlag = TextFlag
-        {   tf_what :: Maybe Text
-        ,   tf_flag :: Maybe (Either Text (Text, Text))
-        }
-
-newTF :: TextFlag
-newTF = TextFlag Nothing Nothing
-
-parseTF :: Foldable t => Text -> Text -> t GenericStatement -> TextFlag
-parseTF whatlabel flaglabel scr = foldl' addLine newTF scr
-    where
-        addLine :: TextFlag -> GenericStatement -> TextFlag
-        addLine tf [pdx| $label = ?what |]
-            | label == whatlabel
-            = tf { tf_what = Just what }
-        addLine tf [pdx| $label = $target |]
-            | label == flaglabel
-            = tf { tf_flag = Just (Left target) }
-        addLine tf [pdx| $label = $vartag:$var |]
-            | label == flaglabel
-            = tf { tf_flag = Just (Right (vartag, var)) }
-        addLine tf scr = warn (UnknownSection "parseTF" scr) tf
-
-taTypeFlag :: forall m. Monad m => Text -> Text -> (Text -> Text -> ScriptMessage) -> StatementHandler m
-taTypeFlag tType tFlag msg stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_tf (parseTF tType tFlag scr)
-    where
-        pp_tf :: TextFlag -> PPT m ScriptMessage
-        pp_tf tf = case (tf_what tf, tf_flag tf) of
-            (Just typ, Just flag) -> do
-                typeLoc <- getGameL10n typ
-                flagLoc <- eflag (Just HOI4Country) flag
-                case flagLoc of
-                   Just flagLocd -> return $ msg typeLoc flagLocd
-                   _-> return $ preMessage stmt
-            _ -> return $ preMessage stmt
-taTypeFlag _ _ _ stmt = preStatement stmt
 
 -- | Helper for effects, where the argument is a single statement in a clause
 -- E.g. generate_traitor_advisor_effect

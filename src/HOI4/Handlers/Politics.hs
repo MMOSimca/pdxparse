@@ -19,13 +19,11 @@ module HOI4.Handlers.Politics (
     ,   startCivilWar
     ,   setRule
     ,   addAutonomyRatio
-    ,   setCapital
     ,   setPopularities
     ,   forceEnableResistance
     ,   powerBalanceRange
     ,   compareAutonomyState
     ,   setPowerBalance
-    ,   getHighestScoredCountry
     ,   addContestedOwner
     ,   addResistanceTarget
     ,   addPowerBalanceModifier
@@ -332,23 +330,6 @@ addAutonomyRatio valmsg varmsg stmt@[pdx| %_ = @scr |] = case length scr of
     _ -> preStatement stmt
 addAutonomyRatio _ _ stmt = preStatement stmt
 
-setCapital :: forall m. Monad m =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler m
-setCapital msg stmt@[pdx| %_ = @scr |] =
-        let (_, rest) = extractStmt (matchLhsText "remember_old_capital") scr in
-        case rest of
-            [[pdx| state = !state |]] -> do
-                stateloc <- getStateLoc state
-                msgToPP $ msg stateloc ""
-            [[pdx| state = $state |]] -> do
-                stateloc <- eGetStateText (Left state)
-                msgToPP $ msg stateloc ""
-            [[pdx| state = $vartag:$var |]] -> do
-                stateloc <- eGetStateText (Right (vartag, var))
-                msgToPP $ msg stateloc ""
-            _ -> preStatement stmt
-setCapital msg stmt = withFlag msg stmt
-
 setPopularities :: Monad m => StatementHandler m
 setPopularities [pdx| %_ = @scr |] = do
     popmsg <- fold <$> traverse getpops scr
@@ -465,25 +446,6 @@ setPowerBalance stmt@[pdx| %_ = @scr |] =
         addLine acc [pdx| set_default = no |] = acc
         addLine acc stmt = warn (UnknownSection "set_power_balance" stmt) acc
 setPowerBalance stmt = preStatement stmt
-
--------------------------------------------
--- Handler for get_highest_scored_country --
--------------------------------------------
--- | Handler for @get_highest_scored_country@, which runs a scorer over every
--- country and saves the winner in a variable for the script to read back.
-getHighestScoredCountry :: forall m. Monad m => StatementHandler m
-getHighestScoredCountry stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing) scr of
-        (Just scorer, mvar) ->
-            msgToPP (MsgGetHighestScoredCountry scorer
-                        (fromMaybe "highest_scored_country" mvar))
-        _ -> preStatement stmt
-    where
-        addLine (s, v) [pdx| scorer = $sc |] = (Just sc, v)
-        addLine (s, v) [pdx| var = $vr |] = (s, Just vr)
-        addLine (s, v) [pdx| var = ?vr |] = (s, Just vr)
-        addLine acc stmt = warn (UnknownSection "get_highest_scored_country" stmt) acc
-getHighestScoredCountry stmt = preStatement stmt
 
 ------------------------------------
 -- Handler for add_contested_owner --

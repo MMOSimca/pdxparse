@@ -6,8 +6,7 @@ Handlers for characters' roles as leaders, advisors, generals and
 admirals, their names, and the traits they carry.
 -}
 module HOI4.Handlers.Characters (
-        setNationality
-    ,   addRandomTrait
+        addRandomTrait
     ,   setCountryLeaderName
     ,   generateScientistCharacter
     ,   addFieldMarshalRole
@@ -53,27 +52,9 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
-import HOI4.Handlers.Generic (parseTA, taTypeFlag, textAtom, TextAtom (..), withBool, withFlag, tabledLookupAtom, withLocAtom, withLookupAtom)
+import HOI4.Handlers.Generic (parseTA, textAtom, TextAtom (..), withBool, tabledLookupAtom, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
-
----------------------------------
--- Handler for set_nationality --
----------------------------------
-
--- | Handler for @set_nationality@, which moves a character to another country.
--- Script writes the country on its own where the character is the scope the
--- effect stands in, and names both where it is not -- and it writes the block
--- form with only the country in it as well, which says the same as the bare
--- one.
-setNationality :: forall m. Monad m => StatementHandler m
-setNationality stmt@[pdx| %_ = @scr |] =
-    case extractStmt (matchLhsText "target_country") scr of
-        (Just target, rest) | not (any (matchLhsText "character") rest) ->
-            withFlag MsgSetNationality target
-        _ -> taTypeFlag "character" "target_country" MsgSetNationalityChar stmt
--- Whatever else names the country -- a tag, a pronoun, a variable holding one.
-setNationality stmt = withFlag MsgSetNationality stmt
 
 -----------------------------------
 -- handler for add_random_trait  --
