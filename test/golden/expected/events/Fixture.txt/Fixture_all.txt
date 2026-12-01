@@ -30,8 +30,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * At least '''6''' ships
 * At most '''4''' '''Fixture Rule''' ships
 * At most '''5''' '''Fixture Rule''' ships
-* At least '''750000''' {{icon|manpower|1}} in divisions in the field
-* Exactly '''1000''' {{icon|manpower|1}} in divisions in the field
+* At least '''750.00K''' {{icon|manpower|1}} in divisions in the field
+* Exactly '''1.00K''' {{icon|manpower|1}} in divisions in the field
 * At most '''0''' divisions in {{state|1}}
 * Exactly '''0''' '''Fixture Rule''' divisions in {{state|1}}
 * None of: Exactly '''0''' divisions in {{state|1}}

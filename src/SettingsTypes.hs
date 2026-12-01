@@ -225,6 +225,18 @@ formatNumberWith percentPlaces fmt n = sign <> written <> pcSign
         scaled = if percents == 1 then n * 100 else n
         shortened = T.any (`elem` ("*^" :: String)) fmt
         written = case (T.find isDigit fmt, percentPlaces) of
+            -- The game shortens such a number to thousands or millions. With
+            -- places to write those to it is shortened here as well, and
+            -- without them it is written in full, which says more.
+            (Just d, _) | shortened, abs scaled >= 1000 ->
+                let places = digitToInt d
+                    -- Rounded to those places, as the game rounds it, so that
+                    -- 749,999 is 750.00K.
+                    rounded x = fromIntegral (round (x * 10 ^ places) :: Integer) / 10 ^ places :: Double
+                    thousands = rounded (scaled / 1000)
+                in if abs thousands >= 1000
+                    then fixedNumText places (rounded (scaled / 1000000)) <> "M"
+                    else fixedNumText places thousands <> "K"
             _ | shortened -> doc2text (ppNumSep scaled)
             (Just d, _) -> fixedNumText (digitToInt d) scaled
             (Nothing, Just places) | percents > 0 -> fixedNumText places scaled
