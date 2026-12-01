@@ -17,7 +17,6 @@ module HOI4.Handlers.Military (
     ,   addAce
     ,   divisionTemplate
     ,   createUnit
-    ,   divisionsInState
     ,   deleteUnits
     ,   teleportArmies
     ,   navalStrengthComparison
@@ -261,62 +260,6 @@ createUnit stmt@[pdx| %_ = @scr |] = do
     findString :: Text -> Text -> Maybe Int
     findString search str = findIndex (T.isPrefixOf search) (T.tails str)
 createUnit stmt = preStatement stmt
-
-------------------------------------
--- handler for divisions_in_state --
-------------------------------------
-
-data DivisionsInState = DivisionsInState
-        {   ds_size :: Double
-        ,   ds_comp :: Text
-        ,   ds_type :: Maybe Text
-        ,   ds_state :: Maybe Int
-        ,   ds_statevar :: Maybe (Either Text (Text, Text))
-        ,   ds_border_state :: Maybe Int
-        ,   ds_border_statevar :: Maybe (Either Text (Text, Text))
-        }
-
-newDS :: DivisionsInState
-newDS = DivisionsInState undefined undefined Nothing Nothing Nothing Nothing Nothing
-
-divisionsInState :: forall m. Monad m =>
-    (Text -> Double -> Text -> Text -> Text -> ScriptMessage) -> StatementHandler m
-divisionsInState msg stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppDS =<< foldM addLine newDS scr
-    where
-        addLine :: DivisionsInState -> GenericStatement -> PPT m DivisionsInState
-        addLine ds [pdx| size > !num |] = return ds { ds_comp = "more than", ds_size = num }
-        addLine ds [pdx| size < !num |] = return ds { ds_comp = "less than", ds_size = num }
-        addLine ds [pdx| amount > !num |] = return ds { ds_comp = "more than", ds_size = num }
-        addLine ds [pdx| amount < !num |] = return ds { ds_comp = "less than", ds_size = num }
-        addLine ds [pdx| type = $txt |] = return ds { ds_type = Just txt }
-        -- Script names the division kind under either label.
-        addLine ds [pdx| unit = $txt |] = return ds { ds_type = Just txt }
-        addLine ds [pdx| state = !num |] = return ds {ds_state = Just num}
-        addLine ds [pdx| state = $vartag:$var |] = return ds { ds_statevar = Just (Right (vartag,var))}
-        addLine ds [pdx| state = $var |] = return ds { ds_statevar = Just (Left var)}
-        addLine ds [pdx| border_state = !num |] = return ds { ds_border_state = Just num}
-        addLine ds [pdx| border_state = $vartag:$var |] = return ds { ds_border_statevar = Just (Right (vartag,var))}
-        addLine ds [pdx| border_state = $var |] = return ds { ds_border_statevar = Just (Left var)}
-        addLine ds stmt = warn (UnknownSection "divisionsInState" stmt) $ return ds
-        ppDS :: DivisionsInState -> PPT m ScriptMessage
-        ppDS ds = do
-            borderstate <- case (ds_border_state ds, ds_border_statevar ds) of
-                (Just state,_) -> getStateLoc state
-                (_,Just estate) -> eGetStateText estate
-                _-> return "<!-- Check Script -->"
-            typeloc <- maybe (return "") getGameL10n (ds_type ds)
-            stateloc <- case (ds_state ds, ds_statevar ds) of
-                (Just state,_) -> getStateLoc state
-                (_,Just (Left state)) -> do
-                    mstate <- eGetState (Left state)
-                    return $ fromMaybe "" mstate
-                (_,Just (Right state)) -> do
-                    mstate <- eGetState (Right state)
-                    return $ fromMaybe "" mstate
-                _-> return ""
-            return $ msg (ds_comp ds) (ds_size ds) typeloc stateloc borderstate
-divisionsInState _ stmt = preStatement stmt
 
 -------------------------------------------------------
 -- handler for delete_units and delete_unit_template --

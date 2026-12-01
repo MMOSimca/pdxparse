@@ -874,7 +874,6 @@ handlersMisc = Tr.fromList
         ,("delete_unit_template_and_units" , deleteUnits MsgDeleteUnitTemplateAndUnits)
         ,("delete_units"                , deleteUnits MsgDeleteUnits)
         ,("division_template"           , divisionTemplate)
-        ,("army_manpower_in_state"      , divisionsInState MsgArmyManpowerInState)
         ,("add_country_leader_trait"    , addRemoveLeaderTrait MsgAddCountryLeaderTrait)
         ,("remove_country_leader_trait" , addRemoveLeaderTrait MsgRemoveCountryLeaderTrait)
         ,("add_unit_leader_trait"       , addRemoveUnitTrait MsgAddUnitLeaderTrait)

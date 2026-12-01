@@ -573,7 +573,6 @@ data ScriptMessage
     | MsgDeleteUnitTemplateAndUnits {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessage_where :: Text}
     | MsgDeleteUnits {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessage_where :: Text}
     | MsgDeleteUnitById {scriptMessageYn :: Bool, scriptMessageWhat :: Text}
-    | MsgArmyManpowerInState {scriptMessageComp :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhere :: Text, scriptMessage_where2 :: Text}
     | MsgAddOffsiteBuilding {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_where :: Text}
     | MsgAddOffsiteBuildingVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessage_where :: Text}
     | MsgReleaseAutonomy {scriptMessageWho :: Text, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_war :: Text}
@@ -3598,16 +3597,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Create "
                 , toMessage (iquotes _what)
                 , " division template<!--see game script for more info-->"
-                ]
-        MsgArmyManpowerInState {scriptMessageComp = _comp, scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWhere = _where}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , ifThenElseT (T.null _what) "" (" " <> _what)
-                , " {{icon|manpower|1}} in state"
-                , ifThenElseT (T.null _where) "" (" " <> _where)
                 ]
         MsgAddOffsiteBuilding {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt, scriptMessage_where = _where}
             -> mconcat

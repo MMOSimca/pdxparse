@@ -1036,11 +1036,14 @@ gameTextTable = HM.fromList
             leastMost
                 (ofType (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_OF_TYPE_AT_LEAST" [sizeOf, kind]) (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_AT_LEAST" [sizeOf]))
                 (ofType (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_OF_TYPE_AT_MOST" [sizeOf, kind]) (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_AT_MOST" [sizeOf])))
-    , ("has_army_manpower", readAs (ReadBlock Nothing [sized]) $
+    , ("has_army_manpower", readAs (ReadBlock Nothing [sized, Field "type" FieldName]) $
             leastMostOr
-                (Fixed (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_AT_LEAST" [sizeOf])))
-                (Fixed (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_AT_MOST" [sizeOf])))
-                (Fixed (manpower (ours "Exactly $AMOUNT|*2H$ manpower in divisions in the field" [sizeOf]))))
+                (ofType (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_OF_TYPE_AT_LEAST" [sizeOf, kind]))
+                        (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_AT_LEAST" [sizeOf])))
+                (ofType (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_OF_TYPE_AT_MOST" [sizeOf, kind]))
+                        (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_AT_MOST" [sizeOf])))
+                (ofType (manpower (ours "Exactly $AMOUNT|*2H$ manpower in $TYPE|H$ divisions" [sizeOf, kind]))
+                        (manpower (ours "Exactly $AMOUNT|*2H$ manpower in divisions in the field" [sizeOf]))))
     , ("divisions_in_state", readAs (ReadBlock Nothing
                 [sized, Field "state" FieldState, Field "type" FieldName, Field "unit" (FieldAs "type" FieldName)]) $
             leastMostOr
@@ -1049,10 +1052,21 @@ gameTextTable = HM.fromList
                 (ofType
                     (ours "Exactly $AMOUNT|H$ $TYPE|H$ divisions in $STATE|H$" [sizeOf, kind, inState])
                     (ours "Exactly $AMOUNT|H$ divisions in $STATE|H$" [sizeOf, inState])))
-    , ("divisions_in_border_state", readAs (ReadBlock Nothing [sized, Field "state" FieldState, Field "border_state" FieldState]) $
+    , ("divisions_in_border_state", readAs (ReadBlock Nothing
+                [sized, Field "state" FieldState, Field "border_state" FieldState, Field "type" FieldName, Field "unit" (FieldAs "type" FieldName)]) $
             leastMost
-                (Fixed (sentence "TRIGGER_AT_LEAST_DIVISIONS_IN_STATE_AGAINST" [sizeOf, inState, ("STATE_2", SlotField "border_state")]))
-                (Fixed (sentence "TRIGGER_AT_MOST_DIVISIONS_IN_STATE_AGAINST" [sizeOf, inState, ("STATE_2", SlotField "border_state")])))
+                (ofType (sentence "TRIGGER_AT_LEAST_DIVISIONS_OF_TYPE_IN_STATE_AGAINST" [sizeOf, kind, inState, against])
+                        (sentence "TRIGGER_AT_LEAST_DIVISIONS_IN_STATE_AGAINST" [sizeOf, inState, against]))
+                (ofType (sentence "TRIGGER_AT_MOST_DIVISIONS_OF_TYPE_IN_STATE_AGAINST" [sizeOf, kind, inState, against])
+                        (sentence "TRIGGER_AT_MOST_DIVISIONS_IN_STATE_AGAINST" [sizeOf, inState, against])))
+      -- The manpower of the divisions in a state, which the game puts
+      -- together from its words for the comparison, the number, and one of
+      -- two keys for what the number is of.
+    , ("army_manpower_in_state", readAs (ReadBlock Nothing
+                [Field "amount" FieldCompared, Field "state" FieldState, Field "type" FieldName, Field "unit" (FieldAs "type" FieldName)]) $
+            comparedIn $ \(word, _) -> ofType
+                (deployed word (sentence "TRIGGER_ARMY_MANPOWER_IN_STATE_OF_TYPE" [inState, kind]))
+                (deployed word (sentence "TRIGGER_ARMY_MANPOWER_IN_STATE" [inState])))
     , ("ships_in_area", readAs (ReadBlock Nothing [sized, Field "area" FieldRegion, Field "type" FieldName]) $
             leastMost
                 (ofType (sentence "TRIGGER_AT_LEAST_SHIPS_OF_TYPE_IN_AREA" [sizeOf, kind, ("AREA", SlotField "area")]) (sentence "TRIGGER_AT_LEAST_SHIPS_IN_AREA" [sizeOf, ("AREA", SlotField "area")]))
@@ -1090,6 +1104,10 @@ gameTextTable = HM.fromList
         sizeOf = ("AMOUNT", SlotField "size")
         kind = ("TYPE", SlotField "type")
         inState = ("STATE", SlotField "state")
+        against = ("STATE_2", SlotField "border_state")
+        deployed word what = manpower
+            (sentence "TRIGGER_HAS_COMPARISON_AMOUNT_TYPE" [("AMOUNT", SlotField "amount")])
+                { sParts = [("COMPARISON", label word), ("TYPE", what)] }
         ofType typed untyped = ByKnown (SlotField "type") (Fixed typed) (Fixed untyped)
         leastMost atLeast atMost = Counted (SlotField "size") Nothing Nothing (Just atLeast) (Just atMost) Nothing
         leastMostOr atLeast atMost exactly = Counted (SlotField "size") Nothing Nothing (Just atLeast) (Just atMost) (Just exactly)
