@@ -138,6 +138,10 @@ country_event = {
 		add_breakthrough_points = { specialization = fixture_law value = 1 }
 		add_breakthrough_progress = { specialization = all value = 0.1 }
 		injure_scientist_for_days = 30
+		add_field_marshal_role = { character = fixture_law skill = 3 traits = { fixture_trait } }
+		add_corps_commander_role = { skill = 2 attack_skill = 1 }
+		add_ace = { name = Ada callsign = Owl surname = Fixture type = fighter_genius }
+		set_country_leader_name = { name = fixture_law ideology = fixture_doctrine }
 		add_country_leader_trait = fixture_trait
 		remove_unit_leader_trait = fixture_trait
 		add_timed_unit_leader_trait = { trait = fixture_trait days = 90 }

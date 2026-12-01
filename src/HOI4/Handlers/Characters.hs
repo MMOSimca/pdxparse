@@ -7,9 +7,7 @@ admirals, their names, and the traits they carry.
 -}
 module HOI4.Handlers.Characters (
         addRandomTrait
-    ,   setCountryLeaderName
     ,   generateScientistCharacter
-    ,   addFieldMarshalRole
     ,   setCharacterName
     ,   withCharacter
     ,   tabledCharacter
@@ -67,22 +65,6 @@ addRandomTrait stmt = preStatement stmt
 -- handler for set_country_leader_name --
 ----------------------------------------
 
--- | Renames a country's leader. With no party named it is whoever leads the
--- country now.
-setCountryLeaderName :: forall m. Monad m => StatementHandler m
-setCountryLeaderName stmt@[pdx| %_ = @scr |] = do
-    let (mname, rest) = extractStmt (matchLhsText "name") scr
-        (mideo, _) = extractStmt (matchLhsText "ideology") rest
-    ideoloc <- case mideo of
-        Just [pdx| %_ = ?ideo |] -> getGameL10n ideo
-        _ -> return ""
-    case mname of
-        Just [pdx| %_ = ?name |] -> do
-            nameloc <- getGameL10n name
-            msgToPP $ MsgSetCountryLeaderName nameloc ideoloc
-        _ -> preStatement stmt
-setCountryLeaderName stmt = preStatement stmt
-
 ------------------------------------------------
 -- handler for generate_scientist_character   --
 ------------------------------------------------
@@ -114,17 +96,6 @@ generateScientistCharacter stmt = preStatement stmt
 ----------------
 -- characters --
 ----------------
-
-addFieldMarshalRole :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
-addFieldMarshalRole msg stmt@[pdx| %_ = @scr |] = do
-        let (name, _) = extractStmt (matchLhsText "character") scr
-        nameloc <- case name of
-            Just [pdx| character = ?id |] -> getCharacterName id
-            _ -> case extractStmt (matchLhsText "name") scr of
-                (Just [pdx| name = ?id |],_) -> getCharacterName id
-                _-> return ""
-        msgToPP $ msg nameloc
-addFieldMarshalRole _ stmt = preStatement stmt
 
 setCharacterName :: forall m. Monad m => StatementHandler m
 setCharacterName stmt@[pdx| %_ = ?txt |] = withLocAtom MsgSetCharacterName stmt

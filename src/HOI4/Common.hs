@@ -715,7 +715,6 @@ handlersSpecialComplex = Tr.fromList
         ,("set_division_force_allow_recruiting" , setDivisionForceAllowRecruiting)
         ,("collection_size"              , collectionSize)
         ,("add_history_entry"            , addHistoryEntry)
-        ,("set_country_leader_name"      , setCountryLeaderName)
         ,("generate_scientist_character" , generateScientistCharacter)
         ,("add_equipment_subsidy"        , addEquipmentSubsidy)
         ,("add_equipment_production"     , addEquipmentProduction)
@@ -824,16 +823,9 @@ handlersIdeas = Tr.fromList
 -- | Handlers for miscellaneous statements
 handlersMisc :: Monad m => Trie (StatementHandler m)
 handlersMisc = Tr.fromList
-        [("add_ace"                     , addAce)
-        ,("add_ai_strategy"             , addAiStrategy)
+        [("add_ai_strategy"             , addAiStrategy)
         ,("add_autonomy_ratio"          , addAutonomyRatio MsgAddAutonomyRatio MsgAddAutonomyRatioVar)
         ,("add_autonomy_score"          , addAutonomyRatio MsgAddAutonomyScore MsgAddAutonomyScoreVar)
-        ,("add_field_marshal_role"      , addFieldMarshalRole MsgAddFieldMarshalRole)
-        ,("create_field_marshal"        , addFieldMarshalRole MsgAddFieldMarshalRole) -- deprecated
-        ,("add_corps_commander_role"    , addFieldMarshalRole MsgAddCorpsCommanderRole)
-        ,("create_corps_commander"      , addFieldMarshalRole MsgAddCorpsCommanderRole) -- deprecated
-        ,("add_naval_commander_role"    , addFieldMarshalRole MsgAddNavalCommanderRole)
-        ,("create_navy_leader"          , addFieldMarshalRole MsgAddNavalCommanderRole) -- deprecated
         ,("add_advisor_role"            , addAdvisorRole)
         ,("add_country_leader_role"     , addLeaderRole)
         ,("create_country_leader"       , createLeader)

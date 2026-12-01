@@ -111,6 +111,10 @@
 * Gain breakthrough points: '''Fixture Rule''': {{green|1}}
 * Gain breakthrough progress: Every specialization: {{green|10.00%}}
 * Will be injured for '''30''' day(s)
+* Fixture Rule becomes a Field Marshal
+* Becomes a General
+* '''Ada 'Owl' Fixture''' becomes a flying Ace
+* The leader of the ''Fixture Warfare'' party is renamed ''“Fixture Rule”''
 * Country leader gains: '''fixture_trait'''
 * Loses '''fixture_trait'''
 * Gains '''fixture_trait''' for '''90''' days

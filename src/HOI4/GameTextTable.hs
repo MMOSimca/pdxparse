@@ -261,7 +261,9 @@ data Reader
 -- | One field of a statement written as a block.
 data Field = Field
     {   fName :: Text
-        -- ^ What script calls it.
+        -- ^ What script calls it. A field called @*@ stands for every field
+        -- the entry does not name, for a block most of which the line has no
+        -- need to say.
     ,   fKind :: FieldKind
     }
 
@@ -1433,9 +1435,37 @@ gameTextTable = HM.fromList
                 (Fixed (sentence "EFFECT_REMOVE_ADVISOR_ROLE" [("NAME", SlotField "character"), ("TYPE", SlotField "slot")]))
                 (Fixed (override "EFFECT_REMOVE_ADVISOR_ROLE" [("TYPE", SlotField "slot")] Corrected
                     { gameSays = "$NAME|H$ stops being a $TYPE$.\n", weSay = "Stops being a $TYPE$" }))))
+      -- A character made a commander. The block goes on to give their skills
+      -- and traits, which are theirs whatever they command and are written
+      -- where the character is.
+    , ("add_field_marshal_role", commander "a Field Marshal")
+    , ("create_field_marshal", commander "a Field Marshal")
+    , ("add_corps_commander_role", commander "a General")
+    , ("create_corps_commander", commander "a General")
+    , ("add_naval_commander_role", commander "a naval commander")
+    , ("create_navy_leader", commander "a naval commander")
+    , ("add_ace", readAs (ReadBlock Nothing
+                [Field "name" FieldText, Field "callsign" FieldText, Field "surname" FieldText, unsaid "type", unsaid "is_female"]) $
+            -- The game colours the three names apart, with the callsign in
+            -- quotes: bold that opens or shuts on a quote is no bold the wiki
+            -- can read.
+            Plain (Fixed (override "EFFECT_ADD_ACE"
+                [("NAME", SlotField "name"), ("CALLSIGN", SlotField "callsign"), ("SURNAME", SlotField "surname")] Corrected
+                { gameSays = "$NAME|Y$ '$CALLSIGN|Y$' $SURNAME|Y$ becomes a flying Ace.\n"
+                , weSay = "§Y$NAME$ '$CALLSIGN$' $SURNAME$§! becomes a flying Ace." })))
+    , ("set_country_leader_name", readAs (ReadBlock Nothing [Field "name" FieldName, Field "ideology" FieldName]) $
+            Plain (ByKnown (SlotField "ideology")
+                (Fixed (ours "The leader of the ''$IDEOLOGY$'' party is renamed ''\x201C$NAME$\x201D''"
+                    [("IDEOLOGY", SlotField "ideology"), ("NAME", SlotField "name")]))
+                (Fixed (ours "The country leader is renamed ''\x201C$NAME$\x201D''" [("NAME", SlotField "name")]))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        commander rank = readAs (ReadBlock Nothing
+                [Field "character" FieldCharacter, Field "name" (FieldAs "character" FieldCharacter), Field "*" FieldUnsaid]) $
+            Plain (ByKnown (SlotField "character")
+                (Fixed (ours ("$NAME$ becomes " <> rank) [("NAME", SlotField "character")]))
+                (Fixed (ours ("Becomes " <> rank) [])))
         leaderTrait key game without =
             readAs (ReadBlock (Just "trait") [Field "trait" (FieldTrait LeaderTrait), unsaid "ideology"]) $
                 Plain (Fixed (override key [("TRAIT", SlotField "trait")] Corrected { gameSays = game, weSay = without }))

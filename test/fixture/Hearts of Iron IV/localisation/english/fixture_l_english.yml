@@ -129,6 +129,7 @@ l_english:
  fixture_law:0 "Fixture Rule"
  fixture_doctrine:0 "Fixture Warfare"
  EFFECT_WHITE_PEACE_WITH:0 "White peace with $COUNTRY|Y$."
+ EFFECT_ADD_ACE:0 "$NAME|Y$ '$CALLSIGN|Y$' $SURNAME|Y$ becomes a flying Ace.\n"
  EFFECT_ADD_COUNTRY_LEADER_TRAIT:0 "$LEADER|H$ gains: $TRAIT$"
  EFFECT_REMOVE_UNIT_LEADER_TRAIT:0 "Loses $TRAITNAME|Y$\n$TRAITMODIFIER$"
  EFFECT_ADD_UNIT_LEADER_TRAIT_WITH_DURATION:0 "Gains $TRAITNAME|H$ for $NUMDAYS|H$ days.\n$TRAITMODIFIER$"

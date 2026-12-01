@@ -13,7 +13,6 @@ module HOI4.Handlers.Military (
     ,   createRailwayGun
     ,   numPlanesStationedInRegions
     ,   setDivisionForceAllowRecruiting
-    ,   addAce
     ,   divisionTemplate
     ,   createUnit
     ,   deleteUnits
@@ -190,34 +189,6 @@ setDivisionForceAllowRecruiting stmt@[pdx| %_ = @scr |] = do
         Just [pdx| %_ = ?tmpl |] -> msgToPP $ MsgSetDivisionForceAllowRecruiting tmpl allowed
         _ -> preStatement stmt
 setDivisionForceAllowRecruiting stmt = preStatement stmt
-
---------------------------------------
--- Handler for add_ace --
---------------------------------------
-
-data AddAce = AddAce
-        {   aa_name :: Text
-        ,   aa_surname :: Text
-        ,   aa_callsign :: Text
-        }
-
-newAA :: AddAce
-newAA = AddAce undefined undefined undefined
-
-addAce  :: forall m. Monad m => StatementHandler m
-addAce stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppAa =<< foldM addLine newAA scr
-    where
-        addLine :: AddAce -> GenericStatement -> PPT m AddAce
-        addLine aa [pdx| name = ?txt |] = return aa { aa_name = txt }
-        addLine aa [pdx| surname = ?txt |] = return aa { aa_surname = txt }
-        addLine aa [pdx| callsign = ?txt |] = return aa { aa_callsign = txt }
-        addLine aa [pdx| type = ?_ |] = return aa
-        addLine aa [pdx| is_female = ?_ |] = return aa
-        addLine aa stmt = warn (UnknownSection "add_ace" stmt) $ return aa
-        ppAa aa = do
-            return $ MsgAddAce (aa_name aa) (aa_callsign aa) (aa_surname aa)
-addAce stmt = preStatement stmt
 
 -----------------------------------
 -- Handler for division_template --

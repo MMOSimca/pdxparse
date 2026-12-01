@@ -503,16 +503,12 @@ data ScriptMessage
     | MsgSetVictoryPointsVar {scriptMessage_where :: Text, scriptMessageAmtText :: Text}
     | MsgAddVictoryPoints {scriptMessage_where :: Text, scriptMessageAmt :: Double}
     | MsgAddVictoryPointsVar {scriptMessage_where :: Text, scriptMessageAmtText :: Text}
-    | MsgAddAce {scriptMessageName :: Text, scriptMessageCallsign :: Text, scriptMessageSurname :: Text}
     | MsgAddAiStrategy {scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageAmt :: Double}
     | MsgAddAiStrategyUnweighted {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgAddAutonomyRatio {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgAddAutonomyRatioVar {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgAddAutonomyScore {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgAddAutonomyScoreVar {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
-    | MsgAddFieldMarshalRole {scriptMessageWho :: Text}
-    | MsgAddCorpsCommanderRole {scriptMessageWho :: Text}
-    | MsgAddNavalCommanderRole {scriptMessageWho :: Text}
     | MsgAddAdvisorRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAndIsHired
     | MsgAddCountryLeaderRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -645,7 +641,6 @@ data ScriptMessage
     | MsgRandomChanceVar {scriptMessageAmtText :: Text}
     | MsgCreateRailwayGun {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgAddHistoryEntry {scriptMessageWhat :: Text}
-    | MsgSetCountryLeaderName {scriptMessageWhat :: Text, scriptMessageWho :: Text}
     | MsgGenerateScientistCharacter {scriptMessageWhat :: Text}
     | MsgScientistSkill {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgLongestWarLengthVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -3050,17 +3045,6 @@ instance RenderMessage Script ScriptMessage where
                 , " {{icon|vp|1}} to "
                 , _where
                 ]
-        MsgAddAce {scriptMessageName = _name, scriptMessageCallsign = _callsign, scriptMessageSurname = _surname}
-            -> mconcat
-                [ _name
-                , " "
-                , "'"
-                , _callsign
-                , "'"
-                , " "
-                , _surname
-                , " becomes a flying Ace."
-                ]
         -- What the AI is being leaned towards, what the leaning is about, and
         -- how hard it leans. The number is a weight the AI reckons with against
         -- everything else pulling at it, not an amount of anything, so it is
@@ -3102,24 +3086,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Add {{icon|Autonomy|1}}: "
                 , typewriterText _amtT
                 , if T.null _what then "" else " (" <> italicText _what <> ")"
-                ]
-        MsgAddFieldMarshalRole {scriptMessageWho = _who}
-            -> mconcat
-                [ _who
-                , ifThenElseT (T.null _who) "Becomes" " becomes"
-                , " a Field Marshal"
-                ]
-        MsgAddCorpsCommanderRole {scriptMessageWho = _who}
-            -> mconcat
-                [ _who
-                , ifThenElseT (T.null _who) "Becomes" " becomes"
-                , " a General"
-                ]
-        MsgAddNavalCommanderRole {scriptMessageWho = _who}
-            -> mconcat
-                [ _who
-                , ifThenElseT (T.null _who) "Becomes" " becomes"
-                , " a naval commander"
                 ]
         MsgAddAdvisorRole {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
@@ -4035,13 +4001,6 @@ instance RenderMessage Script ScriptMessage where
         MsgAddHistoryEntry {scriptMessageWhat = _what}
             -> mconcat
                 [ "Add the history entry "
-                , toMessage (iquotes _what)
-                ]
-        MsgSetCountryLeaderName {scriptMessageWhat = _what, scriptMessageWho = _who}
-            -> mconcat
-                [ ifThenElseT (T.null _who)
-                    "The country leader is renamed "
-                    ("The leader of the " <> italicText _who <> " party is renamed ")
                 , toMessage (iquotes _what)
                 ]
         MsgGenerateScientistCharacter {scriptMessageWhat = _what}

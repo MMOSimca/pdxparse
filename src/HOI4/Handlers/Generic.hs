@@ -152,7 +152,8 @@ tabledBlock look _ fields stmt@[pdx| %_ = @scr |] = do
                 _ -> return Nothing
             Field _ (FieldAs name kind) : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
             Field name kind : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
-            [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
+            [] | any ((== "*") . fName) known -> return (Just [])
+               | otherwise -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
         valued = fmap (\values -> [(values, Nothing)])
 tabledBlock look (Just bare) fields stmt
     | f : _ <- [ f | f <- fields, fName f == bare ] = do
