@@ -8,7 +8,6 @@ province names, and who holds a state's provinces.
 module HOI4.Handlers.States (
         buildingLevel
     ,   constructBuildingInRandomProvince
-    ,   buildingTypeLevel
     ,   victoryPoints
     ,   addBuildingConstruction
     ,   setBuildingLevel
@@ -43,7 +42,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
-import HOI4.Handlers.Generic (numericCompare, parseTV, parseVV, TextValue (..), ValueValue (..))
+import HOI4.Handlers.Generic (numericCompare, parseVV, ValueValue (..))
 
 -- | Handler for a building's own name used as a trigger, which compares how many
 -- levels of the building the state has. Every building the game defines is
@@ -63,35 +62,6 @@ constructBuildingInRandomProvince stmt@[pdx| %_ = @scr |] = case scr of
         msgToPP $ MsgConstructBuildingInRandomProvince icon level
     _ -> preStatement stmt
 constructBuildingInRandomProvince stmt = preStatement stmt
-
--- | Handler for the @type@/@level@ building effects that may carry a little
--- more: @remove_building@ names the province a landmark stands in, and a few
--- @add_offsite_building@ scripts write an @instant_build@ flag. The flag
--- changes nothing the reader sees -- an offsite building appears at once
--- either way -- and the province goes into the message where one is given.
-buildingTypeLevel :: forall m. Monad m =>
-    (Text -> Text -> Double -> Text -> ScriptMessage) -- ^ Message constructor for a number
-        -> (Text -> Text -> Text -> Text -> ScriptMessage) -- ^ Message constructor for a variable
-        -> StatementHandler m
-buildingTypeLevel valmsg varmsg stmt@[pdx| %_ = @scr |] = do
-    let sift (mprov, rest) = \case
-            [pdx| province = !num |] -> (Just num, rest)
-            [pdx| instant_build = %_ |] -> (mprov, rest)
-            line -> (mprov, rest ++ [line])
-        (mprov, scr') = foldl' sift (Nothing, []) scr
-    provloc <- maybe (return "") getProvinceLoc mprov
-    let tv = parseTV "type" "level" scr'
-    case (tv_what tv, tv_value tv, tv_var tv) of
-        (Just what, Just value, _) -> do
-            icon <- buildingIcon what
-            loc <- getGameL10n what
-            msgToPP $ valmsg icon loc value provloc
-        (Just what, _, Just var) -> do
-            icon <- buildingIcon what
-            loc <- getGameL10n what
-            msgToPP $ varmsg icon loc var provloc
-        _ -> preStatement stmt
-buildingTypeLevel _ _ stmt = preStatement stmt
 
 -- | Handler for @set_victory_points@ and @add_victory_points@, which write a
 -- province and an amount. The province is named by its victory point, which

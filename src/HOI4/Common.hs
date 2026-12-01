@@ -611,8 +611,7 @@ handlersYesNo = Tr.fromList
 -- $textvalue
 handlersTextValue :: Monad m => Trie (StatementHandler m)
 handlersTextValue = Tr.fromList
-        [("add_offsite_building"        , buildingTypeLevel MsgAddOffsiteBuilding MsgAddOffsiteBuildingVar)
-        ,("add_popularity"              , textValue "ideology" "popularity" MsgAddPopularity MsgAddPopularityVar ideologyIconLoc)
+        [("add_popularity"              , textValue "ideology" "popularity" MsgAddPopularity MsgAddPopularityVar ideologyIconLoc)
         ,("add_power_balance_value"     , addPowerBalanceValue)
         ,("add_days_remove"             , textValueKey "decision" "days" MsgAddDaysRemove MsgAddDaysRemoveVar)
         ,("add_days_mission_timeout"    , textValueKey "mission" "days" MsgAddDaysMissionTimeout MsgAddDaysMissionTimeoutVar)
@@ -621,7 +620,6 @@ handlersTextValue = Tr.fromList
         ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
         ,("set_victory_points"          , victoryPoints MsgSetVictoryPoints MsgSetVictoryPointsVar)
         ,("add_victory_points"          , victoryPoints MsgAddVictoryPoints MsgAddVictoryPointsVar)
-        ,("remove_building"             , buildingTypeLevel MsgRemoveBuilding MsgRemoveBuildingVar)
         ,("modify_character_flag"       , withNonlocTextValue "flag" "value" MsgCharacterFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_country_flag"         , withNonlocTextValue "flag" "value" MsgCountryFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_global_flag"          , withNonlocTextValue "flag" "value" MsgGlobalFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
@@ -672,18 +670,14 @@ handlersSpecialComplex = Tr.fromList
         ,("set_state_province_controller" , setStateProvinceController)
         ,("num_planes_stationed_in_regions" , numPlanesStationedInRegions)
         ,("add_random_trait"             , addRandomTrait)
-        ,("force_enable_resistance"      , forceEnableResistance MsgForceEnableResistance)
-        ,("force_disable_resistance"     , forceEnableResistance MsgForceDisableResistance)
         ,("add_tech_bonus"               , addTechBonus)
         ,("reverse_add_opinion_modifier" , opinion MsgReverseAddOpinion MsgReverseAddOpinionDur MsgReverseAddTradeOpinion)
         ,("build_railway"                , buildRailway)
         ,("can_build_railway"            , canBuildRailway)
         ,("has_railway_connection"       , hasRailwayConnection)
         ,("add_intel"                    , addIntel)
-        ,("add_decryption"               , addDecryption)
         ,("country_lock_all_division_template" , countryLockAllDivisionTemplate)
         ,("change_division_template"     , changeDivisionTemplate)
-        ,("has_license"                  , hasLicense)
         ,("create_equipment_variant"     , createEquipmentVariant)
         ,("create_wargoal"               , createWargoal)
         ,("create_unit"                  , createUnit)

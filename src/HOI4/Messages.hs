@@ -522,8 +522,6 @@ data ScriptMessage
     | MsgDeleteUnitTemplateAndUnits {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessage_where :: Text}
     | MsgDeleteUnits {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessage_where :: Text}
     | MsgDeleteUnitById {scriptMessageYn :: Bool, scriptMessageWhat :: Text}
-    | MsgAddOffsiteBuilding {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_where :: Text}
-    | MsgAddOffsiteBuildingVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessage_where :: Text}
     | MsgReleaseAutonomy {scriptMessageWho :: Text, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_war :: Text}
     | MsgSetAutonomy {scriptMessageWho :: Text, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageWar :: Text}
     | MsgSetPolitics {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageMonths :: Double}
@@ -553,8 +551,6 @@ data ScriptMessage
     | MsgBuildingLevelVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgSetBuildingLevel {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageProv :: Text}
     | MsgSetBuildingLevelVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessageProv :: Text}
-    | MsgRemoveBuilding {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_where :: Text}
-    | MsgRemoveBuildingVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessage_where :: Text}
     | MsgAddProvinceModifier {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessageProv :: Text}
     | MsgAllProvinces
     | MsgLimitToBorder
@@ -625,7 +621,6 @@ data ScriptMessage
     | MsgSetVariableToRandom {scriptMessageVar :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageYn :: Bool}
     | MsgAddRandomTrait {scriptMessageWhat :: Text}
     | MsgSetMioIcon
-    | MsgForceEnableResistance {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgNumOfOwnedFactoriesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasMioSizeVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgFuelRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -656,7 +651,6 @@ data ScriptMessage
     | MsgAnyCountryOf {scriptMessageWhere :: Text}
     | MsgAllCountryOf {scriptMessageWhere :: Text}
     | MsgSetDivisionForceAllowRecruiting {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
-    | MsgHasLicense {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgHasRailwayConnection {scriptMessageWhere :: Text, scriptMessageWhere2 :: Text}
     | MsgHasRailwayConnectionProv {scriptMessageStartProv :: Text, scriptMessageEndProv :: Text}
     | MsgHasRailwayConnectionPath {scriptMessageWhere :: Text}
@@ -665,8 +659,6 @@ data ScriptMessage
     | MsgTraitXpFactor {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgAddIntel {scriptMessageWhom :: Text}
     | MsgAddIntelKind {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgAddDecryptionRatio {scriptMessageWhom :: Text, scriptMessageAmt :: Double}
-    | MsgAddDecryptionAmount {scriptMessageWhom :: Text, scriptMessageAmt :: Double}
     | MsgCasualtiesInflictedByVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgFactionInfluenceRankVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDaysSinceLastStrategicBombingVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -678,7 +670,6 @@ data ScriptMessage
     | MsgModifierAttackerSide
     | MsgModifierDefenderSide
     | MsgNumTechSharingGroupsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgForceDisableResistance {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgModTempVariable {scriptMessageVar :: Text, scriptMessageVar2 :: Text}
     | MsgModTempVariableVal {scriptMessageVar :: Text, scriptMessageAmt :: Double}
     | MsgAddFactionInfluenceRatioVar {scriptMessageAmtText :: Text}
@@ -3183,22 +3174,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (iquotes _what)
                 , " division template<!--see game script for more info-->"
                 ]
-        MsgAddOffsiteBuilding {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt, scriptMessage_where = _where}
-            -> mconcat
-                [ "Add "
-                , toMessage $ templateColor (colourNum True _amt)
-                , " offmap "
-                , _icon
-                , ifThenElseT (T.null _where) "" (" in " <> _where)
-                ]
-        MsgAddOffsiteBuildingVar {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmtText = _amtT, scriptMessage_where = _where}
-            -> mconcat
-                [ "Add "
-                , typewriterText _amtT
-                , " offmap "
-                , _icon
-                , ifThenElseT (T.null _where) "" (" in " <> _where)
-                ]
         MsgReleaseAutonomy {scriptMessageWho = _who, scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt}
             -> mconcat
                 [ "Release "
@@ -3428,22 +3403,6 @@ instance RenderMessage Script ScriptMessage where
                 , " to level "
                 , typewriterText _amtT
                 ,_prov
-                ]
-        MsgRemoveBuilding {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt, scriptMessage_where = _where}
-            -> mconcat
-                [ "Remove "
-                , _icon
-                , " by up to "
-                , toMessage $ templateColor (colourNumSign True (negate _amt))
-                , ifThenElseT (T.null _where) "" (" in " <> _where)
-                ]
-        MsgRemoveBuildingVar {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmtText = _amtT, scriptMessage_where = _where}
-            -> mconcat
-                [ "Remove "
-                , _icon
-                , " by up to "
-                , typewriterText _amtT
-                , ifThenElseT (T.null _where) "" (" in " <> _where)
                 ]
         MsgAddProvinceModifier {scriptMessageYn = _yn, scriptMessageWhat = _type, scriptMessageProv = _prov}
             -> mconcat
@@ -3895,11 +3854,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgSetMioIcon
             -> "<!-- Change in organization icon -->"
-        MsgForceEnableResistance {scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Resistance is forced on in the state"
-                , ifThenElseT (T.null _whom) "" (" while it is occupied by " <> _whom)
-                ]
         MsgNumOfOwnedFactoriesVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Owns "
@@ -4113,12 +4067,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|cic}}"
                 ]
-        MsgHasLicense {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Has a license for "
-                , toMessage (italic (Doc.strictText _what))
-                , ifThenElseT (T.null _whom) "" (" from " <> _whom)
-                ]
         MsgHasRailwayConnection {scriptMessageWhere = _where, scriptMessageWhere2 = _where2}
             -> mconcat
                 [ "There is a railway connection between "
@@ -4174,21 +4122,6 @@ instance RenderMessage Script ScriptMessage where
                 [ _what
                 , ": "
                 , toMessage (colourNumSign True _amt)
-                ]
-        MsgAddDecryptionRatio {scriptMessageWhom = _whom, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain decryption against "
-                , _whom
-                , " worth "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " of their cryptological defence"
-                ]
-        MsgAddDecryptionAmount {scriptMessageWhom = _whom, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage (bold (plainNumMin _amt))
-                , " decryption against "
-                , _whom
                 ]
         MsgCasualtiesInflictedByVar {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
             -> mconcat
@@ -4255,11 +4188,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 , " technology sharing groups"
-                ]
-        MsgForceDisableResistance {scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Resistance is forced off in the state"
-                , ifThenElseT (T.null _whom) "" (" while it is occupied by " <> _whom)
                 ]
         MsgModTempVariable {scriptMessageVar = _var, scriptMessageVar2 = _var2}
             -> mconcat

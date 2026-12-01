@@ -27,6 +27,8 @@ country_event = {
 		NOT = { has_wargoal_against = { target = FRA type = annex_everything } }
 		has_core_occupation_modifier = { occupied_country_tag = FRA modifier = fixture_law }
 		has_navy_size = { size > 5 }
+		has_license = { from = FRA equipment = { type = fixture_law version = 2 } }
+		NOT = { has_license = { archetype = fixture_law } }
 		has_added_tension_amount > 10
 		NOT = { has_added_tension_amount > 25 }
 		NOT = { controls_province = 12 }
@@ -138,6 +140,13 @@ country_event = {
 		add_breakthrough_points = { specialization = fixture_law value = 1 }
 		add_breakthrough_progress = { specialization = all value = 0.1 }
 		injure_scientist_for_days = 30
+		add_offsite_building = { type = infrastructure level = 2 }
+		add_offsite_building = { type = infrastructure level = -1 }
+		remove_building = { type = infrastructure level = 1 province = 12 }
+		remove_building = { type = infrastructure level = 3 }
+		add_decryption = { target = FRA ratio = 0.3 }
+		force_enable_resistance = { occupier = FRA clear = no }
+		force_disable_resistance = { occupied = FRA }
 		add_field_marshal_role = { character = fixture_law skill = 3 traits = { fixture_trait } }
 		add_corps_commander_role = { skill = 2 attack_skill = 1 }
 		add_ace = { name = Ada callsign = Owl surname = Fixture type = fighter_genius }

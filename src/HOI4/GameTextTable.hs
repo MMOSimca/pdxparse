@@ -290,6 +290,8 @@ data FieldKind
     | FieldNames
         -- ^ A list of keys with localized names, written as those names with
         -- commas between them.
+    | FieldBuilding
+        -- ^ A building, as the icon the wiki draws it with.
     | FieldProvince
         -- ^ A province, by name where it has one and by number where not.
     | FieldCharacter
@@ -1458,9 +1460,44 @@ gameTextTable = HM.fromList
                 (Fixed (ours "The leader of the ''$IDEOLOGY$'' party is renamed ''\x201C$NAME$\x201D''"
                     [("IDEOLOGY", SlotField "ideology"), ("NAME", SlotField "name")]))
                 (Fixed (ours "The country leader is renamed ''\x201C$NAME$\x201D''" [("NAME", SlotField "name")]))))
+      -- Buildings, decryption, resistance and licences.
+    , ("add_offsite_building", readAs (ReadBlock Nothing [Field "type" FieldBuilding, Field "level" FieldNumber, unsaid "instant_build"]) $
+            -- Script takes offmap buildings away by adding a negative number of
+            -- them, which the game's line would write as a gain, in green.
+            Plain (BySign (SlotField "level")
+                (sentence "EFFECT_ADD_OFFSITE_BUILDING" [("NUMBER", SlotField "level"), ("BUILDING", SlotField "type")])
+                (ours "Remove $NUMBER|R$ offmap $BUILDING|Y$" [("NUMBER", SlotField "level"), ("BUILDING", SlotField "type")])))
+      -- The game says where a building is taken from; with no province named
+      -- that is the state the effect stands in, which the line above it names.
+    , ("remove_building", readAs (ReadBlock Nothing [Field "type" FieldBuilding, Field "level" FieldNumber, Field "province" FieldProvince]) $
+            Plain (ByKnown (SlotField "province")
+                (Fixed (sentence "EFFECT_REMOVE_BUILDING"
+                    [("NUMBER", SlotField "level"), ("BUILDING", SlotField "type"), ("LOCATION", SlotField "province")]))
+                (Fixed (override "EFFECT_REMOVE_BUILDING" [("NUMBER", SlotField "level"), ("BUILDING", SlotField "type")] Corrected
+                    { gameSays = "Remove $NUMBER|Y$ $BUILDING|Y$ in $LOCATION|Y$.", weSay = "Remove $NUMBER|Y$ $BUILDING|Y$" }))))
+    , ("add_decryption", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "ratio" FieldNumber, Field "amount" FieldNumber]) $
+            Plain (ByKnown (SlotField "ratio")
+                (Fixed (sentence "EFFECT_ADD_DECRYPTION_RATIO" [("COUNTRY", SlotField "target"), ("RATIO", SlotField "ratio")]))
+                (Fixed (sentence "EFFECT_ADD_DECRYPTION" [("COUNTRY", SlotField "target"), ("AMOUNT", SlotField "amount")]))))
+    , ("force_enable_resistance", forced "on")
+    , ("force_disable_resistance", forced "off")
+    , ("has_license", readAs (ReadBlock Nothing
+                [ Field "from" FieldCountry, Field "archetype" (FieldAs "equipment.type" FieldName)
+                , Field "equipment" (FieldBlock [Field "type" FieldName, Field "*" FieldUnsaid]) ]) $
+            Polar
+                (Just (ByKnown (SlotField "from")
+                    (Fixed (sentence "TRIGGER_HAS_LICENSE_FROM" [("EQUIPMENT", SlotField "equipment.type"), ("COUNTRY", SlotField "from")]))
+                    (Fixed (ours "Has a license for ''$NAME$''" [("NAME", SlotField "equipment.type")]))))
+                (Just (ByKnown (SlotField "from")
+                    (Fixed (sentence "TRIGGER_HAS_NOT_LICENSE_FROM" [("EQUIPMENT", SlotField "equipment.type"), ("COUNTRY", SlotField "from")]))
+                    (Fixed (ours "Does ''not'' have a license for ''$NAME$''" [("NAME", SlotField "equipment.type")])))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        forced way = readAs (ReadBlock Nothing [Field "occupier" FieldCountry, unsaid "occupied", unsaid "clear"]) $
+            Plain (ByKnown (SlotField "occupier")
+                (Fixed (ours ("Resistance is forced " <> way <> " in the state while it is occupied by $COUNTRY$") [("COUNTRY", SlotField "occupier")]))
+                (Fixed (ours ("Resistance is forced " <> way <> " in the state") [])))
         commander rank = readAs (ReadBlock Nothing
                 [Field "character" FieldCharacter, Field "name" (FieldAs "character" FieldCharacter), Field "*" FieldUnsaid]) $
             Plain (ByKnown (SlotField "character")

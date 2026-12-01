@@ -28,6 +28,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
+* Is licensing '''Fixture Rule''' from {{flag|France}}<!-- FRA -->
+* Does ''not'' have a license for ''Fixture Rule''
 * Caused more than '''10%''' {{icon|world tension|1}}
 * Caused at most '''25%''' {{icon|world tension|1}}
 * Does not control province (12)
@@ -116,6 +118,13 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Gain breakthrough points: '''Fixture Rule''': {{green|1}}
 * Gain breakthrough progress: Every specialization: {{green|10.00%}}
 * Will be injured for '''30''' day(s)
+* Add {{green|2}} offmap {{icon|infrastructure|1}}
+* Remove {{red|1}} offmap {{icon|infrastructure|1}}
+* Remove '''1''' {{icon|infrastructure|1}} in province (12)
+* Remove '''3''' {{icon|infrastructure|1}}
+* Decryption against {{flag|France}}<!-- FRA -->: {{green|30%}}
+* Resistance is forced on in the state while it is occupied by {{flag|France}}<!-- FRA -->
+* Resistance is forced off in the state
 * Fixture Rule becomes a Field Marshal
 * Becomes a General
 * '''Ada 'Owl' Fixture''' becomes a flying Ace

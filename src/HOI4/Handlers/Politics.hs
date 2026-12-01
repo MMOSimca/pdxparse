@@ -20,7 +20,6 @@ module HOI4.Handlers.Politics (
     ,   setRule
     ,   addAutonomyRatio
     ,   setPopularities
-    ,   forceEnableResistance
     ,   powerBalanceRange
     ,   compareAutonomyState
     ,   addContestedOwner
@@ -346,23 +345,6 @@ setPopularities stmt = preStatement stmt
 --------------------------------------------
 -- handler for force_enable_resistance    --
 --------------------------------------------
-
--- | Turns resistance on in a state whatever the game would otherwise make of
--- it. Whoever the occupier has to be for that is the only part of it a reader
--- needs; @clear@ only says whether what was set before is thrown away first.
-forceEnableResistance :: forall m. Monad m =>
-    (Text -> Text -> ScriptMessage) -> StatementHandler m
-forceEnableResistance msg [pdx| %_ = @scr |] = do
-    let (moccupier, _) = extractStmt (matchLhsText "occupier") scr
-    whoflag <- case moccupier of
-        Just [pdx| %_ = ?who |] -> flagText (Just HOI4Country) who
-        _ -> return ""
-    msgToPP $ msg whoflag ""
-forceEnableResistance msg [pdx| %_ = ?who |]
-    | T.toLower who `notElem` ["yes", "no"] = do
-        whoflag <- flagText (Just HOI4Country) who
-        msgToPP $ msg whoflag who
-forceEnableResistance _ stmt = preStatement stmt
 
 -------------------------------------------
 -- handler for is_power_balance_in_range --

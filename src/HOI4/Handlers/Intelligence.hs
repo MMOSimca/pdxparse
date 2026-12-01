@@ -7,7 +7,6 @@ upgrades, and operatives.
 -}
 module HOI4.Handlers.Intelligence (
         addIntel
-    ,   addDecryption
     ,   createOperativeLeader
     ,   createIntelligenceAgency
     ,   agencyUpgradeLink
@@ -60,22 +59,6 @@ addIntel stmt@[pdx| %_ = @scr |] = do
         intelKey "airforce_intel" = "AIR_INTEL"
         intelKey kind = T.toUpper kind
 addIntel stmt = preStatement stmt
-
--- | Decryption gained against another country, given either as a flat amount or
--- as a share of what the target has to defend with.
-addDecryption :: forall m. Monad m => StatementHandler m
-addDecryption stmt@[pdx| %_ = @scr |] = do
-    let (mtarget, rest) = extractStmt (matchLhsText "target") scr
-        (mratio, rest') = extractStmt (matchLhsText "ratio") rest
-        (mamount, _) = extractStmt (matchLhsText "amount") rest'
-    whoflag <- case mtarget of
-        Just [pdx| %_ = ?who |] -> flagText (Just HOI4Country) who
-        _ -> return ""
-    case (mratio, mamount) of
-        (Just [pdx| %_ = !num |], _) -> msgToPP $ MsgAddDecryptionRatio whoflag num
-        (_, Just [pdx| %_ = !num |]) -> msgToPP $ MsgAddDecryptionAmount whoflag num
-        _ -> preStatement stmt
-addDecryption stmt = preStatement stmt
 
 -- operatives
 

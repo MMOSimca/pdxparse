@@ -11,7 +11,6 @@ module HOI4.Handlers.Industry (
     ,   hasResourcesInCollection
     ,   createEquipmentVariant
     ,   sendEquipment
-    ,   hasLicense
     ,   addResource
     ,   modifyBuildingResources
     ,   addEquipment
@@ -167,28 +166,6 @@ sendEquipment stmt = preStatement stmt
 ------------------------------
 -- handler for has_license  --
 ------------------------------
-
--- | Whether the country holds a production license, which names either an
--- archetype or one exact piece of equipment, and may name who granted it.
-hasLicense :: forall m. Monad m => StatementHandler m
-hasLicense stmt@[pdx| %_ = @scr |] = do
-    let (mfrom, s1) = extractStmt (matchLhsText "from") scr
-        (marchetype, s2) = extractStmt (matchLhsText "archetype") s1
-        (mequipment, _) = extractStmt (matchLhsText "equipment") s2
-    whoflag <- case mfrom of
-        Just [pdx| %_ = ?who |] -> flagText (Just HOI4Country) who
-        _ -> return ""
-    mwhat <- case (marchetype, mequipment) of
-        (Just [pdx| %_ = ?arch |], _) -> Just <$> getGameL10n arch
-        (_, Just [pdx| %_ = @equip |]) ->
-            case fst (extractStmt (matchLhsText "type") equip) of
-                Just [pdx| %_ = ?ty |] -> Just <$> getGameL10n ty
-                _ -> return Nothing
-        _ -> return Nothing
-    case mwhat of
-        Just what -> msgToPP $ MsgHasLicense whoflag what
-        Nothing -> preStatement stmt
-hasLicense stmt = preStatement stmt
 
 ------------------------------
 -- Handler for add_resource --
