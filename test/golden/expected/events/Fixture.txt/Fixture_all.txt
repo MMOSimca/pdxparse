@@ -23,6 +23,11 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Historical Focus is '''on'''
 * The game is not running in debug mode
 * Does ''not'' have border war with {{flag|France}}<!-- FRA -->
+* Current Occupation Law is '''Fixture Rule'''
+* Has leader with the trait ''“fixture_trait”''
+* Has opinion modifier {{opinion|fixture_mod|0}}
+* Does ''not'' have variable <tt>fixture_<wbr>counter</tt>
+* Is ''not'' in the technology sharing group ''“fixture_group_name”''
 * Opinion of {{flag|France}} at least '''−10'''
 * Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set Is set to 1.
 * {{flag|France}} has exactly '''50%''' of the number divisions than current scope's
@@ -46,6 +51,10 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Faction gets '''2''' initiative points
 * Remove cosmetic tag
 * Only '''3''' of them, picked at random
+* Activate the Grand Doctrine '''Fixture Warfare'''
+* Clear variable <tt>fixture_<wbr>counter</tt>
+* Add to the technology sharing group ''“fixture_group_name”''
+* The leader of the ''Fascist'' party is killed, and the next in line takes their place
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
 :* Will no longer be a demilitarized zone

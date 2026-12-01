@@ -182,6 +182,9 @@ data Reader
         -- ^ Names a state.
     | ReadName
         -- ^ Names something by a key with a localized name.
+    | ReadScriptName
+        -- ^ Names something by what script calls it, which has no localized
+        -- name and is written out as it stands, in typewriter face.
     | ReadNumber
         -- ^ Gives a number.
     | ReadNumberOrVar (Text -> ScriptMessage)
@@ -666,7 +669,7 @@ gameTextTable = HM.fromList
     , ("is_military_industrial_organization", entry $ polar
             (sentence "TRIGGER_MIO_IS_MIO" named)
             (sentence "TRIGGER_MIO_NOT_IS_MIO" named))
-    , ("load_oob", entry $ effect "EFFECT_LOAD_OOB" named)
+    , ("load_oob", readAs ReadScriptName $ effect "EFFECT_LOAD_OOB" named)
       -- Numbers set or added, written with the number outright. A leader's
       -- skills are coloured by whether they go up or down.
     , ("set_political_power", readAs ReadNumber $ Plain (Fixed (statAmount "POLITICS_SET_POLITICAL_POWER" "Political Power" "Political Power")))
@@ -804,6 +807,58 @@ gameTextTable = HM.fromList
     , ("end_puppet", readAs ReadCountry $ Plain (Fixed (ours "$COUNTRY$ stops being our puppet" country)))
     , ("copy_tag", readAs ReadCountry $ Plain (Fixed (ours "Take on the appearance of $COUNTRY$" country)))
     , ("add_nationality", readAs ReadCountry $ Plain (Fixed (ours "Operative gains $COUNTRY$ nationality" country)))
+      -- Named things the game does have words for:
+    , ("occupation_law", readAs ReadName $ namedBy "MODIFIER" "TRIGGER_OCCUPATION_LAW" "TRIGGER_OCCUPATION_LAW_NOT")
+    , ("has_design_based_on", readAs ReadName $ namedBy "ARCHETYPE" "TRIGGER_HAS_DESIGN_BASED_ON" "TRIGGER_HAS_NOT_DESIGN_BASED_ON")
+    , ("set_grand_doctrine", readAs ReadName $ effect "SET_GRAND_DOCTRINE_EFFECT" named)
+    , ("set_sub_doctrine", readAs ReadName $ effect "SET_SUB_DOCTRINE_EFFECT" named)
+      -- Statements of ours that name something by its localized name. The game
+      -- has words for some of them, which open with whoever the scope is --
+      -- a leader, a country, a faction -- where the reader has only the name
+      -- the script gives.
+    , ("has_country_leader_with_trait", readAs ReadName $ polar (ours "Has leader with the trait ''“$NAME$”''" named) (ours "Does ''not'' have leader with the trait ''“$NAME$”''" named))
+    , ("is_character", readAs ReadName $ polar (ours "Is ''“$NAME$”''" named) (ours "Is ''not'' ''“$NAME$”''" named))
+    , ("has_template_majority_unit", readAs ReadName $ polar (ours "Has a division template mostly made up of ''$NAME$''" named) (ours "Does ''not'' have a division template mostly made up of ''$NAME$''" named))
+    , ("division_has_majority_template", readAs ReadName $ polar (ours "The division is mostly made up of ''$NAME$''" named) (ours "The division is ''not'' mostly made up of ''$NAME$''" named))
+    , ("has_completed_faction_goal", readAs ReadName $ polar (ours "The faction has completed the goal ''“$NAME$”''" named) (ours "The faction has ''not'' completed the goal ''“$NAME$”''" named))
+    , ("has_country_leader_ideology", readAs ReadName $ polar (ours "Is led by a leader following ''$NAME$''" named) (ours "Is ''not'' led by a leader following ''$NAME$''" named))
+    , ("has_ideology", readAs ReadName $ polar (ours "Follows the ''$NAME$'' ideology" named) (ours "Does ''not'' follow the ''$NAME$'' ideology" named))
+    , ("has_ideology_group", readAs ReadName $ polar (ours "Leads a party of the ''$NAME$'' ideology" named) (ours "Does ''not'' lead a party of the ''$NAME$'' ideology" named))
+    , ("is_character_slot", readAs ReadName $ polar (ours "Is hired as ''$NAME$''" named) (ours "Is ''not'' hired as ''$NAME$''" named))
+    , ("has_advisor_role", readAs ReadName $ polar (ours "Is hired as ''$NAME$''" named) (ours "Is ''not'' hired as ''$NAME$''" named))
+    , ("has_subdoctrine_in_track", readAs ReadName $ polar (ours "Has a sub-doctrine assigned in the ''$NAME$'' track" named) (ours "Does ''not'' have a sub-doctrine assigned in the ''$NAME$'' track" named))
+    , ("remove_ideas_with_trait", readAs ReadName $ Plain (Fixed (ours "Remove every idea with the trait ''“$NAME$”''" named)))
+    , ("set_faction_name", readAs ReadName $ Plain (Fixed (ours "Rename the faction to '''$NAME$'''" named)))
+    , ("retire_ideology_leader", readAs ReadName $ Plain (Fixed (ours "The leader of the ''$NAME$'' party retires" named)))
+    , ("kill_ideology_leader", readAs ReadName $ Plain (Fixed (ours "The leader of the ''$NAME$'' party is killed, and the next in line takes their place" named)))
+    , ("set_occupation_law", readAs ReadName $ Plain (Fixed (ours "Set the occupation law to ''$NAME$''" named)))
+    , ("set_occupation_law_where_available", readAs ReadName $ Plain (Fixed (ours "Set the occupation law to ''$NAME$'' wherever it is available" named)))
+    , ("set_faction_rule", readAs ReadName $ Plain (Fixed (ours "Set the faction rule ''“$NAME$”''" named)))
+    , ("add_faction_goal", readAs ReadName $ Plain (Fixed (ours "The faction gains the goal ''“$NAME$”''" named)))
+    , ("set_faction_manifest", readAs ReadName $ Plain (Fixed (ours "The faction manifest becomes ''“$NAME$”'', replacing whatever it was" named)))
+      -- The same, where the name is looked up a way of its own by a handler in
+      -- "HOI4.Common": a sharing group under its key with @_name@ after it, and
+      -- an opinion modifier left to the wiki's template.
+    , ("is_in_tech_sharing_group", entry $ polar (ours "Is in the technology sharing group ''“$NAME$”''" named) (ours "Is ''not'' in the technology sharing group ''“$NAME$”''" named))
+    , ("remove_from_tech_sharing_group", entry $ Plain (Fixed (ours "Leave the technology sharing group ''“$NAME$”''" named)))
+    , ("add_to_tech_sharing_group", entry $ Plain (Fixed (ours "Add to the technology sharing group ''“$NAME$”''" named)))
+    , ("has_opinion_modifier", entry $ polar (ours "Has opinion modifier {{opinion|$NAME$|0}}" named) (ours "Does ''not'' have opinion modifier {{opinion|$NAME$|0}}" named))
+      -- Statements of ours about something script names and no reader of the
+      -- wiki ever sees named: a variable, an event target, a cosmetic tag.
+    , ("has_focus_tree", readAs ReadScriptName $ polar (ours "Has the focus tree $NAME$" named) (ours "Does ''not'' have the focus tree $NAME$" named))
+    , ("has_cosmetic_tag", readAs ReadScriptName $ polar (ours "Has cosmetic tag $NAME$" named) (ours "Does ''not'' have cosmetic tag $NAME$" named))
+    , ("has_event_target", readAs ReadScriptName $ polar (ours "Has saved the event target $NAME$" named) (ours "Has ''not'' saved the event target $NAME$" named))
+    , ("has_faction_template", readAs ReadScriptName $ polar (ours "Is in a faction built from the template $NAME$" named) (ours "Is ''not'' in a faction built from the template $NAME$" named))
+    , ("has_variable", readAs ReadScriptName $ polar (ours "Has variable $NAME$" named) (ours "Does ''not'' have variable $NAME$" named))
+    , ("save_event_target_as", readAs ReadScriptName $ Plain (Fixed (ours "Save as event target named $NAME$" named)))
+    , ("save_global_event_target_as", readAs ReadScriptName $ Plain (Fixed (ours "Save as global event target named $NAME$" named)))
+    , ("set_cosmetic_tag", readAs ReadScriptName $ Plain (Fixed (ours "Set cosmetic tag to $NAME$" named)))
+    , ("clear_global_event_target", readAs ReadScriptName $ Plain (Fixed (ours "Clear the global event target $NAME$" named)))
+    , ("clear_array", readAs ReadScriptName $ Plain (Fixed (ours "Empty the array $NAME$" named)))
+    , ("clear_temp_array", readAs ReadScriptName $ Plain (Fixed (ours "Empty the temporary array $NAME$" named)))
+    , ("round_variable", readAs ReadScriptName $ Plain (Fixed (ours "Round variable $NAME$" named)))
+    , ("round_temp_variable", readAs ReadScriptName $ Plain (Fixed (ours "Round temporary variable $NAME$" named)))
+    , ("clear_variable", readAs ReadScriptName $ Plain (Fixed (ours "Clear variable $NAME$" named)))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])

@@ -123,3 +123,8 @@ l_english:
  TRIGGER_HAS_COMPARISON_VALUE2_TYPE:0 "$COMPARISON$ $VALUE|2H$ $TYPE|H$"
  TRIGGER_TYPE_COMPARISON_VALUE:0 "$TYPE$ $COMPARISON$ $VALUE|H$"
  EFFECT_SET_STABILITY:0 "Set Base Stability: $VAL|H%$."
+ TRIGGER_OCCUPATION_LAW:0 "Current Occupation Law is $MODIFIER|H$"
+ TRIGGER_OCCUPATION_LAW_NOT:0 "Current Occupation Law is not $MODIFIER|H$"
+ SET_GRAND_DOCTRINE_EFFECT:0 "Activate the Grand Doctrine $NAME|H$"
+ fixture_law:0 "Fixture Rule"
+ fixture_doctrine:0 "Fixture Warfare"

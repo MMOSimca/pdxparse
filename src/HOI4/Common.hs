@@ -258,6 +258,7 @@ readerHandler reader = case reader of
     ReadCountry -> Just tabledFlag
     ReadState -> Just tabledState
     ReadName -> Just tabledLocAtom
+    ReadScriptName -> Just (tabledLookupAtom (return . typewriterText))
     ReadNumber -> Just tabledNumeric
     ReadNumberOrVar msgvar -> Just (tabledNumericOrVar msgvar)
     ReadComparison gt lt msgvar -> Just (tabledCompare gt lt msgvar)
@@ -543,44 +544,20 @@ handlersCompound = Tr.fromList
 -- | Handlers for simple statements where RHS is a localizable atom
 handlersLocRhs :: Monad m => Trie (StatementHandler m)
 handlersLocRhs = Tr.fromList
-        [("has_country_leader_with_trait" , withLocAtom MsgHasCountryLeaderWithTrait)
-        ,("has_decision"          , withLocAtomKey MsgHasDecision)
+        [("has_decision"          , withLocAtomKey MsgHasDecision)
         ,("has_power_balance"     , withLocAtomCompound MsgHasPowerBalance)
-        ,("occupation_law"        , withLocAtom MsgOccupationLaw)
-        ,("is_character"          , withLocAtom MsgIsCharacter)
-        ,("is_in_tech_sharing_group" , withLocAtomName MsgIsInTechSharingGroup)
-        ,("has_template_majority_unit" , withLocAtom MsgHasTemplateMajorityUnit)
-        ,("has_completed_faction_goal" , withLocAtom MsgHasCompletedFactionGoal)
-        ,("remove_ideas_with_trait" , withLocAtom MsgRemoveIdeasWithTrait)
-        ,("remove_from_tech_sharing_group" , withLocAtomName MsgRemoveFromTechSharingGroup)
-        ,("add_to_tech_sharing_group" , withLocAtomName MsgAddToTechSharingGroup)
+        ,("is_in_tech_sharing_group" , tabledLocAtom' (<> "_name"))
+        ,("remove_from_tech_sharing_group" , tabledLocAtom' (<> "_name"))
+        ,("add_to_tech_sharing_group" , tabledLocAtom' (<> "_name"))
         ,("remove_power_balance"  , withLocAtomCompound MsgRemovePowerBalance)
-        ,("has_country_leader_ideology" , withLocAtom MsgHasCountryLeaderIdeology)
         -- The rules are localized under their name in capitals, the same way
         -- 'HOI4.Handlers.Politics.setRule' looks them up.
         ,("has_rule"              , tabledLocAtom' T.toUpper)
-        ,("set_faction_name"      , withLocAtom MsgSetFactionName)
-        ,("retire_ideology_leader" , withLocAtom MsgRetireIdeologyLeader)
-        ,("kill_ideology_leader"  , withLocAtom MsgKillIdeologyLeader)
-        ,("has_ideology"          , withLocAtom MsgHasIdeology)
         -- The project is named with a @sp:@ in front of it, which is not part of
         -- the key its name is localized under.
         ,("is_special_project_completed" , tabledLocAtom' stripProjectPrefix)
         ,("is_special_project_being_researched" , tabledLocAtom' stripProjectPrefix)
-        ,("is_character_slot"     , withLocAtom MsgIsCharacterSlot)
         -- @is_character_slot@ is the game's own alias for this one.
-        ,("has_advisor_role"      , withLocAtom MsgIsCharacterSlot)
-        ,("set_grand_doctrine"    , withLocAtom MsgSetGrandDoctrine)
-        ,("division_has_majority_template" , withLocAtom MsgDivisionHasMajorityTemplate)
-        ,("has_ideology_group"    , withLocAtom MsgHasIdeologyGroup)
-        ,("has_design_based_on"   , withLocAtom MsgHasDesignBasedOn)
-        ,("set_occupation_law"    , withLocAtom MsgSetOccupationLaw)
-        ,("set_sub_doctrine"      , withLocAtom MsgSetSubDoctrine)
-        ,("has_subdoctrine_in_track" , withLocAtom MsgHasSubdoctrineInTrack)
-        ,("set_faction_rule"      , withLocAtom MsgSetFactionRule)
-        ,("add_faction_goal"      , withLocAtom MsgAddFactionGoal)
-        ,("set_faction_manifest"  , withLocAtom MsgSetFactionManifest)
-        ,("set_occupation_law_where_available" , withLocAtom MsgSetOccupationLawWhereAvailable)
         -- The tactic is named by a localization key of its own, kept apart from
         -- the rest in tactics_l_english.yml.
         ,("tooltip"               , tooltipWith MsgTooltip)
@@ -602,24 +579,9 @@ handlersTypewriter = Tr.fromList
         ,("clr_global_flag"      , withMaybelocAtom2 MsgGlobalFlag MsgClearFlag)
         ,("clr_state_flag"       , withMaybelocAtom2 MsgStateFlag MsgClearFlag)
         ,("clr_unit_leader_flag" , withMaybelocAtom2 MsgUnitLeaderFlag MsgClearFlag)
-        ,("has_focus_tree"       , withNonlocAtom MsgHasFocusTree)
-        ,("save_event_target_as" , withNonlocAtom MsgSaveEventTargetAs)
-        ,("save_global_event_target_as", withNonlocAtom MsgSaveGlobalEventTargetAs)
-        ,("set_cosmetic_tag"     , withNonlocAtom MsgSetCosmeticTag)
-        ,("has_cosmetic_tag"     , withNonlocAtom MsgHasCosmeticTag)
 
-        ,("load_oob"             , tabledLookupAtom (return . typewriterText))
-        ,("has_event_target"     , withNonlocAtom MsgHasEventTarget)
-        ,("clear_global_event_target" , withNonlocAtom MsgClearGlobalEventTarget)
-        ,("clear_array"          , withNonlocAtom MsgClearArray)
-        ,("clear_temp_array"     , withNonlocAtom MsgClearTempArray)
-        ,("has_faction_template" , withNonlocAtom MsgHasFactionTemplate)
-        ,("has_opinion_modifier" , withNonlocAtom MsgHasOpinionMod)
+        ,("has_opinion_modifier" , tabledLookupAtom return)
 
-        ,("round_variable"       , withNonlocAtom MsgRoundVariable)
-        ,("round_temp_variable"  , withNonlocAtom MsgRoundTempVariable)
-        ,("clear_variable"       , withNonlocAtom MsgClearVariable)
-        ,("has_variable"         , withNonlocAtom MsgHasVariable)
         ]
 
 -- | Handlers for simple statements with icon
