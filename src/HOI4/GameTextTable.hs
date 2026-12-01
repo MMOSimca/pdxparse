@@ -24,6 +24,7 @@ module HOI4.GameTextTable (
     ,   Reader (..)
     ,   Field (..)
     ,   FieldKind (..)
+    ,   TraitSort (..)
     ,   fieldSlots
     ,   GameTextEntry (..)
     ,   gameTextTable
@@ -289,6 +290,13 @@ data FieldKind
         -- commas between them.
     | FieldProvince
         -- ^ A province, by name where it has one and by number where not.
+    | FieldCharacter
+        -- ^ A character, by name.
+    | FieldParty
+        -- ^ An ideology, as the icon the wiki draws its party with.
+    | FieldTrait TraitSort
+        -- ^ A trait, by name. What the trait grants is written under the
+        -- statement's line.
     | FieldText
         -- ^ A text of script's own, written as it stands.
     | FieldRegion
@@ -319,6 +327,11 @@ data FieldKind
         -- is filled as a 'FieldFlag''s is.
     | FieldUnsaid
         -- ^ Something the line has no need to say.
+
+-- | Whose trait a trait is, which is where what it grants is looked up.
+data TraitSort
+    = LeaderTrait   -- ^ A country leader's or an advisor's.
+    | UnitTrait     -- ^ A unit leader's.
 
 -- | The name of every slot a block's fields fill.
 fieldSlots :: [Field] -> [Text]
@@ -1392,9 +1405,64 @@ gameTextTable = HM.fromList
                 { gameSays = "Caused more than $THREAT|%H0$ World Tension", weSay = "Caused at most $THREAT|%H0$ World Tension" })))
             , wAtLeast = Just (Fixed (tension (override "TRIGGER_LESS_THAN_X_THREAT_ADDED" caused Corrected
                 { gameSays = "Caused less than $THREAT|%H0$ World Tension", weSay = "Caused at least $THREAT|%H0$ World Tension" }))) })
+      -- Traits and roles of characters. The game names the character, who is
+      -- whoever the statement stands in unless it names one, and puts what a
+      -- trait grants after its line, where here that is written under it.
+    , ("add_country_leader_trait", leaderTrait "EFFECT_ADD_COUNTRY_LEADER_TRAIT"
+            "$LEADER|H$ gains: $TRAIT$" "Country leader gains: $TRAIT|H$")
+    , ("remove_country_leader_trait", leaderTrait "EFFECT_REMOVE_COUNTRY_LEADER_TRAIT"
+            "$LEADER|H$ loses: $TRAIT$" "Country leader loses: $TRAIT|H$")
+    , ("add_unit_leader_trait", unitTrait "EFFECT_ADD_UNIT_LEADER_TRAIT"
+            "Gains $TRAITNAME|Y$\n$TRAITMODIFIER$" "Gains $TRAITNAME|Y$")
+    , ("remove_unit_leader_trait", unitTrait "EFFECT_REMOVE_UNIT_LEADER_TRAIT"
+            "Loses $TRAITNAME|Y$\n$TRAITMODIFIER$" "Loses $TRAITNAME|Y$")
+    , ("add_timed_unit_leader_trait", readAs (ReadBlock Nothing [Field "trait" (FieldTrait UnitTrait), Field "days" FieldNumber]) $
+            Plain (Fixed (override "EFFECT_ADD_UNIT_LEADER_TRAIT_WITH_DURATION"
+                [("TRAITNAME", SlotField "trait"), ("NUMDAYS", SlotField "days")] Corrected
+                { gameSays = "Gains $TRAITNAME|H$ for $NUMDAYS|H$ days.\n$TRAITMODIFIER$"
+                , weSay = "Gains $TRAITNAME|H$ for $NUMDAYS|H$ days" })))
+    , ("add_trait", characterTrait "EFFECT_ADD_TRAIT" "gains")
+    , ("remove_trait", characterTrait "EFFECT_REMOVE_TRAIT" "loses")
+    , ("remove_country_leader_role", readAs (ReadBlock Nothing [Field "character" FieldCharacter, Field "ideology" FieldParty]) $
+            Plain (ByKnown (SlotField "character")
+                (Fixed (sentence "EFFECT_REMOVE_COUNTRY_LEADER_ROLE" [("NAME", SlotField "character"), ("IDEOLOGY", SlotField "ideology")]))
+                (Fixed (override "EFFECT_REMOVE_COUNTRY_LEADER_ROLE" [("IDEOLOGY", SlotField "ideology")] Corrected
+                    { gameSays = "$NAME|Y$ leaves the $IDEOLOGY|Y$ party.", weSay = "Leaves the $IDEOLOGY|Y$ party" }))))
+    , ("remove_advisor_role", readAs (ReadBlock Nothing [Field "character" FieldCharacter, Field "slot" FieldName]) $
+            Plain (ByKnown (SlotField "character")
+                (Fixed (sentence "EFFECT_REMOVE_ADVISOR_ROLE" [("NAME", SlotField "character"), ("TYPE", SlotField "slot")]))
+                (Fixed (override "EFFECT_REMOVE_ADVISOR_ROLE" [("TYPE", SlotField "slot")] Corrected
+                    { gameSays = "$NAME|H$ stops being a $TYPE$.\n", weSay = "Stops being a $TYPE$" }))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        leaderTrait key game without =
+            readAs (ReadBlock (Just "trait") [Field "trait" (FieldTrait LeaderTrait), unsaid "ideology"]) $
+                Plain (Fixed (override key [("TRAIT", SlotField "trait")] Corrected { gameSays = game, weSay = without }))
+        unitTrait key game without =
+            readAs (ReadBlock (Just "trait") [Field "trait" (FieldTrait UnitTrait)]) $
+                Plain (Fixed (override key [("TRAITNAME", SlotField "trait")] Corrected { gameSays = game, weSay = without }))
+        -- A trait gained or lost by a character the statement names, or by
+        -- whoever it stands in, and only while they hold an ideology where it
+        -- names one, which the game has no words for.
+        characterTrait key verb =
+            readAs (ReadBlock Nothing
+                [Field "trait" (FieldTrait LeaderTrait), Field "character" FieldCharacter, Field "ideology" FieldName, unsaid "slot"]) $
+            Plain (ByKnown (SlotField "character")
+                (ByKnown (SlotField "ideology")
+                    (Fixed (ours ("$NAME|H$ " <> verb <> " $TRAITNAME|Y$ if character's ideology is $IDEOLOGY|Y$") (who ++ what ++ ideology)))
+                    (Fixed (override key (who ++ what) Corrected
+                        { gameSays = "$NAME|H$ " <> verb <> " $TRAITNAME|Y$\n$TRAITMODIFIER$"
+                        , weSay = "$NAME|H$ " <> verb <> " $TRAITNAME|Y$" })))
+                (ByKnown (SlotField "ideology")
+                    (Fixed (ours (T.toTitle verb <> " $TRAITNAME|Y$ if character's ideology is $IDEOLOGY|Y$") (what ++ ideology)))
+                    (Fixed (override key what Corrected
+                        { gameSays = "$NAME|H$ " <> verb <> " $TRAITNAME|Y$\n$TRAITMODIFIER$"
+                        , weSay = T.toTitle verb <> " $TRAITNAME|Y$" }))))
+            where
+                who = [("NAME", SlotField "character")]
+                what = [("TRAITNAME", SlotField "trait")]
+                ideology = [("IDEOLOGY", SlotField "ideology")]
         caused = [("THREAT", SlotNumberAs "%%0")]
         annexes troops = Fixed (override "EFFECT_ANNEX_COUNTRY" [("TARGET", SlotField "target")] Corrected
             { gameSays = "§Y$NAME|U$§! annexes §Y$TARGET$§!.", weSay = "Annexes $TARGET$" <> troops })

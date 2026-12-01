@@ -259,18 +259,8 @@ data ScriptMessage
     | MsgGainLoseLocIconVar {scriptMessageIcon :: Text, scriptMessageLoc :: Text, scriptMessageAmtText :: Text}
     | MsgAddExtraStateSharedBuildingSlotsVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text}
     | MsgDiplomaticRelation {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
-    | MsgTrait {scriptMessageYn :: Bool, scriptMessageLoc :: Text}
-    | MsgTraitIdeo {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
-    | MsgTraitChar {scriptMessageWho :: Text, scriptMessageYn :: Bool, scriptMessageLoc :: Text}
-    | MsgTraitCharIdeo {scriptMessageWho :: Text, scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
-    | MsgAddCountryLeaderTrait {scriptMessageLoc :: Text}
-    | MsgRemoveCountryLeaderTrait {scriptMessageLoc :: Text}
     | MsgModifyCountryLeaderTrait
     | MsgReplaceCountryLeaderTrait {scriptMessageWhat :: Text}
-    | MsgAddUnitLeaderTrait {scriptMessageLoc :: Text}
-    | MsgRemoveUnitLeaderTrait {scriptMessageLoc :: Text}
-    | MsgAddTimedUnitLeaderTrait {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgAddTimedUnitLeaderTraitVar {scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgAddSkill {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgTooltip {scriptMessageWhat :: Text}
     | MsgCustomEffectTooltip {scriptMessageWhat :: Text}
@@ -524,7 +514,6 @@ data ScriptMessage
     | MsgAddCorpsCommanderRole {scriptMessageWho :: Text}
     | MsgAddNavalCommanderRole {scriptMessageWho :: Text}
     | MsgAddAdvisorRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgRemoveAdvisorRole {scriptmessage_icon :: Text, scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAndIsHired
     | MsgAddCountryLeaderRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddCountryLeaderRolePromoted {scriptMessageWho :: Text, scriptMessageWhat :: Text}
@@ -604,7 +593,6 @@ data ScriptMessage
     | MsgAddToArray {scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
-    | MsgRemoveCountryLeaderRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgCreateShip {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
     | MsgAddEquipmentSubsidy {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentSubsidyVar {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
@@ -1173,36 +1161,6 @@ instance RenderMessage Script ScriptMessage where
                 [ _what
                 , _whom
                 ]
-        MsgTrait {scriptMessageYn = _yn, scriptMessageLoc = _loc}
-            -> mconcat
-                [ ifThenElseT _yn "Gains " "Loses "
-                , boldText _loc
-                ]
-        MsgTraitIdeo {scriptMessageYn = _yn, scriptMessageWhat = _what, scriptMessageLoc = _loc}
-            -> mconcat
-                [ ifThenElseT _yn "Gains " "Loses "
-                , boldText _loc
-                , " if character's ideology is "
-                , _what
-                ]
-        MsgTraitChar {scriptMessageWho = _who, scriptMessageYn = _yn, scriptMessageLoc = _loc}
-            -> mconcat
-                [ _who
-                , ifThenElseT _yn " gains " " loses "
-                , boldText _loc
-                ]
-        MsgTraitCharIdeo {scriptMessageWho = _who, scriptMessageYn = _yn, scriptMessageWhat = _what, scriptMessageLoc = _loc}
-            -> mconcat
-                [ _who
-                , ifThenElseT _yn " gains " " loses "
-                , boldText _loc
-                , " if character's ideology is "
-                , boldText _what
-                ]
-        MsgAddCountryLeaderTrait {scriptMessageLoc = _loc}
-            -> "Country leader gains " <> boldText _loc
-        MsgRemoveCountryLeaderTrait {scriptMessageLoc = _loc}
-            -> "Country leader loses " <> boldText _loc
         MsgModifyCountryLeaderTrait
             -> "Modify country leader trait:"
         MsgReplaceCountryLeaderTrait {scriptMessageWhat = _what}
@@ -1210,24 +1168,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Replace country leader trait "
                 , boldText _what
                 , " with:"
-                ]
-        MsgAddUnitLeaderTrait {scriptMessageLoc = _loc}
-            -> "Unit leader gains " <> boldText _loc
-        MsgRemoveUnitLeaderTrait {scriptMessageLoc = _loc}
-            -> "Unit leader loses " <> boldText _loc
-        MsgAddTimedUnitLeaderTrait {scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Unit leader gains "
-                , toMessage (iquotes _what)
-                , " for "
-                , formatDays _amt
-                ]
-        MsgAddTimedUnitLeaderTraitVar {scriptMessageWhat = _what, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Unit leader gains "
-                , toMessage (iquotes _what)
-                , " for "
-                , typewriterText _amtT
                 ]
         MsgAddSkill {scriptMessageWhat = _what, scriptMessageAmt = _amt}
             -> mconcat
@@ -3189,13 +3129,6 @@ instance RenderMessage Script ScriptMessage where
                 , _what
                 , " with the following effect:"
                 ]
-        MsgRemoveAdvisorRole {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ _who
-                , ifThenElseT (T.null _who) "Stops" " stops"
-                , " being a "
-                , _what
-                ]
         MsgAndIsHired
             -> "and is directly hired"
         MsgAddCountryLeaderRole {scriptMessageWho = _who, scriptMessageWhat = _what}
@@ -3742,13 +3675,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ _what
                 , " becomes a contested state"
-                ]
-        MsgRemoveCountryLeaderRole {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ ifThenElseT (T.null _who) "Stops" (boldText _who <> " stops")
-                , " leading the "
-                , _what
-                , " party"
                 ]
         MsgCreateShip {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWhat2 = _what2, scriptMessageName = _name, scriptMessageWho = _who}
             -> mconcat

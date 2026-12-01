@@ -11,7 +11,6 @@ module HOI4.Handlers.Characters (
     ,   generateScientistCharacter
     ,   addFieldMarshalRole
     ,   setCharacterName
-    ,   removeAdvisorRole
     ,   withCharacter
     ,   tabledCharacter
     ,   addAdvisorRole
@@ -19,16 +18,12 @@ module HOI4.Handlers.Characters (
     ,   createLeader
     ,   promoteCharacter
     ,   setCanBeFiredInAdvisorRole
-    ,   handleTrait
-    ,   addRemoveLeaderTrait
-    ,   addRemoveUnitTrait
-    ,   addTimedTrait
     ,   swapLeaderTrait
     ,   getLeaderTraits
     ,   getUnitTraits
+    ,   partyIcon
     ,   showUnitLeader
     ,   characterListTooltip
-    ,   removeCountryLeaderRole
     ,   canBeCountryLeader
     ) where
 
@@ -52,7 +47,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
-import HOI4.Handlers.Generic (parseTA, textAtom, TextAtom (..), withBool, tabledLookupAtom, withLocAtom, withLookupAtom)
+import HOI4.Handlers.Generic (parseTA, TextAtom (..), withBool, tabledLookupAtom, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
 
@@ -140,18 +135,6 @@ setCharacterName stmt@[pdx| %_ = @scr |] = case scr of
         msgToPP $ MsgSetCharacterNameType whochar nameloc
     _ -> preStatement stmt
 setCharacterName stmt = preStatement stmt
-
-removeAdvisorRole :: forall m. Monad m => StatementHandler m
-removeAdvisorRole stmt@[pdx| %_ = @scr |] =
-    if length scr == 2
-    then textAtom "character" "slot" MsgRemoveAdvisorRole getGameL10nIfPresent stmt
-    else do
-        let (mslot,_) = extractStmt (matchLhsText "slot") scr
-        slot <- case mslot of
-            Just [pdx| %_ = $slottype |] -> getGameL10n slottype
-            _-> return "<!-- Check Script -->"
-        msgToPP $ MsgRemoveAdvisorRole "" "" slot
-removeAdvisorRole stmt = preStatement stmt
 
 withCharacter :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
 withCharacter = withLookupAtom getCharacterName
@@ -362,93 +345,6 @@ setCanBeFiredInAdvisorRole stmt = preStatement stmt
 ------------
 -- traits --
 ------------
-data HandleTrait = HandleTrait
-    { ht_trait :: Text
-    , ht_character :: Maybe Text
-    , ht_ideology :: Maybe Text
-    }
-
-newHT :: HandleTrait
-newHT = HandleTrait undefined Nothing Nothing
-
-handleTrait :: forall m. Monad m => Bool -> StatementHandler m
-handleTrait addremove stmt@[pdx| %_ = @scr |] =
-    pp_ht addremove (foldl' addLine newHT scr)
-    where
-        addLine ht [pdx| trait = $txt |] = ht { ht_trait = txt }
-        addLine ht [pdx| character = $txt |] = ht { ht_character = Just txt }
-        addLine ht [pdx| ideology = $txt |] = ht { ht_ideology = Just txt }
-        addLine ht [pdx| slot = %_ |] = ht
-        addLine ht stmt = warn (UnknownSection "handleTrait" stmt) ht
-        pp_ht addremove ht = do
-            traitloc <- Doc.oneLine <$> getGameL10n (ht_trait ht)
-            traitmsg <- getLeaderTraits (ht_trait ht)
-            baseMsg <- case (ht_character ht, ht_ideology ht) of
-                (Just char, Just ideo) -> do
-                    charloc <- getCharacterName char
-                    ideoloc <- getGameL10n ideo
-                    msgToPP $ MsgTraitCharIdeo charloc addremove ideoloc traitloc
-                (Just char, _) -> do
-                    charloc <- getCharacterName char
-                    msgToPP $ MsgTraitChar charloc addremove traitloc
-                (_, Just ideo) -> do
-                    ideoloc <- getGameL10n ideo
-                    msgToPP $ MsgTraitIdeo addremove ideoloc traitloc
-                _ -> msgToPP $ MsgTrait addremove traitloc
-            return $ underLast baseMsg traitmsg
-handleTrait _ stmt = preStatement stmt
-
--- | Handler for adding or removing a trait: the trait's name, with what it
--- grants written out under it by the given lookup.
-addRemoveTrait :: Monad m =>
-    (Text -> PPT m Lines) -> (Text -> ScriptMessage) -> StatementHandler m
-addRemoveTrait getTraits msg stmt@[pdx| %_ = $trait |] = do
-    traitloc <- Doc.oneLine <$> getGameL10n trait
-    traitmsg <- getTraits trait
-    return [Line (msg traitloc) traitmsg]
--- The block form names the trait under @trait@, and may say which of the
--- country's leaders it belongs to under @ideology@. The trait is the part that
--- carries anything to read.
-addRemoveTrait getTraits msg stmt@[pdx| %_ = @scr |] =
-    case [traitstmt | traitstmt@[pdx| trait = %_ |] <- scr] of
-        (traitstmt : _) -> addRemoveTrait getTraits msg traitstmt
-        [] -> preStatement stmt
-addRemoveTrait _ _ stmt = preStatement stmt
-
-addRemoveLeaderTrait :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
-addRemoveLeaderTrait = addRemoveTrait getLeaderTraits
-
-addRemoveUnitTrait :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
-addRemoveUnitTrait = addRemoveTrait getUnitTraits
-
-data AddTimedTrait = AddTimedTrait
-    { adt_trait :: Text
-    , adt_days :: Maybe Double
-    , adt_daysvar :: Maybe Text
-    }
-
-newADT :: AddTimedTrait
-newADT = AddTimedTrait undefined Nothing Nothing
-
-addTimedTrait ::  Monad m => GenericStatement -> PPT m Lines
-addTimedTrait stmt@[pdx| %_ = @scr |] =
-    ppADT (foldl' addLine newADT scr)
-
-    where
-        addLine adt [pdx| trait = $txt |] = adt { adt_trait = txt }
-        addLine adt [pdx| days = !num |] = adt { adt_days = Just num }
-        addLine adt [pdx| days = $txt |] = adt { adt_daysvar = Just txt }
-        addLine adt stmt = warn (UnknownSection "addTimedTrait" stmt) adt
-        ppADT adt = do
-            traitloc <- getGameL10n (adt_trait adt)
-            traitmsg <- getUnitTraits (adt_trait adt)
-            baseMsg <- case (adt_days adt, adt_daysvar adt) of
-                (Just days,_)-> msgToPP $ MsgAddTimedUnitLeaderTrait traitloc days
-                (_, Just daysvar)->msgToPP $ MsgAddTimedUnitLeaderTraitVar traitloc daysvar
-                _-> msgToPP $ MsgAddTimedUnitLeaderTraitVar traitloc "<!-- Check Script -->"
-            return $ underLast baseMsg traitmsg
-addTimedTrait stmt = preStatement stmt
-
 data SwapTrait = SwapTrait
     { st_add :: Text
     , st_remove :: Text
@@ -563,27 +459,6 @@ characterListTooltip stmt@[pdx| %_ = @scr |] = do
             script_pp'd <- ppMany scr
             return [Line (MsgCharacterListTooltip amount "") script_pp'd]
 characterListTooltip stmt = preStatement stmt
-
---------------------------------------------
--- Handler for remove_country_leader_role --
---------------------------------------------
--- | Handler for @remove_country_leader_role@, which stops a character leading
--- the country for one ideology. In a character scope the character is the one
--- in scope and is not named again.
-removeCountryLeaderRole :: forall m. Monad m => StatementHandler m
-removeCountryLeaderRole stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing) scr of
-        (mchar, Just ideo) -> do
-            ideoloc <- partyIcon ideo
-            charloc <- traverse getCharacterName mchar
-            msgToPP (MsgRemoveCountryLeaderRole (fromMaybe "" charloc) ideoloc)
-        _ -> preStatement stmt
-    where
-        addLine (c, i) [pdx| character = $ch |] = (Just ch, i)
-        addLine (c, i) [pdx| character = ?ch |] = (Just ch, i)
-        addLine (c, i) [pdx| ideology = $ideo |] = (c, Just ideo)
-        addLine acc stmt = warn (UnknownSection "remove_country_leader_role" stmt) acc
-removeCountryLeaderRole stmt = preStatement stmt
 
 -- | Handler for @can_be_country_leader@, which asks whether a character is fit
 -- to lead the country. The character is the one in scope, or named outright.

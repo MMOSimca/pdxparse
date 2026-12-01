@@ -138,6 +138,15 @@ country_event = {
 		add_breakthrough_points = { specialization = fixture_law value = 1 }
 		add_breakthrough_progress = { specialization = all value = 0.1 }
 		injure_scientist_for_days = 30
+		add_country_leader_trait = fixture_trait
+		remove_unit_leader_trait = fixture_trait
+		add_timed_unit_leader_trait = { trait = fixture_trait days = 90 }
+		add_trait = { character = fixture_law trait = fixture_trait }
+		add_trait = { trait = fixture_trait ideology = fixture_doctrine slot = political_advisor }
+		remove_trait = { trait = fixture_trait }
+		remove_country_leader_role = { ideology = fascism }
+		remove_advisor_role = { character = fixture_law slot = fixture_doctrine }
+		remove_advisor_role = { slot = fixture_doctrine }
 		add_to_war = { targeted_alliance = FRA enemy = GER hostility_reason = asked_to_join }
 		annex_country = { target = FRA transfer_troops = no }
 		annex_country = { target = FRA }

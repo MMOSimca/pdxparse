@@ -30,6 +30,7 @@ module HOI4.Handlers.Generic (
     ,   tabledLocAtom'
     ,   tabledLocAtom
     ,   tabledBlock
+    ,   BlockLookups (..)
     ,   tabledState
     ,   tabledFlag
     ,   tabledBool
@@ -78,12 +79,12 @@ import QQ -- everything
 import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
-import HOI4.GameTextTable (Field (..), FieldKind (..), Slot (..))
+import HOI4.GameTextTable (Field (..), FieldKind (..), Slot (..), TraitSort)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, preStatementText')
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, preStatementText', underLast)
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
@@ -124,13 +125,14 @@ locAtom _ _ stmt = preStatement stmt
 -- A field the entry does not know of is noted and otherwise passed over. A
 -- field whose value cannot be read as its kind leaves the statement written as
 -- script, as does a sentence that wants a field the script left out.
-tabledBlock :: forall m. Monad m => Maybe Text -> [Field] -> StatementHandler m
-tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
+tabledBlock :: forall m. Monad m => BlockLookups m -> Maybe Text -> [Field] -> StatementHandler m
+tabledBlock look _ fields stmt@[pdx| %_ = @scr |] = do
     read'd <- readFields "" fields scr
     case read'd of
-        Just parts ->
+        Just parts -> do
             let fc = facts (concatMap fst parts ++ leftOn)
-            in ownOrScript stmt fc { fcCompare = listToMaybe (mapMaybe snd parts) } Nothing
+            said <- ownOrScript stmt fc { fcCompare = listToMaybe (mapMaybe snd parts) } Nothing
+            underLast said <$> traitsUnder look fields scr
         Nothing -> preStatement stmt
     where
         -- A flag that is on unless the block says otherwise.
@@ -145,17 +147,41 @@ tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
             Field name (FieldBlock its) : _ -> case inner of
                 [pdx| %_ = @block |] -> readFields (within <> name <> ".") its block
                 _ -> return Nothing
+            Field name FieldParty : _ -> case inner of
+                [pdx| %_ = ?key |] -> (\icon -> Just [([(SlotField (within <> name), LocWiki icon)], Nothing)]) <$> blParty look key
+                _ -> return Nothing
             Field _ (FieldAs name kind) : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
             Field name kind : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
             [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
         valued = fmap (\values -> [(values, Nothing)])
-tabledBlock (Just bare) fields stmt
+tabledBlock look (Just bare) fields stmt
     | f : _ <- [ f | f <- fields, fName f == bare ] = do
         mvalues <- fieldValue f stmt
         case mvalues of
-            Just values -> ownOrScript stmt (facts values) Nothing
+            Just values -> do
+                said <- ownOrScript stmt (facts values) Nothing
+                under <- case (fKind f, stmt) of
+                    (FieldTrait sort, [pdx| %_ = ?key |]) -> blTraits look sort key
+                    _ -> return []
+                return (underLast said under)
             Nothing -> preStatement stmt
-tabledBlock _ _ stmt = preStatement stmt
+tabledBlock _ _ _ stmt = preStatement stmt
+
+-- | What reading a block takes that only the modules built on this one can look
+-- up.
+data BlockLookups m = BlockLookups
+    {   blTraits :: TraitSort -> Text -> PPT m Lines
+        -- ^ What a trait grants, written out.
+    ,   blParty :: Text -> PPT m Text
+        -- ^ The icon the wiki draws an ideology's party with.
+    }
+
+-- What the traits a block names grant, each in turn.
+traitsUnder :: Monad m => BlockLookups m -> [Field] -> GenericScript -> PPT m Lines
+traitsUnder look fields block = concat <$> sequence
+    [ blTraits look sort key
+    | inner <- block, Field name (FieldTrait sort) <- fields, matchLhsText name inner
+    , [pdx| %_ = ?key |] <- [inner] ]
 
 -- The number a script constant stands for, or the name as it is written where
 -- it is no constant's.
@@ -222,6 +248,8 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
+    (FieldCharacter, [pdx| %_ = ?key |]) -> Just . LocText <$> getCharacterName key
+    (FieldTrait _, [pdx| %_ = ?key |]) -> Just . LocText . Doc.oneLine <$> getGameL10n key
     (FieldProvince, [pdx| %_ = !provid |]) -> Just . LocWiki <$> getProvinceLoc provid
     (FieldNames, [pdx| %_ = @items |]) -> do
         names <- mapM getGameL10n [ key | StatementBare (GenericLhs key []) <- items ]

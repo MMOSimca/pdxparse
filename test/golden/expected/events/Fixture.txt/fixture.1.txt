@@ -111,6 +111,15 @@
 * Gain breakthrough points: '''Fixture Rule''': {{green|1}}
 * Gain breakthrough progress: Every specialization: {{green|10.00%}}
 * Will be injured for '''30''' day(s)
+* Country leader gains: '''fixture_trait'''
+* Loses '''fixture_trait'''
+* Gains '''fixture_trait''' for '''90''' days
+* '''Fixture Rule''' gains '''fixture_trait'''
+* Gains '''fixture_trait''' if character's ideology is '''Fixture Warfare'''
+* Loses '''fixture_trait'''
+* Leaves the <!-- Check Script --> party
+* '''Fixture Rule''' stops being a Fixture Warfare
+* Stops being a Fixture Warfare
 * Joins {{flag|France}}<!-- FRA --> in their war against {{flag|German Reich}}<!-- GER -->
 * Annexes {{flag|France}}<!-- FRA --> (troops not transferred)
 * Annexes {{flag|France}}<!-- FRA -->

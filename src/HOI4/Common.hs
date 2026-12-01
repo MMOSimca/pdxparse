@@ -51,7 +51,7 @@ import QQ (pdx)
 import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare, Counted), deniable, gameTextTable)
+import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), TraitSort (..), Wording (Compare, Counted), deniable, gameTextTable)
 import HOI4.Localization (buildingIcon, flagText, iconText, isTag, getStateLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
                          , advisorName, mioName, getEventTitle)
@@ -266,8 +266,18 @@ readerHandler reader = case reader of
     ReadStat icon key msgvar -> Just (tabledIconLoc icon key msgvar)
     ReadFocus -> Just tabledFocus
     ReadIdea -> Just tabledIdeas
-    ReadBlock bare fields -> Just (tabledBlock bare fields)
+    ReadBlock bare fields -> Just (tabledBlock blockLookups bare fields)
     ReadHandler -> Nothing
+
+-- | What a block of fields is read with that the handlers for characters know
+-- how to look up.
+blockLookups :: Monad m => BlockLookups m
+blockLookups = BlockLookups
+    {   blTraits = \sort -> case sort of
+            LeaderTrait -> getLeaderTraits
+            UnitTrait -> getUnitTraits
+    ,   blParty = partyIcon
+    }
 
 -- | Check that the game-text table and the handler tables here name each
 -- statement once between them. An entry that leaves its reading to a handler
@@ -710,7 +720,6 @@ handlersSpecialComplex = Tr.fromList
         ,("add_equipment_subsidy"        , addEquipmentSubsidy)
         ,("add_equipment_production"     , addEquipmentProduction)
         ,("create_production_license"    , createProductionLicense)
-        ,("remove_country_leader_role"   , removeCountryLeaderRole)
         ,("add_contested_owner"          , addContestedOwner)
         ,("is_military_industrial_organization" , tabledLookupAtom (\token -> (\name -> "'''" <> name <> "'''<!-- " <> token <> " -->") <$> mioName token))
         ,("has_doctrine"                 , hasDoctrine)
@@ -826,7 +835,6 @@ handlersMisc = Tr.fromList
         ,("add_naval_commander_role"    , addFieldMarshalRole MsgAddNavalCommanderRole)
         ,("create_navy_leader"          , addFieldMarshalRole MsgAddNavalCommanderRole) -- deprecated
         ,("add_advisor_role"            , addAdvisorRole)
-        ,("remove_advisor_role"         , removeAdvisorRole)
         ,("add_country_leader_role"     , addLeaderRole)
         ,("create_country_leader"       , createLeader)
         ,("create_operative_leader"     , createOperativeLeader)
@@ -836,11 +844,6 @@ handlersMisc = Tr.fromList
         ,("delete_unit_template_and_units" , deleteUnits MsgDeleteUnitTemplateAndUnits)
         ,("delete_units"                , deleteUnits MsgDeleteUnits)
         ,("division_template"           , divisionTemplate)
-        ,("add_country_leader_trait"    , addRemoveLeaderTrait MsgAddCountryLeaderTrait)
-        ,("remove_country_leader_trait" , addRemoveLeaderTrait MsgRemoveCountryLeaderTrait)
-        ,("add_unit_leader_trait"       , addRemoveUnitTrait MsgAddUnitLeaderTrait)
-        ,("remove_unit_leader_trait"    , addRemoveUnitTrait MsgRemoveUnitLeaderTrait)
-        ,("add_timed_unit_leader_trait" , addTimedTrait)
         ,("swap_ruler_traits"           , swapLeaderTrait)
         ,("swap_country_leader_traits"  , swapLeaderTrait)
         ,("add_resource"                , addResource)
@@ -850,8 +853,6 @@ handlersMisc = Tr.fromList
         ,("random_list"                 , randomList)
 
         -- Special
-        ,("add_trait"           , handleTrait True)
-        ,("remove_trait"        , handleTrait False)
         ,("diplomatic_relation" , diplomaticRelation)
         ,("has_character"       , tabledCharacter)
         ,("retire_character"    , tabledCharacter)
