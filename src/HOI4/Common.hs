@@ -316,43 +316,33 @@ ownHandlers =
 -- | Handlers for statements where RHS is irrelevant (usually "yes")
 handlersRhsIrrelevant :: Monad m => Trie (StatementHandler m)
 handlersRhsIrrelevant = Tr.fromList
-        [("dismantle_faction"       , rhsYesOrScope MsgDismantleFaction)
-        ,("leave_faction"           , rhsYesOrScope MsgLeaveFaction)
-        ,("retire"                  , rhsYesOrScope MsgRetire)
+        [("dismantle_faction"       , tabledUnlessNo)
+        ,("leave_faction"           , tabledUnlessNo)
+        ,("retire"                  , tabledUnlessNo)
         ,("set_country_leader_description" , rhsIgnored MsgSetLeaderDescription)
-        ,("set_faction_leader"      , rhsAlwaysYes MsgSetFactionLeader)
         ,("set_portraits"           , rhsIgnored MsgSetPortraits)
         ,("set_country_leader_portrait" , rhsIgnored MsgSetPortraits)
         ,("set_mio_icon"            , rhsIgnored MsgSetMioIcon)
-        ,("teleport_railway_guns_to_deploy_province" , rhsYesOrScope MsgTeleportRailwayGuns)
+        ,("teleport_railway_guns_to_deploy_province" , tabledUnlessNo)
         ]
 
 -- | Handlers for numeric statements
 handlersNumeric :: Monad m => Trie (StatementHandler m)
 handlersNumeric = Tr.fromList
-        [("add_threat"                       , numeric MsgAddThreat)
-        ,("reset_province_name"              , withProvince MsgResetProvinceName)
-        ,("add_faction_influence_ratio"      , numericOrVar MsgAddFactionInfluenceRatio MsgAddFactionInfluenceRatioVar)
-        ,("controls_province"                , withProvince MsgControlsProvince)
-        ,("set_unit_organization"            , numeric MsgSetUnitOrganization)
+        [("reset_province_name"              , tabledProvince)
+        ,("controls_province"                , tabledProvince)
         ]
 
 -- | Handlers for numeric statements that compare
 handlersNumericCompare :: Monad m => Trie (StatementHandler m)
 handlersNumericCompare = Tr.fromList
-        [("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
-        ,("difficulty"                       , numericCompare "higher than" "lower than" MsgDifficulty MsgDifficultyVar)
-        ,("has_added_tension_amount"         , numericCompare "more than" "less than" MsgHasAddedTensionAmount MsgHasAddedTensionAmountVar)
+        [("has_added_tension_amount"         , numericCompare "more than" "less than" MsgHasAddedTensionAmount MsgHasAddedTensionAmountVar)
         ,("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
-        ,("num_of_civilian_factories_available_for_projects" , numericCompare "more than" "less than" MsgNumOfProjectFactories MsgNumOfProjectFactoriesVar)
-        ,("faction_influence_ratio"          , numericCompare "more than" "less than" MsgFactionInfluenceRatio MsgFactionInfluenceRatioVar)
         ]
 
 -- | Handlers for numeric statements with icons
 handlersNumericIcons :: Monad m => Trie (StatementHandler m)
-handlersNumericIcons = Tr.fromList
-        [("add_extra_state_shared_building_slots", numericIcon "building slot" MsgAddExtraStateSharedBuildingSlots MsgAddExtraStateSharedBuildingSlotsVar)
-        ]
+handlersNumericIcons = Tr.fromList []
 
 -- | Handlers for statements pertaining to modifiers
 handlersModifiers :: Monad m => Trie (StatementHandler m)
@@ -540,7 +530,7 @@ handlersCompound = Tr.fromList
 -- | Handlers for simple statements where RHS is a localizable atom
 handlersLocRhs :: Monad m => Trie (StatementHandler m)
 handlersLocRhs = Tr.fromList
-        [("has_decision"          , withLocAtomKey MsgHasDecision)
+        [("has_decision"          , tabledLocAndId)
         ,("has_power_balance"     , withLocAtomCompound MsgHasPowerBalance)
         ,("is_in_tech_sharing_group" , tabledLocAtom' (<> "_name"))
         ,("remove_from_tech_sharing_group" , tabledLocAtom' (<> "_name"))
@@ -562,9 +552,7 @@ handlersLocRhs = Tr.fromList
 
 -- | Handlers for statements whose RHS is a state ID
 handlersState :: Monad m => Trie (StatementHandler m)
-handlersState = Tr.fromList
-        [("is_on_same_continent_as" , withState MsgIsOnSameContinentAs)
-        ]
+handlersState = Tr.fromList []
 
 -- | Simple statements whose RHS should be presented as is, in typewriter face
 --   or just need the RHS unmodified
@@ -621,7 +609,6 @@ handlersTextValue = Tr.fromList
         ,("add_days_mission_timeout"    , textValueKey "mission" "days" MsgAddDaysMissionTimeout MsgAddDaysMissionTimeoutVar)
         ,("core_compliance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreComplianceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("core_resistance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistanceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
-        ,("modify_tech_sharing_bonus"   , textValue "id" "bonus" MsgModifyTechSharingBonus MsgModifyTechSharingBonusVar tryLocMaybe) --icon ignored
         ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
         ,("set_province_name"           , setProvinceName)
         ,("set_victory_points"          , victoryPoints MsgSetVictoryPoints MsgSetVictoryPointsVar)
@@ -633,10 +620,8 @@ handlersTextValue = Tr.fromList
         ,("modify_state_flag"           , withNonlocTextValue "flag" "value" MsgStateFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("has_collaboration"           , tabledTextValueCompare "target" "value" "more than" "less than" MsgHasCollaborationVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("casualties_inflicted_by"     , tabledTextValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedByVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
-        ,("war_length_with"             , textValueCompare "tag" "months" "more than" "less than" MsgWarLengthWith MsgWarLengthWithVar flagNoIcon)
         ,("non_damaged_building_level"  , tabledTextValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevelVar tryLocAndIcon SlotName buildingIcon)
         ,("power_balance_weekly_change" , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceWeeklyChange MsgPowerBalanceWeeklyChangeVar tryLocMaybe)
-        ,("has_scientist_level"         , textValueCompare "specialization" "level" "more than" "less than" MsgHasScientistLevel MsgHasScientistLevelVar tryLocMaybe)
         ,("destroy_ships"               , textValue "type" "count" MsgDestroyShips MsgDestroyShipsVar tryLocAndIcon)
         ,("set_political_party"         , textValue "ideology" "popularity" MsgSetPoliticalParty MsgSetPoliticalPartyVar partyIconLoc)
         ,("modify_unit_leader_flag"     , withNonlocTextValue "flag" "value" MsgUnitLeaderFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
@@ -671,7 +656,6 @@ handlersSpecialComplex = Tr.fromList
         ,("remove_relation_modifier"     , relationModifier MsgRemoveRelationModifier False)
         ,("has_relation_modifier"        , relationModifier MsgHasRelationModifier False)
         ,("amount_taken_ideas"           , amountTakenIdeas)
-        ,("gain_xp"                      , gainXp)
         ,("has_resources_in_country"     , hasResourcesInCountry)
         ,("has_resources_in_collection"  , hasResourcesInCollection)
         ,("has_resources_rights"         , hasResourcesRights)
@@ -880,7 +864,7 @@ handlersMisc = Tr.fromList
         ,("diplomatic_relation" , diplomaticRelation)
         ,("give_resource_rights" , giveResourceRights)
         ,("has_character"       , tabledCharacter)
-        ,("retire_character"    , withCharacter MsgRetireCharacter)
+        ,("retire_character"    , tabledCharacter)
         ,("has_dlc"             , hasDlc)
         ,("region"              , withRegion)
         ,("send_equipment"      , sendEquipment)

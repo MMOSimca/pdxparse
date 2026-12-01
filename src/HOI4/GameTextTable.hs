@@ -154,6 +154,10 @@ data Pick
     | ByNumber Slot [(Double, Sentence)] Sentence
         -- ^ By the number the slot holds: one research slot, but any
         -- other number of research slots. The last for any other number.
+    | BySign Slot Sentence Sentence
+        -- ^ By whether the number in the slot adds or takes away: the first
+        -- sentence for a gain and the second for a loss, where the game has a
+        -- key for each and writes the number without its sign in both.
     | ByKnown Slot Pick Pick
         -- ^ By whether there is a value for the slot: the first pick where
         -- there is, and the second, which does without it, where there is not.
@@ -1260,9 +1264,86 @@ gameTextTable = HM.fromList
                     , "Has at most $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile.")
                 ("TRIGGER_STOCKPILE_RATIO_LESS_THAN", "Has less than $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile."
                     , "Has at least $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile."))
+      -- Simple statements the game has words for.
+      -- A province with no name of its own is written "province (123)", which
+      -- the game's "province" after it would say twice.
+    , ("controls_province", entry $ polar
+            (override "TRIGGER_CONTROLS_PROVINCE" [("PROVINCE", SlotName)] Corrected
+                { gameSays = "Controls $PROVINCE|H$ province", weSay = "Controls $PROVINCE|H$" })
+            (override "TRIGGER_NOT_CONTROLS_PROVINCE" [("PROVINCE", SlotName)] Corrected
+                { gameSays = "Does not control $PROVINCE|H$ province", weSay = "Does not control $PROVINCE|H$" }))
+    , ("reset_province_name", entry $ effect "EFFECT_RESET_PROVINCE_NAME" named)
+    , ("has_decision", entry $ namedBy "DECISION" "TRIGGER_HAS_DECISION" "TRIGGER_HAS_NOT_DECISION")
+    , ("add_threat", readAs ReadNumber $ Plain (BySign SlotNumber
+            (tension (sentence "EFFECT_ADD_THREAT" [("THREAT", SlotNumber)]))
+            (tension (sentence "EFFECT_REMOVE_THREAT" [("THREAT", SlotNumber)]))))
+    , ("add_extra_state_shared_building_slots",
+            readAs (ReadNumberOrVar (MsgAddExtraStateSharedBuildingSlotsVar "{{icon|building slot|1}}")) $ Plain (BySign SlotNumber
+                (slots (sentence "EFFECT_ADD_EXTRA_STATE_SHARED_BUILDING_SLOTS" [("COUNT", SlotNumber)]))
+                (slots (sentence "EFFECT_REMOVE_EXTRA_STATE_SHARED_BUILDING_SLOTS" [("COUNT", SlotNumber)]))))
+    , ("set_unit_organization", readAs ReadNumber $ effect "EFFECT_SET_UNIT_ORGANIZATION" [("VAL", SlotNumber)])
+    , ("gain_xp", readAs ReadNumber $ effect "EFFECT_GAIN_XP" [("VALUE", SlotNumber)])
+    , ("modify_tech_sharing_bonus", readAs (ReadBlock Nothing [Field "id" FieldName, Field "bonus" FieldNumber]) $
+            effect "EFFECT_MODIFY_COUNTRY_TECH_SHARING_BONUS" [("BONUS", SlotField "bonus"), ("GROUPNAME", SlotField "id")])
+    , ("difficulty", readAs ReadCompared $ share [("DIFFICULTY", SlotNumber)]
+            ("TRIGGER_DIFFICULTY_HIGHER", "Difficulty is higher than $DIFFICULTY|H$", "Difficulty is at most $DIFFICULTY|H$")
+            ("TRIGGER_DIFFICULTY_LOWER", "Difficulty is lower than $DIFFICULTY|H$", "Difficulty is at least $DIFFICULTY|H$"))
+      -- The game has no words for a war no longer than a number of months.
+    , ("war_length_with", readAs (ReadBlock Nothing [Field "tag" FieldCountry, Field "months" FieldCompared]) $
+            Counted (SlotField "months")
+                (Just (Fixed (sentence "TRIGGER_HAS_WAR_LENGTH_WITH_MORE_THAN" atWarFor)))
+                (Just (Fixed (sentence "TRIGGER_HAS_WAR_LENGTH_WITH_LESS_THAN" atWarFor)))
+                (Just (Fixed (sentence "TRIGGER_HAS_WAR_LENGTH_WITH_MORE_THAN" atWarFor)))
+                (Just (Fixed (override "TRIGGER_HAS_WAR_LENGTH_WITH_LESS_THAN" atWarFor Corrected
+                    { gameSays = "Has been at war with $COUNTRY2|H$ shorter than $VALUE|H$ months"
+                    , weSay = "Has been at war with $COUNTRY2|H$ for at most $VALUE|H$ months" })))
+                Nothing)
+      -- The game's words for these name a faction or a leader the statement
+      -- does not: whichever the country it stands in is in, or is.
+    , ("dismantle_faction", entry $ Plain (Fixed (override "EFFECT_DISMANTLE_FACTION" [] Corrected
+            { gameSays = "Remove $NAME|Y$ Faction.", weSay = "Remove the faction" })))
+    , ("set_faction_leader", readAs ReadAlways $ Plain (Fixed (override "EFFECT_SET_FACTION_LEADER" [] Corrected
+            { gameSays = "Set as leader of $NAME|Y$ Faction.", weSay = "Set as leader of the faction" })))
+    , ("retire", entry $ Plain (Fixed (override "EFFECT_RETIRE_COUNTRY_LEADER" [] Corrected
+            { gameSays = "$NAME|Y$ retires.", weSay = "Retires" })))
+    , ("retire_character", entry $ Plain (ByKnown SlotScopeCountry
+            (Fixed (sentence "EFFECT_RETIRE_CHARACTER" [("NAME", SlotName), ("COUNTRY", SlotScopeCountry)]))
+            (Fixed (override "EFFECT_RETIRE_CHARACTER" named Corrected
+                { gameSays = "Retire $NAME|H$ from $COUNTRY|Y$", weSay = "Retire $NAME|H$" }))))
+      -- Simple statements the game has no words for, or none that say as much.
+    , ("leave_faction", entry $ Plain (Fixed (ours "Leave faction" [])))
+    , ("teleport_railway_guns_to_deploy_province", entry $ Plain (Fixed
+            (ours "Teleport the railway guns to the province they are deployed to" [])))
+    , ("is_on_same_continent_as", readAs ReadState $ polar
+            (ours "Is on the same continent as $STATE$" [("STATE", SlotState)])
+            (ours "Is ''not'' on the same continent as $STATE$" [("STATE", SlotState)]))
+    , ("add_faction_influence_ratio", readAs (ReadNumberOrVar MsgAddFactionInfluenceRatioVar) $ Plain (Fixed
+            (ours "Add $VAL|+=%0$ '''Faction Influence''' for our country in our faction" [("VAL", SlotNumber)])))
+    , ("faction_influence_ratio", readAs ReadCompared $ oursCompared value
+            "Holds more than $VALUE|H%0$ of the faction's influence" "Holds less than $VALUE|H%0$ of the faction's influence"
+            "Holds at least $VALUE|H%0$ of the faction's influence" "Holds at most $VALUE|H%0$ of the faction's influence")
+    , ("casualties_k", readAs ReadCompared $ oursCompared value
+            "Has suffered more than $VALUE|H$ thousand casualties in its wars" "Has suffered fewer than $VALUE|H$ thousand casualties in its wars"
+            "Has suffered at least $VALUE|H$ thousand casualties in its wars" "Has suffered at most $VALUE|H$ thousand casualties in its wars")
+    , ("num_of_civilian_factories_available_for_projects", readAs ReadCompared $ oursCompared value
+            "Has more than $VALUE|H$ {{icon|Cic|1}} that can be used for projects" "Has less than $VALUE|H$ {{icon|Cic|1}} that can be used for projects"
+            "Has at least $VALUE|H$ {{icon|Cic|1}} that can be used for projects" "Has at most $VALUE|H$ {{icon|Cic|1}} that can be used for projects")
+    , ("has_scientist_level", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "level" FieldCompared]) $
+            Counted (SlotField "level")
+                (Just (Fixed (ofLevel "more than"))) (Just (Fixed (ofLevel "less than")))
+                (Just (Fixed (ofLevel "at least"))) (Just (Fixed (ofLevel "at most"))) (Just (Fixed (ofLevel "exactly"))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        tension s = s { sIcons = [("World Tension", "world tension")] }
+        slots s = s { sIcons = [("Building Slots", "building slot")] }
+        atWarFor = [("COUNTRY2", SlotField "tag"), ("VALUE", SlotField "months")]
+        ofLevel how = ours ("Is a scientist of " <> how <> " level '''$LEVEL$''' in ''$NAME$''")
+            [("LEVEL", SlotField "level"), ("NAME", SlotField "specialization")]
+        -- A number compared in words of ours, one sentence for each way.
+        oursCompared binds more less atLeast atMost = Compare
+            { wMore = Fixed (ours more binds), wLess = Fixed (ours less binds)
+            , wAtLeast = Just (Fixed (ours atLeast binds)), wAtMost = Just (Fixed (ours atMost binds)) }
         value = [("VALUE", SlotNumber)]
         comparedTo key = sentence key [("VALUE", SlotField "ratio"), ("COUNTRY2", SlotField "tag")]
         -- A share compared: each way's key, its text in the game, and our words
@@ -1429,6 +1510,7 @@ pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
 pickSentences (ByTarget alts other) = map snd alts ++ [other]
 pickSentences (ByNumber _ alts other) = map snd alts ++ [other]
 pickSentences (ByKnown _ known other) = pickSentences known ++ pickSentences other
+pickSentences (BySign _ gain loss) = [gain, loss]
 
 -- | Every sentence a wording can come to.
 wordingSentences :: Wording -> [Sentence]

@@ -38,6 +38,8 @@ module HOI4.Handlers.Generic (
     ,   tabledTextAtom
     ,   tabledCompare
     ,   tabledCompared
+    ,   tabledProvince
+    ,   tabledUnlessNo
     ,   numericIcon
     ,   numericIconLoc
     ,   tabledIconLoc
@@ -159,6 +161,22 @@ tabledBlock _ _ stmt = preStatement stmt
 -- it is no constant's.
 constantOr :: Monad m => Text -> PPT m LocArg
 constantOr name = maybe (LocWiki (typewriterText name)) LocNum <$> constantValue name
+
+-- | As 'withProvince', for a statement the game-text table words.
+tabledProvince :: Monad m => StatementHandler m
+tabledProvince stmt@[pdx| %_ = !provid |] = do
+    shown <- getProvinceLoc provid
+    ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
+tabledProvince stmt = preStatement stmt
+
+-- | As 'rhsYesOrScope', for a statement the game-text table words: it says the
+-- same whatever it is written with, a scope as well as @yes@, and nothing at
+-- all written @no@.
+tabledUnlessNo :: Monad m => StatementHandler m
+tabledUnlessNo stmt@[pdx| %_ = ?rhs |]
+    | T.toLower rhs /= "no" = ownOrScript stmt (facts []) Nothing
+    | otherwise = return []
+tabledUnlessNo stmt = preStatement stmt
 
 -- | Handler for a statement that compares a number, or a variable holding one,
 -- which the game-text table words whichever way it is compared.

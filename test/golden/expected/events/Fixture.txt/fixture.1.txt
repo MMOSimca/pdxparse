@@ -23,6 +23,16 @@
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
+* Does not control province (12)
+* Has selected ''“Drain the Marsh”''<!--fixture_drain_marsh-->
+* Difficulty is higher than '''1'''
+* Difficulty is at most '''1'''
+* Has been at war with {{flag|France}}<!-- FRA --> for at least '''3''' months
+* Has been at war with {{flag|France}}<!-- FRA --> for at most '''3''' months
+* Is on the same continent as {{state|2}}
+* Holds more than '''50%''' of the faction's influence
+* Has suffered at most '''100''' thousand casualties in its wars
+* Is a scientist of more than level '''0''' in ''Fixture Rule''
 * Estimated army strength ratio of '''150%''' or more compared to {{flag|France}}<!-- FRA -->
 * Estimated army strength ratio of '''80%''' or less compared to {{flag|France}}<!-- FRA -->
 * Estimated army strength ratio of exactly '''100%''' compared to {{flag|France}}<!-- FRA -->
@@ -99,6 +109,14 @@
 * Gain breakthrough points: '''Fixture Rule''': {{green|1}}
 * Gain breakthrough progress: Every specialization: {{green|10.00%}}
 * Will be injured for '''30''' day(s)
+* {{icon|world tension|1}} is increased by {{red|5.0}}
+* {{icon|world tension|1}} is decreased by {{green|2.0}}
+* {{state|1}}: Remove {{red|1}} {{icon|building slot|1}}
+* Gain '''3''' experience
+* Remove the faction
+* Leave faction
+* Retire '''Fixture Rule'''
+* Add {{green|+5%}} '''Faction Influence''' for our country in our faction
 * Special project '''Fixture Rule''': Add '''10.00%''' progress to special project '''Fixture Rule'''
 * Add '''25.00%''' progress to the special project
 * The special project there loses {{red|5.00%}} progress

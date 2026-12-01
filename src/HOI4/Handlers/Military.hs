@@ -6,8 +6,7 @@ Handlers for the sizes of the armed forces, divisions and their
 templates, ships, aces, and what moves or damages units.
 -}
 module HOI4.Handlers.Military (
-        gainXp
-    ,   countryLockAllDivisionTemplate
+        countryLockAllDivisionTemplate
     ,   changeDivisionTemplate
     ,   damageUnits
     ,   numDivisionsInStates
@@ -54,10 +53,6 @@ import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preStatement, statedFr
 -- | Handler for @gain_xp@, which hands experience to whoever the surrounding
 -- scope is about. The trigger of the same name, which asks about a combat, is a
 -- block and is left to fall through.
-gainXp :: Monad m => StatementHandler m
-gainXp [pdx| %_ = !amt |] = msgToPP $ MsgGainXp amt
-gainXp stmt = preStatement stmt
-
 --------------------------------------------------------
 -- handlers for the country-wide division template locks --
 --------------------------------------------------------

@@ -128,8 +128,13 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
         weighing <- getInAIWeight
         case wanted negated weighing (gtWording e) of
             Nothing -> return Nothing
-            Just (pick, saysNot, said) -> do
-                mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick said pick
+            Just (pick, saysNot, signed) -> do
+                -- A loss is said by its own words, of the number without its sign.
+                let said = case pick of
+                        BySign slot _ _ | Just (LocNum n) <- lookup slot (fcValues signed), n < 0 ->
+                            signed { fcValues = (slot, LocNum (abs n)) : fcValues signed }
+                        _ -> signed
+                mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick signed pick
                 case mtext of
                     Just (key, text) | not (T.null text) -> do
                         let shape = fromMaybe (shapeOf text) (gtShape e <|> headingShape (gtWording e))
@@ -267,6 +272,9 @@ resolvePick fc (ByNumber slot alts other) =
     where
         numbered (LocNum n) = lookup n alts
         numbered _ = Nothing
+resolvePick fc (BySign slot gain loss) = return . Just $ case lookup slot (fcValues fc) of
+    Just (LocNum n) | n < 0 -> loss
+    _ -> gain
 resolvePick fc (ByKnown slot known other) =
     resolvePick fc (if isJust (lookup slot (fcValues fc)) then known else other)
 
