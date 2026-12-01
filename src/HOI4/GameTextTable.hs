@@ -145,8 +145,8 @@ data Pick
     | ByTarget [(Text, Sentence)] Sentence
         -- ^ By which optional field the statement was written with; the last
         -- where it was written with none of them.
-    | ByNumber [(Double, Sentence)] Sentence
-        -- ^ By the number the statement gives: one research slot, but any
+    | ByNumber Slot [(Double, Sentence)] Sentence
+        -- ^ By the number the slot holds: one research slot, but any
         -- other number of research slots. The last for any other number.
     | ByKnown Slot Pick Pick
         -- ^ By whether there is a value for the slot: the first pick where
@@ -245,7 +245,8 @@ data FieldKind
     | FieldRegion
         -- ^ A strategic region, by name.
     | FieldDays
-        -- ^ A number of days, written as the time it comes to.
+        -- ^ A number of days, written as the time it comes to. No days at
+        -- all is left as the number 0, for a pick to tell by ('ByNumber').
     | FieldFlag
         -- ^ A yes or no. Its slot is filled, with nothing, where it is yes,
         -- for a pick to tell by.
@@ -686,7 +687,7 @@ gameTextTable = HM.fromList
       -- place, and coloured by whether it is good news for the occupier; a
       -- share set written whole, with the percent sign the game puts on.
     , ("add_research_slot", readAs ReadNumber $ effect "EFFECT_ADD_RESEARCH_SLOT" [("COUNT", SlotNumber)])
-    , ("add_mio_size", readAs ReadNumber $ Plain (ByNumber
+    , ("add_mio_size", readAs ReadNumber $ Plain (ByNumber SlotNumber
             [(1, sentence "EFFECT_MIO_ADD_SIZE_SINGULAR" amount)]
             (sentence "EFFECT_MIO_ADD_SIZE_PLURAL" amount)))
     , ("add_compliance", readAs ReadNumber $ Plain (Fixed (override "EFFECT_ADD_COMPLIANCE" [("VALUE", SlotNumber)] Corrected
@@ -789,7 +790,7 @@ gameTextTable = HM.fromList
                 { gameSays = "researched technologies (Current: §Y[?num_researched_technologies]§!)"
                 , weSay = "researched technologies" })
             [])
-    , ("amount_research_slots", readAs (ReadComparison "more than" "less than" MsgAmountResearchSlotsVar) $ comparedIn $ \word -> ByNumber
+    , ("amount_research_slots", readAs (ReadComparison "more than" "less than" MsgAmountResearchSlotsVar) $ comparedIn $ \word -> ByNumber SlotNumber
             [(1, amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_SINGULAR") [] word)]
             (amountLine SlotNumber (label "TRIGGER_RESEARCH_SLOTS_PLURAL") [] word))
     , ("has_air_experience", readAs (ReadComparison "more than" "less than" MsgHasAirExperienceVar) $ experience "AIR_EXPERIENCE" [("Air Experience", "air exp")])
@@ -961,9 +962,11 @@ gameTextTable = HM.fromList
                     (Fixed (puppet ", ending its civil wars"))
                     (Fixed (puppet "")))))
       -- The game's line gives the date a truce runs to, which script does not.
+      -- A truce of no days ends the one there is.
     , ("set_truce", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "days" FieldDays]) $
             Plain (ByKnown (SlotField "days")
-                (Fixed (ours "Truce with $COUNTRY$ for '''$DAYS$'''" [("COUNTRY", SlotField "target"), ("DAYS", SlotField "days")]))
+                (ByNumber (SlotField "days") [(0, ours "End the truce with $COUNTRY$" [("COUNTRY", SlotField "target")])]
+                    (ours "Truce with $COUNTRY$ for '''$DAYS$'''" [("COUNTRY", SlotField "target"), ("DAYS", SlotField "days")]))
                 (Fixed (ours "Truce with $COUNTRY$" [("COUNTRY", SlotField "target")]))))
     , ("set_nationality", readAs (ReadBlock (Just "target_country") [Field "target_country" FieldCountry, Field "character" FieldName]) $
             Plain (ByKnown (SlotField "character")
@@ -1117,7 +1120,7 @@ pickSentences (Fixed s) = [s]
 pickSentences (ByScope alts other) = map snd alts ++ catMaybes [other]
 pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
 pickSentences (ByTarget alts other) = map snd alts ++ [other]
-pickSentences (ByNumber alts other) = map snd alts ++ [other]
+pickSentences (ByNumber _ alts other) = map snd alts ++ [other]
 pickSentences (ByKnown _ known other) = pickSentences known ++ pickSentences other
 
 -- | Every sentence a wording can come to.

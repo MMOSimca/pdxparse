@@ -162,7 +162,9 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
     (FieldRegion, [pdx| %_ = !regionid |]) -> Just . LocText <$> getRegionLoc regionid
     (FieldRegion, [pdx| %_ = ?var |]) -> return (Just (LocWiki (typewriterText var)))
-    (FieldDays, [pdx| %_ = !n |]) -> return (Just (LocText (formatDays n)))
+    (FieldDays, [pdx| %_ = !n |])
+        | n <= 0 -> return (Just (LocNum 0))
+        | otherwise -> return (Just (LocText (formatDays n)))
     (FieldDays, [pdx| %_ = $vartag:$var |]) -> return (Just (LocWiki (typewriterText (vartag <> ":" <> var))))
     (FieldDays, [pdx| %_ = $var |]) -> return (Just (LocWiki (typewriterText var)))
     (FieldNumber, [pdx| %_ = !n |]) -> return (Just (LocNum n))

@@ -214,8 +214,8 @@ resolvePick fc (ByIdeaSlot alts other) =
     return . Just $ fromMaybe other (lookupNamed (fcIdeaSlot fc) alts)
 resolvePick fc (ByTarget alts other) =
     return . Just $ fromMaybe other (lookupNamed (fcTarget fc) alts)
-resolvePick fc (ByNumber alts other) =
-    return . Just $ fromMaybe other (numbered =<< lookup SlotNumber (fcValues fc))
+resolvePick fc (ByNumber slot alts other) =
+    return . Just $ fromMaybe other (numbered =<< lookup slot (fcValues fc))
     where
         numbered (LocNum n) = lookup n alts
         numbered _ = Nothing

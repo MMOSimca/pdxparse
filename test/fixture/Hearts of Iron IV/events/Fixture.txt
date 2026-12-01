@@ -89,6 +89,7 @@ country_event = {
 		puppet = { target = FRA end_civil_wars = no }
 		puppet = { target = FRA end_wars = no end_civil_wars = no }
 		set_truce = { target = FRA days = 400 }
+		set_truce = { target = FRA days = 0 }
 		set_nationality = { target_country = FRA character = fixture_law }
 		set_nationality = FRA
 		transfer_ship = { type = fixture_law target = FRA prefer_name = "Fixture Queen" exclude_refitting = yes }

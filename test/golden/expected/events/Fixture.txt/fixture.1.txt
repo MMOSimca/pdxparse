@@ -62,6 +62,7 @@
 * {{flag|France}}<!-- FRA --> becomes a puppet of the current scope, ending its wars
 * {{flag|France}}<!-- FRA --> becomes a puppet of the current scope
 * Truce with {{flag|France}}<!-- FRA --> for '''1 year and 35 days'''
+* End the truce with {{flag|France}}<!-- FRA -->
 * Set nationality of ''“Fixture Rule”'' to {{flag|France}}<!-- FRA -->
 * Set nationality to {{flag|France}}<!-- FRA -->
 * Transfer a Fixture Rule, by preference ''Fixture Queen'', to {{flag|France}}<!-- FRA -->
