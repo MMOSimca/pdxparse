@@ -14,7 +14,6 @@ module HOI4.Handlers.Diplomacy (
     ,   declareWarOn
     ,   annexCountry
     ,   addToWar
-    ,   hasWarGoalAgainst
     ,   diplomaticRelation
     ,   startBorderWar
     ,   cancelBorderWar
@@ -22,7 +21,6 @@ module HOI4.Handlers.Diplomacy (
     ,   setBorderWarData
     ,   createFactionFromTemplate
     ,   setTruce
-    ,   whitePeace
     ,   puppetCountry
     ,   relationModifier
     ,   addRelationRuleOverride
@@ -55,7 +53,7 @@ import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, statedFrom, tooltipText, underLast)
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
-import HOI4.Handlers.Generic (textAtom, withFlag)
+import HOI4.Handlers.Generic (withFlag)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
 
@@ -331,17 +329,6 @@ foldCompound "addToWar" "AddToWar" "atw"
         return $ MsgAddToWar ally enemy reason
     |]
 
-hasWarGoalAgainst :: forall m. Monad m => StatementHandler m
-hasWarGoalAgainst stmt@[pdx| %_ = $txt |] = withFlag MsgHasWargoalAgainst stmt
--- A war goal of no named type is only the country it is held against, which is
--- what the trigger's plain form says of it.
-hasWarGoalAgainst stmt@[pdx| %_ = @scr |] = case extractStmt (matchLhsText "type") scr of
-    (Just _, _) -> textAtom "target" "type" MsgHasWargoalAgainstType (fmap Just . flagText (Just HOI4Country)) stmt
-    _ -> case extractStmt (matchLhsText "target") scr of
-        (Just target, _) -> withFlag MsgHasWargoalAgainst target
-        _ -> preStatement stmt
-hasWarGoalAgainst stmt = preStatement stmt
-
 -------------------------------------
 -- Handler for diplomatic_relation --
 -------------------------------------
@@ -554,19 +541,6 @@ setTruce stmt@[pdx| %_ = @scr |] =
         addLine (t, d) [pdx| days = !n |] = (t, Just n)
         addLine acc stmt = warn (UnknownSection "set_truce" stmt) acc
 setTruce stmt = preStatement stmt
-
-----------------------------
--- Handler for white_peace --
-----------------------------
--- | Handler for @white_peace@, which ends the war between the two countries with
--- neither taking anything. The other side is named bare, or given as @tag@
--- inside a block where a @message@ may name the event that tells it so.
-whitePeace :: forall m. Monad m => StatementHandler m
-whitePeace stmt@[pdx| %_ = @scr |] =
-    case [inner | inner@[pdx| tag = %_ |] <- scr] of
-        (tagstmt : _) -> withFlag MsgMakeWhitePeace tagstmt
-        [] -> preStatement stmt
-whitePeace stmt = withFlag MsgMakeWhitePeace stmt
 
 -----------------------
 -- Handler for puppet --

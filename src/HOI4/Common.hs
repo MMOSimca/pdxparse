@@ -265,6 +265,7 @@ readerHandler reader = case reader of
     ReadStat icon key msgvar -> Just (tabledIconLoc icon key msgvar)
     ReadFocus -> Just tabledFocus
     ReadIdea -> Just tabledIdeas
+    ReadBlock bare fields -> Just (tabledBlock bare fields)
     ReadHandler -> Nothing
 
 -- | Check that the game-text table and the handler tables here name each
@@ -648,9 +649,6 @@ handlersTextValue = Tr.fromList
         ,("non_damaged_building_level"  , tabledTextValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevelVar tryLocAndIcon SlotName buildingIcon)
         ,("power_balance_weekly_change" , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceWeeklyChange MsgPowerBalanceWeeklyChangeVar tryLocMaybe)
         ,("has_scientist_level"         , textValueCompare "specialization" "level" "more than" "less than" MsgHasScientistLevel MsgHasScientistLevelVar tryLocMaybe)
-        ,("add_scientist_level"         , textValue "specialization" "level" MsgAddScientistLevel MsgAddScientistLevelVar tryLocMaybe)
-        ,("add_faction_goal_slot"       , textValue "category" "value" MsgAddFactionGoalSlot MsgAddFactionGoalSlotVar tryLocMaybe)
-        ,("become_exiled_in"            , textValue "target" "legitimacy" MsgBecomeExiledIn MsgBecomeExiledInVar flagNoIcon)
         ,("destroy_ships"               , textValue "type" "count" MsgDestroyShips MsgDestroyShipsVar tryLocAndIcon)
         ,("set_political_party"         , textValue "ideology" "popularity" MsgSetPoliticalParty MsgSetPoliticalPartyVar partyIconLoc)
         ,("modify_unit_leader_flag"     , withNonlocTextValue "flag" "value" MsgUnitLeaderFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
@@ -660,8 +658,6 @@ handlersTextValue = Tr.fromList
 handlersTextAtom :: Monad m => Trie (StatementHandler m)
 handlersTextAtom = Tr.fromList
         [("has_game_rule"               , tabledTextAtom "rule" "option" tryLoc)
-        ,("is_power_balance_side_active" , textAtom "id" "side" MsgIsPowerBalanceSideActive tryLoc)
-        ,("has_core_occupation_modifier" , textAtom "occupied_country_tag" "modifier" MsgHasCoreOccupationModifier flagMaybeText)
         ]
 
 -- | Handlers for special complex statements
@@ -744,7 +740,6 @@ handlersSpecialComplex = Tr.fromList
         ,("finalize_border_war"          , finalizeBorderWar)
         ,("set_border_war_data"          , setBorderWarData)
         ,("teleport_armies"              , teleportArmies)
-        ,("transfer_navy"                , transferNavy)
         ,("add_equipment_bonus"          , addEquipmentBonus)
         ,("ships_in_area"                , shipsIn "area" getRegionLoc MsgShipsInArea)
         ,("ships_in_state_ports"         , shipsIn "state" getStateLoc MsgShipsInStatePorts)
@@ -767,7 +762,6 @@ handlersSpecialComplex = Tr.fromList
         ,("create_faction_from_template" , createFactionFromTemplate)
         ,("remove_country_leader_role"   , removeCountryLeaderRole)
         ,("set_truce"                    , setTruce)
-        ,("white_peace"                  , whitePeace)
         ,("puppet"                       , puppetCountry)
         ,("set_power_balance"            , setPowerBalance)
         ,("get_highest_scored_country"   , getHighestScoredCountry)
@@ -923,7 +917,6 @@ handlersMisc = Tr.fromList
         ,("has_character"       , tabledCharacter)
         ,("retire_character"    , withCharacter MsgRetireCharacter)
         ,("has_dlc"             , hasDlc)
-        ,("has_wargoal_against" , hasWarGoalAgainst)
         ,("region"              , withRegion)
         ,("send_equipment"      , sendEquipment)
         ,("set_capital"         , setCapital MsgSetCapital)

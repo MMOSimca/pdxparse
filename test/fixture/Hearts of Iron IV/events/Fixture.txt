@@ -23,6 +23,9 @@ country_event = {
 		is_debug = no
 		NOT = { has_border_war_with = FRA }
 		occupation_law = fixture_law
+		has_wargoal_against = FRA
+		NOT = { has_wargoal_against = { target = FRA type = annex_everything } }
+		has_core_occupation_modifier = { occupied_country_tag = FRA modifier = fixture_law }
 		has_country_leader_with_trait = fixture_trait
 		has_opinion_modifier = fixture_mod
 		NOT = { has_variable = fixture_counter }
@@ -74,6 +77,10 @@ country_event = {
 		drop_cosmetic_tag = yes
 		random_select_amount = 3
 		set_grand_doctrine = fixture_doctrine
+		white_peace = { tag = FRA message = fixture.2 }
+		transfer_navy = { target = FRA is_government_in_exile = yes }
+		become_exiled_in = { target = FRA legitimacy = 50 }
+		add_scientist_level = { level = 2 specialization = fixture_law }
 		clear_variable = fixture_counter
 		add_to_tech_sharing_group = fixture_group
 		kill_ideology_leader = fascism

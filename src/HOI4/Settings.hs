@@ -37,8 +37,8 @@ import HOI4.GameL10n (getGameL10nRaw)
 import HOI4.Types -- everything
 import HOI4.Localization
 import HOI4.GameTextCitations (Citation (..), Relation (..), citations)
-import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..)
-                          , composedText, gameTextTable, ideaSlots, placeholderNames, wordingSentences)
+import HOI4.GameTextTable ( GameTextEntry (..), Sentence (..), Override (..), Reader (..), Field (..), Slot (..)
+                          , allBinds, composedText, gameTextTable, ideaSlots, placeholderNames, wordingSentences)
 import HOI4.WikiTables (tagAliases, buildingIconTable)
 import Yaml (LocEntry (..))
 
@@ -369,8 +369,17 @@ checkBuildingIcons blds = do
 -- own for and the table leaves out.
 checkGameText :: Monad m => HashMap Text HOI4Idea -> HashMap Text HOI4Advisor -> PPT m ()
 checkGameText ideas advisors = do
-    forM_ (HM.toList gameTextTable) $ \(stmt, e) ->
+    forM_ (HM.toList gameTextTable) $ \(stmt, e) -> do
         forM_ (wordingSentences (gtWording e)) (checkSentence stmt)
+        -- A sentence filled from a field of the statement's block wants the
+        -- entry to read that field.
+        let fields = case gtReader e of
+                ReadBlock mbare fs -> (map fName fs, mbare)
+                _ -> ([], Nothing)
+            wanted = [ name | s <- wordingSentences (gtWording e), (_, SlotField name) <- allBinds s ]
+                ++ maybe [] return (snd fields)
+        forM_ wanted $ \name -> unless (name `elem` fst fields) $
+            warnM (MissingEntry entryTable (stmt <> ": no field " <> name <> " among those it reads"))
     -- The game words having an idea by the category it is filed under, or the
     -- slot an advisor fills. One the table does not list is written with the
     -- words for any other, which is only right where the game has none.

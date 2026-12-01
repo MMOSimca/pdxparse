@@ -24,7 +24,6 @@ module HOI4.Handlers.Military (
     ,   divisionsInState
     ,   deleteUnits
     ,   teleportArmies
-    ,   transferNavy
     ,   shipsIn
     ,   navalStrengthComparison
     ,   setDivisionTemplateLock
@@ -502,21 +501,6 @@ teleportArmies [pdx| %_ = @scr |] = do
     script_pp'd <- ppMany rest
     return [Line header script_pp'd]
 teleportArmies stmt = preStatement stmt
-
--------------------------------------
--- handler for transfer_navy       --
--------------------------------------
-
-transferNavy :: Monad m => StatementHandler m
-transferNavy stmt@[pdx| %_ = @scr |] = do
-    let (mtarget, rest) = extractStmt (matchLhsText "target") scr
-        exile = not (null [() | [pdx| is_government_in_exile = yes |] <- rest])
-    case mtarget of
-        Just [pdx| %_ = $tag |] -> do
-            who <- flagText (Just HOI4Country) tag
-            msgToPP $ MsgTransferNavy who exile
-        _ -> preStatement stmt
-transferNavy stmt = preStatement stmt
 
 -------------------------------------------------------
 -- handler for ships_in_area and ships_in_state_ports --

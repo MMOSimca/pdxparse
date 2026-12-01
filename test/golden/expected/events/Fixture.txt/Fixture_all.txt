@@ -24,6 +24,9 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * The game is not running in debug mode
 * Does ''not'' have border war with {{flag|France}}<!-- FRA -->
 * Current Occupation Law is '''Fixture Rule'''
+* Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
+* Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
+* Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * Has leader with the trait ''“fixture_trait”''
 * Has opinion modifier {{opinion|fixture_mod|0}}
 * Does ''not'' have variable <tt>fixture_<wbr>counter</tt>
@@ -52,6 +55,10 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Remove cosmetic tag
 * Only '''3''' of them, picked at random
 * Activate the Grand Doctrine '''Fixture Warfare'''
+* White peace with {{flag|France}}<!-- FRA -->
+* Transfer the entire navy to {{flag|France}}<!-- FRA --> as a government in exile
+* Becomes a '''Government in Exile''' in {{flag|France}}<!-- FRA --> with '''50''' legitimacy
+* Gain '''+2''' scientist levels in ''Fixture Rule''
 * Clear variable <tt>fixture_<wbr>counter</tt>
 * Add to the technology sharing group ''“fixture_group_name”''
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place

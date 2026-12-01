@@ -29,6 +29,7 @@ module HOI4.Handlers.Generic (
     ,   withFlagOrBool
     ,   tabledLocAtom'
     ,   tabledLocAtom
+    ,   tabledBlock
     ,   tabledState
     ,   tabledFlag
     ,   tabledBool
@@ -75,7 +76,7 @@ import QQ -- everything
 import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
-import HOI4.GameTextTable (Slot (..))
+import HOI4.GameTextTable (Field (..), FieldKind (..), Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
@@ -111,6 +112,56 @@ locAtom mmsg xform stmt@[pdx| %_ = ?key |] = do
     loc <- getGameL10n (xform key)
     ownOrScript stmt (facts [(SlotName, LocText loc)]) (($ loc) <$> mmsg)
 locAtom _ _ stmt = preStatement stmt
+
+-- | Handler for a statement written as a block of fields, which the game-text
+-- table words in every form: each field's value is written the way its kind
+-- says and fills the slot of the field's name. A value written bare, with no
+-- block round it, is the one field such a value stands for, where the
+-- statement has one.
+--
+-- A field the entry does not know of is noted and otherwise passed over. A
+-- field whose value cannot be read as its kind leaves the statement written as
+-- script, as does a sentence that wants a field the script left out.
+tabledBlock :: forall m. Monad m => Maybe Text -> [Field] -> StatementHandler m
+tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
+    read'd <- mapM readField scr
+    case sequence read'd of
+        Just values -> ownOrScript stmt (facts (concat values)) Nothing
+        Nothing -> preStatement stmt
+    where
+        readField :: GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
+        readField inner = case [ f | f <- fields, matchLhsText (fName f) inner ] of
+            f : _ -> fieldValue f inner
+            [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
+tabledBlock (Just bare) fields stmt
+    | f : _ <- [ f | f <- fields, fName f == bare ] = do
+        mvalues <- fieldValue f stmt
+        case mvalues of
+            Just values -> ownOrScript stmt (facts values) Nothing
+            Nothing -> preStatement stmt
+tabledBlock _ _ stmt = preStatement stmt
+
+-- What a field's value fills its slot with, where it reads as the field's kind.
+fieldValue :: Monad m => Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
+fieldValue (Field _ FieldUnsaid) _ = return (Just [])
+fieldValue (Field _ FieldFlag) [pdx| %_ = ?yn |]
+    | T.toLower yn == "no" = return (Just [])
+fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <$> case (kind, stmt) of
+    (FieldCountry, [pdx| %_ = $vartag:$var |]) -> fmap LocWiki <$> eflag (Just HOI4Country) (Right (vartag, var))
+    (FieldCountry, [pdx| %_ = ?who |]) -> do
+        whoflag <- flagText (Just HOI4Country) who
+        return (Just (LocWiki (whoflag <> "<!-- " <> who <> " -->")))
+    (FieldState, [pdx| %_ = $vartag:$var |]) -> fmap LocWiki <$> eGetState (Right (vartag, var))
+    (FieldState, [pdx| %_ = !stateid |]) -> Just . LocWiki <$> getStateLoc stateid
+    (FieldState, [pdx| %_ = $var |]) -> fmap LocWiki <$> eGetState (Left var)
+    (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
+    (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
+    (FieldNumber, [pdx| %_ = !n |]) -> return (Just (LocNum n))
+    (FieldNumber, [pdx| %_ = $vartag:$var |]) -> return (Just (LocWiki (typewriterText (vartag <> ":" <> var))))
+    (FieldNumber, [pdx| %_ = $var |]) -> return (Just (LocWiki (typewriterText var)))
+    (FieldFlag, [pdx| %_ = ?yn |])
+        | T.toLower yn == "yes" -> return (Just (LocText ""))
+    _ -> return Nothing
 
 -- | As 'withLocAtom', localizing the @_name@ key of the atom given.
 withLocAtomName :: Monad m =>

@@ -338,7 +338,6 @@ data ScriptMessage
     -- simpleflag/WithFlag messages
     | MsgPuppet {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgCountryIs {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgMakeWhitePeace {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     -- flagyesno messages
     | MsgCountryStartResistance {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgStartResistance {scriptMessageYn :: Bool}
@@ -610,7 +609,6 @@ data ScriptMessage
     | MsgSetPartyName {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgRemovePowerBalance {scriptMessageWhat :: Text}
     | MsgRemoveDynamicMod {scriptMessageWhat :: Text}
-    | MsgHasCoreOccupationModifier {scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgIsPowerBalanceInRange {scriptMessageWho :: Text, scriptMessageWhat :: Text, scriptMessageWhatKey :: Text, scriptMessageAtomKey :: Text, scriptMessageAmt :: Double}
     | MsgSendEquipment {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageYn :: Bool}
     | MsgSetPopularities
@@ -624,8 +622,6 @@ data ScriptMessage
     | MsgSetDynamicModifier
     | MsgModifyDynamicModifiers {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
     | MsgSetDynamicModifiers {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
-    | MsgHasWargoalAgainst {scriptMessageWhom :: Text,scriptMessageWhat :: Text}
-    | MsgHasWargoalAgainstType {scriptMessageWhom :: Text, scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgAddBuildingConstruction {scriptMessageYn :: Bool, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageProv :: Text}
     | MsgAddBuildingConstructionVar {scriptMessageYn :: Bool, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessageProv :: Text}
     | MsgConstructBuildingInRandomProvince {scriptMessageIcon :: Text, scriptMessageAmt :: Double}
@@ -710,7 +706,6 @@ data ScriptMessage
     | MsgBorderWarChangeState {scriptMessageYn :: Bool}
     | MsgDestroyShips {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgDestroyShipsVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
-    | MsgTransferNavy {scriptMessageWho :: Text, scriptMessageYn :: Bool}
     | MsgShipsInArea {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgShipsInStatePorts {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgAllClaimant
@@ -723,20 +718,13 @@ data ScriptMessage
     | MsgNumDivisionsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgDifficulty {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgDifficultyVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgAddFactionGoalSlot {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgAddFactionGoalSlotVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgWarLengthWith {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgWarLengthWithVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgNonDamagedBuildingLevelVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
-    | MsgBecomeExiledIn {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageAmt :: Double}
-    | MsgBecomeExiledInVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageAmtText :: Text}
     | MsgPowerBalanceWeeklyChange {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgPowerBalanceWeeklyChangeVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgHasScientistLevel {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgHasScientistLevelVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
-    | MsgAddScientistLevel {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgAddScientistLevelVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
-    | MsgIsPowerBalanceSideActive {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgRandomScientist
     | MsgEveryFactionMember
     | MsgAnyOtherCountryWithOriginalTagOf {scriptMessageWhat :: Text}
@@ -1875,12 +1863,6 @@ instance RenderMessage Script ScriptMessage where
                 , _who
                 , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
                ]
-        MsgMakeWhitePeace {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Make a white peace with "
-                , _whom
-                , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
-                ]
         -- flagyesno messages
         MsgCountryStartResistance {scriptMessageWho = _who, scriptMessageWhat = _what}
             -> mconcat
@@ -3913,13 +3895,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Remove the dynamic modifier "
                 , toMessage (iquotes _what)
                 ]
-        MsgHasCoreOccupationModifier {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Has Occupation Modifier "
-                , boldText _what
-                , " in "
-                , _who
-                ]
         MsgIsPowerBalanceInRange {scriptMessageWho = _who, scriptMessageWhat = _what, scriptMessageWhatKey = _wkey, scriptMessageAtomKey = _akey, scriptMessageAmt = _amt}
             -> mconcat
                 [ _who
@@ -4018,19 +3993,6 @@ instance RenderMessage Script ScriptMessage where
                 , ifThenElseT _several "s " " "
                 , _what
                 , " to:"
-                ]
-        MsgHasWargoalAgainst {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Has a {{icon|war goal|1}} against "
-                , _whom
-                , ifThenElseT (T.null _what) "" "<!-- ",_what," -->"
-                ]
-        MsgHasWargoalAgainstType {scriptMessageWhat = _what, scriptMessageWhere = _where}
-            -> mconcat
-                [ "Has a {{icon|war goal}} "
-                , _where
-                , " war goal against "
-                , _what
                 ]
         MsgConstructBuildingInRandomProvince {scriptMessageIcon = _icon, scriptMessageAmt = _amt}
             -> mconcat
@@ -4594,12 +4556,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (italic (Doc.strictText _what))
                 ]
-        MsgTransferNavy {scriptMessageWho = _who, scriptMessageYn = _yn}
-            -> mconcat
-                [ "Transfer the entire navy to "
-                , _who
-                , ifThenElseT _yn " as a government in exile" ""
-                ]
         MsgShipsInArea {scriptMessageCompare = _comp, scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWhere = _where}
             -> mconcat
                 [ "Has "
@@ -4681,22 +4637,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 ]
-        MsgAddFactionGoalSlot {scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "The faction gains "
-                , toMessage (bold (plainNum _amt))
-                , " more "
-                , toMessage (italic (Doc.strictText _what))
-                , " goal slots"
-                ]
-        MsgAddFactionGoalSlotVar {scriptMessageWhat = _what, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "The faction gains "
-                , toMessage (bold (Doc.strictText _amtT))
-                , " more "
-                , toMessage (italic (Doc.strictText _what))
-                , " goal slots"
-                ]
         MsgWarLengthWith {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
             -> mconcat
                 [ "Has been at war with "
@@ -4725,22 +4665,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _amtT))
                 , " undamaged "
                 , _icon
-                ]
-        MsgBecomeExiledIn {scriptMessageWhom = _whom, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Becomes a '''Government in Exile''' in "
-                , _whom
-                , " with "
-                , toMessage (bold (plainNum _amt))
-                , " legitimacy"
-                ]
-        MsgBecomeExiledInVar {scriptMessageWhom = _whom, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Becomes a '''Government in Exile''' in "
-                , _whom
-                , " with "
-                , toMessage (bold (Doc.strictText _amtT))
-                , " legitimacy"
                 ]
         MsgPowerBalanceWeeklyChange {scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
             -> mconcat
@@ -4776,26 +4700,6 @@ instance RenderMessage Script ScriptMessage where
                 , " level "
                 , toMessage (bold (Doc.strictText _amtT))
                 , " in "
-                , toMessage (italic (Doc.strictText _what))
-                ]
-        MsgAddScientistLevel {scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Gain "
-                , toMessage (bold (plainNumSign _amt))
-                , " scientist levels in "
-                , toMessage (italic (Doc.strictText _what))
-                ]
-        MsgAddScientistLevelVar {scriptMessageWhat = _what, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Gain "
-                , toMessage (bold (Doc.strictText _amtT))
-                , " scientist levels in "
-                , toMessage (italic (Doc.strictText _what))
-                ]
-        MsgIsPowerBalanceSideActive {scriptMessageWhat = _what, scriptMessageWhat2 = _what2}
-            -> mconcat
-                [ toMessage (italic (Doc.strictText _what2))
-                , " is an active side in "
                 , toMessage (italic (Doc.strictText _what))
                 ]
         MsgRandomScientist

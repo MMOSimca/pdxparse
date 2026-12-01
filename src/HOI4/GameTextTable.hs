@@ -22,6 +22,8 @@ module HOI4.GameTextTable (
     ,   Wording (..)
     ,   deniable
     ,   Reader (..)
+    ,   Field (..)
+    ,   FieldKind (..)
     ,   GameTextEntry (..)
     ,   gameTextTable
     ,   ideaSlots
@@ -77,6 +79,10 @@ data Slot
     | SlotOption
         -- ^ What the thing a statement names is set to, where the statement
         -- names both: the option a game rule is set to.
+    | SlotField Text
+        -- ^ What the field of that name gives, in a statement written as a
+        -- block of fields: written the way the field's kind says. See
+        -- 'ReadBlock'.
     | SlotScopeCountry
         -- ^ The country the statement stands in, by name. No handler works
         -- this out: it is filled in wherever one country is known to stand
@@ -201,10 +207,43 @@ data Reader
         -- ^ Names a national focus.
     | ReadIdea
         -- ^ Names an idea, or several.
+    | ReadBlock (Maybe Text) [Field]
+        -- ^ Written as a block of fields, each a value of its own: the fields
+        -- it may have, and the one a value written bare, with no block round
+        -- it, stands for. Each field's value fills the 'SlotField' of its
+        -- name. None has to be there: a sentence that names one the script
+        -- left out is not written, and a pick may choose between sentences by
+        -- which are there ('ByKnown').
     | ReadHandler
         -- ^ Read by a handler of its own, named for the statement in the
         -- handler table in "HOI4.Common", because reading it takes something
         -- only code can say.
+
+-- | One field of a statement written as a block.
+data Field = Field
+    {   fName :: Text
+        -- ^ What script calls it.
+    ,   fKind :: FieldKind
+    }
+
+-- | What a field holds, and so how its value is written.
+data FieldKind
+    = FieldCountry
+        -- ^ A country, written as its flag.
+    | FieldState
+        -- ^ A state, written as the wiki's state template.
+    | FieldName
+        -- ^ A key with a localized name, written as that name.
+    | FieldScriptName
+        -- ^ A name of script's own, written as it stands in typewriter face.
+    | FieldNumber
+        -- ^ A number, or a variable holding one, which is written by name in
+        -- typewriter face.
+    | FieldFlag
+        -- ^ A yes or no. Its slot is filled, with nothing, where it is yes,
+        -- for a pick to tell by.
+    | FieldUnsaid
+        -- ^ Something the line has no need to say.
 
 -- | A statement's entry: how its script is read, how the game words it, and
 -- how the line reads where that cannot be told from its words.
@@ -859,9 +898,39 @@ gameTextTable = HM.fromList
     , ("round_variable", readAs ReadScriptName $ Plain (Fixed (ours "Round variable $NAME$" named)))
     , ("round_temp_variable", readAs ReadScriptName $ Plain (Fixed (ours "Round temporary variable $NAME$" named)))
     , ("clear_variable", readAs ReadScriptName $ Plain (Fixed (ours "Clear variable $NAME$" named)))
+      -- Statements written as a block of fields.
+    , ("white_peace", readAs (ReadBlock (Just "tag") [Field "tag" FieldCountry, Field "message" FieldUnsaid]) $
+            effect "EFFECT_WHITE_PEACE_WITH" [("COUNTRY", SlotField "tag")])
+      -- The game has no words for the navy going over to a government in exile.
+    , ("transfer_navy", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "is_government_in_exile" FieldFlag]) $
+            Plain (ByKnown (SlotField "is_government_in_exile")
+                (ours "Transfer the entire navy to $COUNTRY$ as a government in exile" [("COUNTRY", SlotField "target")])
+                (sentence "EFFECT_TRANSFER_NAVY" [("COUNTRY", SlotField "target")])))
+      -- The game has no words for not having a war goal of a given type.
+    , ("has_wargoal_against", readAs (ReadBlock (Just "target") [Field "target" FieldCountry, Field "type" FieldName]) $ Polar
+            (Just (ByKnown (SlotField "type")
+                (warGoal (sentence "TRIGGER_HAS_WARGOAL_OF_TYPE_AGAINST" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")]))
+                (warGoal (sentence "TRIGGER_HAS_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")]))))
+            (Just (ByKnown (SlotField "type")
+                (ours "Does ''not'' have a '''$TYPE$''' {{icon|war goal|1}} against $COUNTRY$" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")])
+                (warGoal (sentence "TRIGGER_HAS_NOT_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")])))))
+    , ("is_power_balance_side_active", readAs (ReadBlock Nothing [Field "id" FieldName, Field "side" FieldName]) $ polar
+            (sentence "TRIGGER_POWER_BALANCE_SIDE_ACTIVE" [("SIDE", SlotField "side"), ("POWER_BALANCE", SlotField "id")])
+            (sentence "TRIGGER_POWER_BALANCE_SIDE_NOT_ACTIVE" [("SIDE", SlotField "side"), ("POWER_BALANCE", SlotField "id")]))
+    , ("has_core_occupation_modifier", readAs (ReadBlock Nothing [Field "occupied_country_tag" FieldCountry, Field "modifier" FieldName]) $ polar
+            (sentence "TRIGGER_HAS_CORE_OCCUPATION_MODIFIER" [("MODIFIER", SlotField "modifier"), ("OCCUPIED_COUNTRY", SlotField "occupied_country_tag")])
+            (sentence "TRIGGER_HAS_NOT_CORE_OCCUPATION_MODIFIER" [("MODIFIER", SlotField "modifier"), ("OCCUPIED_COUNTRY", SlotField "occupied_country_tag")]))
+    , ("add_faction_goal_slot", readAs (ReadBlock Nothing [Field "category" FieldName, Field "value" FieldNumber]) $
+            effect "FACTION_ADD_EXTRA_GOAL_SLOT_NO_FACTION" [("VAL", SlotField "value"), ("CATEGORY", SlotField "category")])
+    , ("become_exiled_in", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "legitimacy" FieldNumber]) $ Plain (Fixed
+            (ours "Becomes a '''Government in Exile''' in $COUNTRY$ with '''$VAL$''' legitimacy" [("COUNTRY", SlotField "target"), ("VAL", SlotField "legitimacy")])))
+    , ("add_scientist_level", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "level" FieldNumber]) $ Plain (Fixed
+            (ours "Gain '''$VAL|=$''' scientist levels in ''$NAME$''" [("VAL", SlotField "level"), ("NAME", SlotField "specialization")])))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        -- The wiki draws a war goal as its icon.
+        warGoal s = s { sIcons = [("war goal", "war goal")] }
         -- A sentence of our own, with no key of the game's behind it.
         ours text binds = (sentence "" binds) { sFix = Just Ours { weSay = text } }
         oursYesNo holds fails = polar (ours holds []) (ours fails [])

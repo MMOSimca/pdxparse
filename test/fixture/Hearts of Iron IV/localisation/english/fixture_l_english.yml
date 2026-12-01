@@ -128,3 +128,6 @@ l_english:
  SET_GRAND_DOCTRINE_EFFECT:0 "Activate the Grand Doctrine $NAME|H$"
  fixture_law:0 "Fixture Rule"
  fixture_doctrine:0 "Fixture Warfare"
+ EFFECT_WHITE_PEACE_WITH:0 "White peace with $COUNTRY|Y$."
+ TRIGGER_HAS_WARGOAL_AGAINST:0 "Has a war goal against @$TAG$$COUNTRY|H$"
+ TRIGGER_HAS_CORE_OCCUPATION_MODIFIER:0 "Has Occupation Modifier §H\"$MODIFIER$\"§! in $OCCUPIED_COUNTRY|H$"
