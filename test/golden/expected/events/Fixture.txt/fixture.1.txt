@@ -22,6 +22,24 @@
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
+* At least '''6''' ships
+* At most '''4''' '''Fixture Rule''' ships
+* At most '''5''' '''Fixture Rule''' ships
+* At least '''750000''' {{icon|manpower|1}} in divisions in the field
+* Exactly '''1000''' {{icon|manpower|1}} in divisions in the field
+* At most '''0''' divisions in {{state|1}}
+* Exactly '''0''' '''Fixture Rule''' divisions in {{state|1}}
+* None of: Exactly '''0''' divisions in {{state|1}}
+* More than '''3''' ships in {{state|2}}
+* More than <tt>fixture_<wbr>counter</tt> ships in {{state|2}}
+* Has '''1''' volunteers or more from {{flag|France}}<!-- FRA -->
+* Has fewer than '''1''' volunteers from {{flag|France}}<!-- FRA -->
+* In a faction with at least '''2''' members
+* In a faction with fewer than '''2''' members
+* In a faction with fewer than '''2''' members
+* At least '''500''' distance to {{state|2}}
+* At least '''20''' '''War Score'''
+* At most '''20''' '''War Score'''
 * There is no border war between {{state|1}} and {{state|2}}
 * Has leader with the trait ''“fixture_trait”''
 * Has opinion modifier {{opinion|fixture_mod|0}}

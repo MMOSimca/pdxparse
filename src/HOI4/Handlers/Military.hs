@@ -16,14 +16,11 @@ module HOI4.Handlers.Military (
     ,   numPlanesStationedInRegions
     ,   setDivisionForceAllowRecruiting
     ,   addAce
-    ,   hasNavySize
-    ,   hasDeployedAirForceSize
     ,   divisionTemplate
     ,   createUnit
     ,   divisionsInState
     ,   deleteUnits
     ,   teleportArmies
-    ,   shipsIn
     ,   navalStrengthComparison
     ,   setDivisionTemplateLock
     ,   clearDivisionTemplateCap
@@ -54,7 +51,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preMessage, preStatement, statedFrom, underLast)
+import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preStatement, statedFrom, underLast)
 
 -- | Handler for @gain_xp@, which hands experience to whoever the surrounding
 -- scope is about. The trigger of the same name, which asks about a combat, is a
@@ -245,84 +242,6 @@ addAce stmt@[pdx| %_ = @scr |]
             return $ MsgAddAce (aa_name aa) (aa_callsign aa) (aa_surname aa)
 addAce stmt = preStatement stmt
 
--------------------------------
--- Handler for has_navy_size --
-------------------------------
-
-data NavySize = NavySize
-        {   ns_size :: Maybe Double
-        ,   ns_sizevar :: Maybe Text
-        ,   ns_comp :: Text
-        ,   ns_type :: Maybe Text
-        ,   ns_archetype :: Maybe Text
-        }
-
-newNS :: NavySize
-newNS = NavySize Nothing Nothing undefined Nothing Nothing
-
-hasNavySize :: forall m. Monad m => StatementHandler m
-hasNavySize stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppNS =<< foldM addLine newNS scr
-    where
-        addLine :: NavySize -> GenericStatement -> PPT m NavySize
-        addLine ns [pdx| size < !num |] = return ns { ns_comp = "less than", ns_size = Just num}
-        addLine ns [pdx| size > !num |] = return ns { ns_comp = "more than", ns_size = Just num }
-        addLine ns [pdx| size < $num |] = return ns { ns_comp = "less than", ns_sizevar = Just num}
-        addLine ns [pdx| size > $num |] = return ns { ns_comp = "more than", ns_sizevar = Just num }
-        addLine ns [pdx| type = $txt |] = return ns { ns_type = Just txt }
-        addLine ns [pdx| unit = $txt |] = return ns { ns_type = Just txt }
-        addLine ns [pdx| archetype = ?txt |] = return ns { ns_archetype = Just txt }
-        addLine ns stmt = warn (UnknownSection "has_navy_size" stmt) $ return ns
-        ppNS ns = do
-            typed <- case(ns_type ns, ns_archetype ns) of
-                (Just txt, _) -> getGameL10n txt
-                (_, Just txt) -> getGameL10n txt
-                _ -> return ""
-            case (ns_size ns, ns_sizevar ns) of
-                (Just amt, _) -> return $ MsgHasNavySize (ns_comp ns) amt typed
-                (_, Just amt) -> return $ MsgHasNavySizeVar (ns_comp ns) amt typed
-                _ -> return $ preMessage stmt
-hasNavySize stmt = preStatement stmt
-
-----------------------------------------------
--- Handler for has_deployed_air_force_size --
-----------------------------------------------
-
-data AirForceSize = AirForceSize
-        {   afs_size :: Maybe Double
-        ,   afs_sizevar :: Maybe Text
-        ,   afs_comp :: Text
-        ,   afs_type :: Maybe Text
-        }
-
-newAFS :: AirForceSize
-newAFS = AirForceSize Nothing Nothing "least" Nothing
-
--- | Handler for @has_deployed_air_force_size@, which asks after the aircraft a
--- country has in the air. The game reads the comparison as a bound rather than
--- a strict one -- at least so many, at most so many -- and names the kind of
--- aircraft where the trigger is given one.
-hasDeployedAirForceSize :: forall m. Monad m => StatementHandler m
-hasDeployedAirForceSize stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppAFS =<< foldM addLine newAFS scr
-    where
-        addLine :: AirForceSize -> GenericStatement -> PPT m AirForceSize
-        addLine afs [pdx| size < !num |] = return afs { afs_comp = "most", afs_size = Just num }
-        addLine afs [pdx| size > !num |] = return afs { afs_comp = "least", afs_size = Just num }
-        addLine afs [pdx| size = !num |] = return afs { afs_comp = "least", afs_size = Just num }
-        addLine afs [pdx| size < $num |] = return afs { afs_comp = "most", afs_sizevar = Just num }
-        addLine afs [pdx| size > $num |] = return afs { afs_comp = "least", afs_sizevar = Just num }
-        addLine afs [pdx| size = $num |] = return afs { afs_comp = "least", afs_sizevar = Just num }
-        addLine afs [pdx| type = ?txt |] = return afs { afs_type = Just txt }
-        addLine afs stmt = warn (UnknownSection "has_deployed_air_force_size" stmt) $ return afs
-        ppAFS afs = do
-            typed <- maybe (return "") getGameL10n (afs_type afs)
-            case (afs_size afs, afs_sizevar afs) of
-                (Just amt, _) -> return $ MsgHasDeployedAirForceSize (afs_comp afs) amt typed
-                (_, Just amt) -> return $ MsgHasDeployedAirForceSizeVar (afs_comp afs) amt typed
-                _ -> return $ preMessage stmt
-hasDeployedAirForceSize stmt = preStatement stmt
-
 -----------------------------------
 -- Handler for division_template --
 -----------------------------------
@@ -480,53 +399,6 @@ teleportArmies [pdx| %_ = @scr |] = do
     script_pp'd <- ppMany rest
     return [Line header script_pp'd]
 teleportArmies stmt = preStatement stmt
-
--------------------------------------------------------
--- handler for ships_in_area and ships_in_state_ports --
--------------------------------------------------------
-
-data ShipsIn = ShipsIn
-        {   si_size :: Double
-        ,   si_comp :: Text
-        ,   si_type :: Maybe Text
-        ,   si_where :: Maybe Text
-        }
-
-newSI :: ShipsIn
-newSI = ShipsIn 0 "at least" Nothing Nothing
-
--- | How many ships of a kind the country has somewhere: a strategic region for
--- @ships_in_area@, a state's ports for @ships_in_state_ports@. The two are
--- written alike but for the field naming the place.
-shipsIn :: forall m. Monad m =>
-    Text -- ^ Label of the field naming the place
-        -> (Int -> PPT m Text) -- ^ How to name the place from its id
-        -> (Text -> Double -> Text -> Text -> ScriptMessage)
-        -> StatementHandler m
-shipsIn wherelabel wherelocof msg stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppSI =<< foldM addLine newSI scr
-    where
-        addLine :: ShipsIn -> GenericStatement -> PPT m ShipsIn
-        addLine si [pdx| size > !num |] = return si { si_comp = "more than", si_size = num }
-        addLine si [pdx| size < !num |] = return si { si_comp = "less than", si_size = num }
-        addLine si [pdx| size = !num |] = return si { si_comp = "exactly", si_size = num }
-        addLine si [pdx| type = $txt |] = return si { si_type = Just txt }
-        addLine si st@[pdx| $label = %_ |] | sameKey label wherelabel = case st of
-            [pdx| %_ = !num |] -> do
-                whereloc <- wherelocof num
-                return si { si_where = Just whereloc }
-            _ -> do
-                whereloc <- statedFrom (Just st)
-                return si { si_where = Just whereloc }
-        addLine si st = warn (UnknownSection "shipsIn" st) $ return si
-        ppSI :: ShipsIn -> PPT m ScriptMessage
-        ppSI si = do
-            -- With no kind named the trigger counts every ship there is.
-            typeloc <- maybe (return "ships") getGameL10n (si_type si)
-            comp <- equalityWord (si_comp si)
-            return $ msg comp (si_size si) typeloc
-                         (fromMaybe "<!-- Check Script -->" (si_where si))
-shipsIn _ _ _ stmt = preStatement stmt
 
 -------------------------------------------
 -- handler for is_power_balance_in_range --

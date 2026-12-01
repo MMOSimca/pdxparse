@@ -26,6 +26,24 @@ country_event = {
 		has_wargoal_against = FRA
 		NOT = { has_wargoal_against = { target = FRA type = annex_everything } }
 		has_core_occupation_modifier = { occupied_country_tag = FRA modifier = fixture_law }
+		has_navy_size = { size > 5 }
+		has_navy_size = { size < 5 unit = fixture_law }
+		NOT = { has_navy_size = { size > 5 archetype = fixture_law } }
+		has_army_manpower = { size > 749999 }
+		has_army_manpower = { size = 1000 }
+		divisions_in_state = { state = 1 size < 1 }
+		divisions_in_state = { state = 1 size = 0 type = fixture_law }
+		NOT = { divisions_in_state = { state = 1 size = 0 } }
+		ships_in_state_ports = { state = 2 size > 3 }
+		ships_in_state_ports = { state = 2 size > fixture_counter }
+		has_volunteers_amount_from = { tag = FRA count > 0 }
+		NOT = { has_volunteers_amount_from = { tag = FRA count > 0 } }
+		num_faction_members > 1
+		num_faction_members < 2
+		NOT = { num_faction_members > 1 }
+		distance_to = { target = 2 value > 500 }
+		any_war_score > 20
+		NOT = { any_war_score > 20 }
 		NOT = { has_border_war_between = { attacker = 1 defender = 2 } }
 		has_country_leader_with_trait = fixture_trait
 		has_opinion_modifier = fixture_mod

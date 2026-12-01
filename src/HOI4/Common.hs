@@ -51,8 +51,8 @@ import QQ (pdx)
 import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare), deniable, gameTextTable)
-import HOI4.Localization (buildingIcon, flagText, isTag, getStateLoc, getRegionLoc, eGetState
+import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare, Counted), deniable, gameTextTable)
+import HOI4.Localization (buildingIcon, flagText, isTag, getStateLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
                          , advisorName, mioName, getEventTitle)
 import HOI4.Types -- everything
@@ -343,13 +343,10 @@ handlersNumericCompare = Tr.fromList
         [("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
         ,("difficulty"                       , numericCompare "higher than" "lower than" MsgDifficulty MsgDifficultyVar)
         ,("alliance_strength_ratio"          , numericCompare "more than" "less than" MsgAllianceStrengthRatio MsgAllianceStrengthRatioVar)
-        ,("any_war_score"                    , numericCompare "over" "under" MsgAnyWarScore MsgAnyWarScoreVar)
         ,("enemies_strength_ratio"           , numericCompare "over" "under" MsgEnemiesStrengthRatio MsgEnemiesStrengthRatioVar)
         ,("has_added_tension_amount"         , numericCompare "more than" "less than" MsgHasAddedTensionAmount MsgHasAddedTensionAmountVar)
         ,("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
-        ,("has_army_manpower"                , numericCompareCompound "At least" "At most" MsgHasArmyManpower MsgHasArmyManpowerVar)
         ,("num_of_civilian_factories_available_for_projects" , numericCompare "more than" "less than" MsgNumOfProjectFactories MsgNumOfProjectFactoriesVar)
-        ,("num_faction_members"              , numericCompare "more than" "fewer than" MsgNumFactionMembers MsgNumFactionMembersVar)
         ,("faction_influence_ratio"          , numericCompare "more than" "less than" MsgFactionInfluenceRatio MsgFactionInfluenceRatioVar)
         ]
 
@@ -626,7 +623,6 @@ handlersTextValue = Tr.fromList
         ,("add_days_mission_timeout"    , textValueKey "mission" "days" MsgAddDaysMissionTimeout MsgAddDaysMissionTimeoutVar)
         ,("core_compliance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreComplianceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("core_resistance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistanceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
-        ,("has_volunteers_amount_from"  , textValueCompare "tag" "count" "more than" "less than" MsgHasVolunteersAmountFrom MsgHasVolunteersAmountFromVar flagNoIcon)
         ,("modify_tech_sharing_bonus"   , textValue "id" "bonus" MsgModifyTechSharingBonus MsgModifyTechSharingBonusVar tryLocMaybe) --icon ignored
         ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
         ,("set_province_name"           , setProvinceName)
@@ -640,7 +636,6 @@ handlersTextValue = Tr.fromList
         ,("modify_global_flag"          , withNonlocTextValue "flag" "value" MsgGlobalFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_state_flag"           , withNonlocTextValue "flag" "value" MsgStateFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("fighting_army_strength_ratio" , textValueCompare "tag" "ratio" "more than" "less than" MsgFightingArmyStrengthRatio MsgFightingArmyStrengthRatioVar flagNoIcon)
-        ,("distance_to"                 , textValueCompare "target" "value" "more than" "less than" MsgDistanceTo MsgDistanceToVar flagNoIcon)
         ,("has_collaboration"           , tabledTextValueCompare "target" "value" "more than" "less than" MsgHasCollaborationVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("casualties_inflicted_by"     , tabledTextValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedByVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("war_length_with"             , textValueCompare "tag" "months" "more than" "less than" MsgWarLengthWith MsgWarLengthWithVar flagNoIcon)
@@ -719,8 +714,6 @@ handlersSpecialComplex = Tr.fromList
         ,("declare_war_on"               , declareWarOn)
         ,("free_building_slots"          , freeBuildingSlots)
         ,("has_army_size"                , hasArmySize)
-        ,("has_navy_size"                , hasNavySize)
-        ,("has_deployed_air_force_size"  , hasDeployedAirForceSize)
         ,("has_opinion"                  , hasOpinion MsgHasOpinion)
         ,("has_country_leader"           , hasCountryLeader)
         ,("is_power_balance_in_range"    , powerBalanceRange)
@@ -739,8 +732,6 @@ handlersSpecialComplex = Tr.fromList
         ,("set_border_war_data"          , setBorderWarData)
         ,("teleport_armies"              , teleportArmies)
         ,("add_equipment_bonus"          , addEquipmentBonus)
-        ,("ships_in_area"                , shipsIn "area" getRegionLoc MsgShipsInArea)
-        ,("ships_in_state_ports"         , shipsIn "state" getStateLoc MsgShipsInStatePorts)
         ,("has_resources_amount"         , hasResourcesAmount)
         ,("any_province_building_level"  , anyProvinceBuildingLevel)
         ,("compare_autonomy_state"       , compareAutonomyState)
@@ -885,8 +876,6 @@ handlersMisc = Tr.fromList
         ,("delete_units"                , deleteUnits MsgDeleteUnits)
         ,("division_template"           , divisionTemplate)
         ,("army_manpower_in_state"      , divisionsInState MsgArmyManpowerInState)
-        ,("divisions_in_state"          , divisionsInState MsgDivisionsInState)
-        ,("divisions_in_border_state"   , divisionsInState MsgDivisionsInBorderState)
         ,("add_country_leader_trait"    , addRemoveLeaderTrait MsgAddCountryLeaderTrait)
         ,("remove_country_leader_trait" , addRemoveLeaderTrait MsgRemoveCountryLeaderTrait)
         ,("add_unit_leader_trait"       , addRemoveUnitTrait MsgAddUnitLeaderTrait)
@@ -1042,7 +1031,10 @@ negationSupport stmt = case stmt of
         -- @has_collaboration = { target = ROOT value > 0.6 }@ does. A number
         -- compared with @=@, or held in a variable, is not in the game's words,
         -- and is denied as its handler wrote it.
-        comparesNumber Compare {} = case stmt of
+        comparesNumber Compare {} = comparesInWords
+        comparesNumber Counted {} = comparesInWords
+        comparesNumber _ = False
+        comparesInWords = case stmt of
             -- An opinion is compared in the game's words however it is
             -- written, an @=@ being taken for "at least".
             Statement (GenericLhs l _) OpEq (CompoundRhs body)
@@ -1051,7 +1043,6 @@ negationSupport stmt = case stmt of
                 [one] -> comparesOutright one
                 _ -> False
             _ -> comparesOutright stmt
-        comparesNumber _ = False
         comparesOutright (Statement _ op rhs) = op /= OpEq && isJust (floatRhs rhs :: Maybe Double)
         comparesOutright _ = False
         equates (Statement _ op _) = op == OpEq

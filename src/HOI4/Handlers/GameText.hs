@@ -50,10 +50,9 @@ import HOI4.Handlers.Core (isClause, isThirdPerson, msgToPP, negationFallback, p
 
 -- | Which way a statement compares a number, as its script is written: @>@,
 -- @<@, and what each comes to under a @NOT@: "at least" and "at most". A
--- number compared with @=@ is none of these and has no words of the game's. The
--- fourth, "at most",
--- is what a @>@ comes to under a @NOT@.
-data Comparison = More | Less | AtLeast | AtMost
+-- number compared with @=@ is 'Exactly', which has no words of the game's and
+-- none at all under a @NOT@.
+data Comparison = More | Less | AtLeast | AtMost | Exactly
     deriving (Eq, Show)
 
 -- | What a handler worked out about a statement.
@@ -126,10 +125,11 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     Nothing -> return Nothing
     Just e -> do
         negated <- getNegated
-        case wanted negated (gtWording e) of
+        weighing <- getInAIWeight
+        case wanted negated weighing (gtWording e) of
             Nothing -> return Nothing
-            Just (pick, saysNot) -> do
-                mtext <- maybe (return Nothing) (renderSentence fc) =<< resolvePick fc pick
+            Just (pick, saysNot, said) -> do
+                mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick said pick
                 case mtext of
                     Just (key, text) | not (T.null text) ->
                         let shape = fromMaybe (shapeOf text) (gtShape e <|> headingShape (gtWording e))
@@ -138,29 +138,61 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     where
         -- The wording wanted, and whether it is the one said of a condition
         -- that does not hold.
-        wanted negated wording = case wording of
+        wanted negated weighing wording = case wording of
             Polar holds fails ->
                 let holding = fcHolds fc /= negated
-                in (\pick -> (pick, not holding)) <$> (if holding then holds else fails)
+                in (\pick -> (pick, not holding, fc)) <$> (if holding then holds else fails)
             Compare more less atLeast atMost -> do
-                comparison <- fcCompare fc
-                pick <- case (if negated then opposite comparison else comparison) of
+                comparison <- fcCompare fc >>= inContext negated
+                pick <- case comparison of
                     More -> Just more
                     Less -> Just less
                     AtLeast -> atLeast
                     AtMost -> atMost
-                return (pick, negated)
-            Plain pick -> Just (pick, False)
+                    Exactly -> Nothing
+                return (pick, negated, fc)
+            Counted slot more less atLeast atMost exactly -> do
+                -- What an AI weight asks to be a number, it asks to be at
+                -- least that number ('equalityWord').
+                comparison <- fcCompare fc >>= inContext negated . atLeastWhere weighing
+                let outright c = case c of
+                        More -> more
+                        Less -> less
+                        AtLeast -> atLeast
+                        AtMost -> atMost
+                        Exactly -> exactly
+                    -- The comparison next to it, and the whole number next
+                    -- along that it says the same of.
+                    nextTo c n = case c of
+                        More -> Just (AtLeast, fromIntegral (floor n + 1 :: Integer))
+                        Less -> Just (AtMost, fromIntegral (ceiling n - 1 :: Integer))
+                        AtLeast -> Just (More, fromIntegral (ceiling n - 1 :: Integer))
+                        AtMost -> Just (Less, fromIntegral (floor n + 1 :: Integer))
+                        Exactly -> Nothing
+                    moved = do
+                        LocNum n <- lookup slot (fcValues fc)
+                        (c, n') <- nextTo comparison (n :: Double)
+                        pick <- outright c
+                        return (pick, negated, fc { fcValues = (slot, LocNum n') : fcValues fc })
+                ((\pick -> (pick, negated, fc)) <$> outright comparison) <|> moved
+            Plain pick -> Just (pick, False, fc)
             -- Turning something off denies nothing: its line is no condition
             -- said not to hold.
-            Toggle on off -> Just (if fcHolds fc then on else off, False)
-            Header pick -> Just (pick, False)
+            Toggle on off -> Just (if fcHolds fc then on else off, False, fc)
+            Header pick -> Just (pick, False, fc)
             Prefix _ _ -> Nothing
-        -- Not more than a number is at most that number, and so on round.
-        opposite More = AtMost
-        opposite Less = AtLeast
-        opposite AtLeast = Less
-        opposite AtMost = More
+        atLeastWhere weighing Exactly | weighing = AtLeast
+        atLeastWhere _ comparison = comparison
+        -- Not more than a number is at most that number, and so on round. Not
+        -- exactly a number is nothing there are words for.
+        inContext negated comparison
+            | not negated = Just comparison
+            | otherwise = case comparison of
+                More -> Just AtMost
+                Less -> Just AtLeast
+                AtLeast -> Just Less
+                AtMost -> Just More
+                Exactly -> Nothing
         headingShape (Header _) = Just Heading
         headingShape _ = Nothing
 

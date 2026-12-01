@@ -160,6 +160,23 @@ data Wording
         -- not: "Has national spirit X", "Does not have national spirit X".
     | Compare { wMore :: Pick, wLess :: Pick, wAtLeast :: Maybe Pick, wAtMost :: Maybe Pick }
         -- ^ A number compared, with one key for each way of comparing it.
+    | Counted
+        {   wCounted :: Slot
+        ,   wMoreOf :: Maybe Pick
+        ,   wLessOf :: Maybe Pick
+        ,   wAtLeastOf :: Maybe Pick
+        ,   wAtMostOf :: Maybe Pick
+        ,   wExactlyOf :: Maybe Pick
+        }
+        -- ^ A number compared, the one in the slot, where the game has words
+        -- for some ways of comparing it and not for others. A way it has no
+        -- words for is said by the one next to it that it has, on the whole
+        -- number next along: more than five ships is at least six. So only
+        -- something counted in whole numbers is worded this way with a
+        -- comparison left out; anything else has all four, the same words
+        -- standing for "more than" and "at least" where the game has but one.
+        -- A variable can not be moved along, and is written only by the
+        -- words for the comparison script makes.
     | Prefix { wHoldsPrefix :: Maybe Pick, wFailsPrefix :: Maybe Pick }
         -- ^ Text the game puts in front of a line the handler's own message
         -- writes, such as the "Not:" in front of a flag.
@@ -247,6 +264,13 @@ data FieldKind
     | FieldDays
         -- ^ A number of days, written as the time it comes to. No days at
         -- all is left as the number 0, for a pick to tell by ('ByNumber').
+    | FieldCompared
+        -- ^ A number the block compares something with, or a variable holding
+        -- one: written @>@, @<@ or @=@, which is what the statement's
+        -- comparison is.
+    | FieldAs Text FieldKind
+        -- ^ Another way script has of writing the field named, whose slot it
+        -- fills.
     | FieldFlag
         -- ^ A yes or no. Its slot is filled, with nothing, where it is yes,
         -- for a pick to tell by.
@@ -993,9 +1017,80 @@ gameTextTable = HM.fromList
             Plain (ByKnown (SlotField "name")
                 (Fixed (ours "Create the faction '''$NAME$''' from the template $TEMPLATE$" [("NAME", SlotField "name"), ("TEMPLATE", SlotField "template")]))
                 (Fixed (ours "Create the faction from the template $TEMPLATE$" [("TEMPLATE", SlotField "template")]))))
+      -- Things counted. The game has words for "at least" and "at most" of
+      -- most of them and for nothing else.
+    , ("has_navy_size", readAs (ReadBlock Nothing
+                [sized, Field "type" FieldName, Field "unit" (FieldAs "type" FieldName), Field "archetype" (FieldAs "type" FieldName)]) $
+            leastMost
+                (ofType (sentence "TRIGGER_HAS_NAVY_SIZE_OF_TYPE_AT_LEAST" [sizeOf, kind]) (sentence "TRIGGER_HAS_NAVY_SIZE_AT_LEAST" [sizeOf]))
+                (ofType (sentence "TRIGGER_HAS_NAVY_SIZE_OF_TYPE_AT_MOST" [sizeOf, kind]) (sentence "TRIGGER_HAS_NAVY_SIZE_AT_MOST" [sizeOf])))
+    , ("has_deployed_air_force_size", readAs (ReadBlock Nothing [sized, Field "type" FieldName]) $
+            leastMost
+                (ofType (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_OF_TYPE_AT_LEAST" [sizeOf, kind]) (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_AT_LEAST" [sizeOf]))
+                (ofType (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_OF_TYPE_AT_MOST" [sizeOf, kind]) (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_AT_MOST" [sizeOf])))
+    , ("has_army_manpower", readAs (ReadBlock Nothing [sized]) $
+            leastMostOr
+                (Fixed (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_AT_LEAST" [sizeOf])))
+                (Fixed (manpower (sentence "TRIGGER_HAS_ARMY_MANPOWER_AT_MOST" [sizeOf])))
+                (Fixed (manpower (ours "Exactly $AMOUNT|*2H$ manpower in divisions in the field" [sizeOf]))))
+    , ("divisions_in_state", readAs (ReadBlock Nothing
+                [sized, Field "state" FieldState, Field "type" FieldName, Field "unit" (FieldAs "type" FieldName)]) $
+            leastMostOr
+                (ofType (sentence "TRIGGER_AT_LEAST_DIVISIONS_OF_TYPE_IN_STATE" [sizeOf, kind, inState]) (sentence "TRIGGER_AT_LEAST_DIVISIONS_IN_STATE" [sizeOf, inState]))
+                (ofType (sentence "TRIGGER_AT_MOST_DIVISIONS_OF_TYPE_IN_STATE" [sizeOf, kind, inState]) (sentence "TRIGGER_AT_MOST_DIVISIONS_IN_STATE" [sizeOf, inState]))
+                (ofType
+                    (ours "Exactly $AMOUNT|H$ $TYPE|H$ divisions in $STATE|H$" [sizeOf, kind, inState])
+                    (ours "Exactly $AMOUNT|H$ divisions in $STATE|H$" [sizeOf, inState])))
+    , ("divisions_in_border_state", readAs (ReadBlock Nothing [sized, Field "state" FieldState, Field "border_state" FieldState]) $
+            leastMost
+                (Fixed (sentence "TRIGGER_AT_LEAST_DIVISIONS_IN_STATE_AGAINST" [sizeOf, inState, ("STATE_2", SlotField "border_state")]))
+                (Fixed (sentence "TRIGGER_AT_MOST_DIVISIONS_IN_STATE_AGAINST" [sizeOf, inState, ("STATE_2", SlotField "border_state")])))
+    , ("ships_in_area", readAs (ReadBlock Nothing [sized, Field "area" FieldRegion, Field "type" FieldName]) $
+            leastMost
+                (ofType (sentence "TRIGGER_AT_LEAST_SHIPS_OF_TYPE_IN_AREA" [sizeOf, kind, ("AREA", SlotField "area")]) (sentence "TRIGGER_AT_LEAST_SHIPS_IN_AREA" [sizeOf, ("AREA", SlotField "area")]))
+                (ofType (sentence "TRIGGER_AT_MOST_SHIPS_OF_TYPE_IN_AREA" [sizeOf, kind, ("AREA", SlotField "area")]) (sentence "TRIGGER_AT_MOST_SHIPS_IN_AREA" [sizeOf, ("AREA", SlotField "area")])))
+      -- Of ships in a state's ports the game has words for every comparison.
+    , ("ships_in_state_ports", readAs (ReadBlock Nothing [sized, Field "state" FieldState, Field "type" FieldName]) $
+            Counted (SlotField "size")
+                (Just (inPorts "MORE_THAN")) (Just (inPorts "LESS_THAN")) (Just (inPorts "AT_LEAST")) (Just (inPorts "AT_MOST")) Nothing)
+      -- "Has 5 volunteers or more" is the game's "at least".
+    , ("has_volunteers_amount_from", readAs (ReadBlock Nothing [Field "tag" FieldCountry, Field "count" FieldCompared]) $
+            Counted (SlotField "count") Nothing
+                (Just (Fixed (sentence "TRIGGER_HAS_VOLUNTEERS_LESS_THAN" [("VALUE", SlotField "count"), ("COUNTRY2", SlotField "tag")])))
+                (Just (Fixed (sentence "TRIGGER_HAS_VOLUNTEERS_MORE_THAN" [("VALUE", SlotField "count"), ("COUNTRY2", SlotField "tag")])))
+                Nothing Nothing)
+    , ("num_faction_members", readAs (ReadComparison "more than" "fewer than" MsgNumFactionMembersVar) $
+            Counted SlotNumber Nothing
+                (Just (Fixed (sentence "TRIGGER_FACTION_HAS_LESS_MEMBERS" [("AMOUNT", SlotNumber)])))
+                (Just (Fixed (sentence "TRIGGER_FACTION_HAS_AT_LEAST_MEMBERS" [("AMOUNT", SlotNumber)])))
+                Nothing Nothing)
+      -- Things measured, not counted, of which more than a number and at
+      -- least that number are the same thing said.
+    , ("distance_to", readAs (ReadBlock Nothing [Field "target" FieldState, Field "value" FieldCompared]) $
+            measured (SlotField "value")
+                (sentence "TRIGGER_DISTANCE_AT_LEAST" [("VALUE", SlotField "value"), ("STATE", SlotField "target")])
+                (sentence "TRIGGER_DISTANCE_AT_MOST" [("VALUE", SlotField "value"), ("STATE", SlotField "target")]))
+    , ("any_war_score", readAs (ReadComparison "over" "under" MsgAnyWarScoreVar) $
+            measured SlotNumber
+                (sentence "TRIGGER_HAS_ANY_WAR_SCORE_AT_LEAST" [("VALUE", SlotNumber)])
+                (sentence "TRIGGER_HAS_ANY_WAR_SCORE_AT_MOST" [("VALUE", SlotNumber)]))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        -- What a size is compared with, and what it is the size of.
+        sized = Field "size" FieldCompared
+        sizeOf = ("AMOUNT", SlotField "size")
+        kind = ("TYPE", SlotField "type")
+        inState = ("STATE", SlotField "state")
+        ofType typed untyped = ByKnown (SlotField "type") (Fixed typed) (Fixed untyped)
+        leastMost atLeast atMost = Counted (SlotField "size") Nothing Nothing (Just atLeast) (Just atMost) Nothing
+        leastMostOr atLeast atMost exactly = Counted (SlotField "size") Nothing Nothing (Just atLeast) (Just atMost) (Just exactly)
+        measured slot atLeast atMost =
+            Counted slot (Just (Fixed atLeast)) (Just (Fixed atMost)) (Just (Fixed atLeast)) (Just (Fixed atMost)) Nothing
+        inPorts comparison = ofType
+            (sentence ("TRIGGER_" <> comparison <> "_SHIPS_OF_TYPE_IN_STATE") [sizeOf, kind, ("AREA", SlotField "state")])
+            (sentence ("TRIGGER_" <> comparison <> "_SHIPS_IN_STATE") [sizeOf, ("AREA", SlotField "state")])
+        manpower s = s { sIcons = [("manpower", "manpower")] }
         borderWar = [Field "attacker" FieldState, Field "defender" FieldState]
         sides one other = [("STATE1", SlotField one), ("STATE2", SlotField other)]
         puppet rest = ours ("$COUNTRY$ becomes a puppet of the current scope" <> rest) [("COUNTRY", SlotField "target")]
@@ -1128,6 +1223,7 @@ wordingSentences :: Wording -> [Sentence]
 wordingSentences wording = concatMap pickSentences $ case wording of
     Polar holds fails -> catMaybes [holds, fails]
     Compare more less atLeast atMost -> more : less : catMaybes [atLeast, atMost]
+    Counted _ more less atLeast atMost exactly -> catMaybes [more, less, atLeast, atMost, exactly]
     Prefix holds fails -> catMaybes [holds, fails]
     Plain pick -> [pick]
     Toggle on off -> [on, off]

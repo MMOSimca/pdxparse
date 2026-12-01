@@ -125,16 +125,19 @@ tabledBlock :: forall m. Monad m => Maybe Text -> [Field] -> StatementHandler m
 tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
     read'd <- mapM readField scr
     case sequence read'd of
-        Just values -> ownOrScript stmt (facts (concat values ++ leftOn)) Nothing
+        Just parts ->
+            let fc = facts (concatMap fst parts ++ leftOn)
+            in ownOrScript stmt fc { fcCompare = listToMaybe (mapMaybe snd parts) } Nothing
         Nothing -> preStatement stmt
     where
         -- A flag that is on unless the block says otherwise.
         leftOn = [ (SlotField name, LocText "")
                  | Field name FieldFlagOn <- fields, not (any (matchLhsText name) scr) ]
-        readField :: GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
+        readField :: GenericStatement -> PPT m (Maybe ([(Slot, LocArg)], Maybe Comparison))
         readField inner = case [ f | f <- fields, matchLhsText (fName f) inner ] of
-            f : _ -> fieldValue f inner
-            [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
+            Field name FieldCompared : _ -> return (comparedValue name inner)
+            f : _ -> fmap (\values -> (values, Nothing)) <$> fieldValue f inner
+            [] -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just ([], Nothing)))
 tabledBlock (Just bare) fields stmt
     | f : _ <- [ f | f <- fields, fName f == bare ] = do
         mvalues <- fieldValue f stmt
@@ -143,10 +146,25 @@ tabledBlock (Just bare) fields stmt
             Nothing -> preStatement stmt
 tabledBlock _ _ stmt = preStatement stmt
 
+-- The number a field compares something with, and which way it compares it.
+comparedValue :: Text -> GenericStatement -> Maybe ([(Slot, LocArg)], Maybe Comparison)
+comparedValue name (Statement _ op rhs) = do
+    value <- case rhs of
+        (floatRhs -> Just n) -> Just (LocNum n)
+        GenericRhs var [] -> Just (LocWiki (typewriterText var))
+        GenericRhs tag [var] -> Just (LocWiki (typewriterText (tag <> ":" <> var)))
+        _ -> Nothing
+    return ([(SlotField name, value)], Just (case op of
+        OpGT -> More
+        OpLT -> Less
+        OpEq -> Exactly))
+comparedValue _ _ = Nothing
+
 -- What a field's value fills its slot with, where it reads as the field's kind.
 fieldValue :: Monad m => Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
 fieldValue (Field _ FieldUnsaid) _ = return (Just [])
 fieldValue (Field name FieldFlagOn) stmt = fieldValue (Field name FieldFlag) stmt
+fieldValue (Field _ (FieldAs name kind)) stmt = fieldValue (Field name kind) stmt
 fieldValue (Field _ FieldFlag) [pdx| %_ = ?yn |]
     | T.toLower yn == "no" = return (Just [])
 fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <$> case (kind, stmt) of
@@ -160,7 +178,7 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
-    (FieldRegion, [pdx| %_ = !regionid |]) -> Just . LocText <$> getRegionLoc regionid
+    (FieldRegion, [pdx| %_ = !regionid |]) -> Just . LocWiki <$> getRegionLoc regionid
     (FieldRegion, [pdx| %_ = ?var |]) -> return (Just (LocWiki (typewriterText var)))
     (FieldDays, [pdx| %_ = !n |])
         | n <= 0 -> return (Just (LocNum 0))
