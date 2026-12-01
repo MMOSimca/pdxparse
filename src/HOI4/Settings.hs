@@ -171,6 +171,7 @@ runWithInitState settings st =
             ,   hoi4IsInEffect = False
             ,   hoi4expandedBlocks = []
             ,   hoi4currentCharacter = Nothing
+            ,   hoi4currentProject = Nothing
             ,   hoi4rootIdent = Nothing
             ,   hoi4fromIdent = Nothing
             ,   hoi4identStack = []

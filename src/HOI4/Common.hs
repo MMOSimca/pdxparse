@@ -52,7 +52,7 @@ import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import HOI4.Handlers -- everything
 import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), Wording (Compare, Counted), deniable, gameTextTable)
-import HOI4.Localization (buildingIcon, flagText, isTag, getStateLoc, eGetState
+import HOI4.Localization (buildingIcon, flagText, iconText, isTag, getStateLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
                          , advisorName, mioName, getEventTitle)
 import HOI4.Types -- everything
@@ -334,7 +334,6 @@ handlersNumeric = Tr.fromList
         ,("add_faction_influence_ratio"      , numericOrVar MsgAddFactionInfluenceRatio MsgAddFactionInfluenceRatioVar)
         ,("controls_province"                , withProvince MsgControlsProvince)
         ,("set_unit_organization"            , numeric MsgSetUnitOrganization)
-        ,("add_project_progress_ratio"       , numeric MsgAddProjectProgressRatio)
         ]
 
 -- | Handlers for numeric statements that compare
@@ -585,7 +584,7 @@ handlersTypewriter = Tr.fromList
 -- | Handlers for simple statements with icon
 handlersSimpleIcon :: Monad m => Trie (StatementHandler m)
 handlersSimpleIcon = Tr.fromList
-        [("can_construct_building"  , withLocAtomIcon MsgCanConstructBuilding False)
+        [("can_construct_building"  , tabledLookupAtom (return . iconText))
         ,("has_autonomy_state"      , tabledLocAtomIcon)
         ,("has_government"          , withPartyIcon MsgHasGovernment)
         ,("set_country_leader_ideology" , withPartyIcon MsgSetCountryLeaderIdeology)

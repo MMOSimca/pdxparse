@@ -595,7 +595,6 @@ data ScriptMessage
     | MsgAddBuildingConstruction {scriptMessageYn :: Bool, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageProv :: Text}
     | MsgAddBuildingConstructionVar {scriptMessageYn :: Bool, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessageProv :: Text}
     | MsgConstructBuildingInRandomProvince {scriptMessageIcon :: Text, scriptMessageAmt :: Double}
-    | MsgCanConstructBuilding {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
     | MsgBuildingLevel {scriptMessageIcon :: Text, scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgBuildingLevelVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgSetBuildingLevel {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageProv :: Text}
@@ -719,7 +718,6 @@ data ScriptMessage
     | MsgNumOccupiedStatesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgManpowerPerMilitaryFactoryVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgSetUnitOrganization {scriptMessageAmt :: Double}
-    | MsgAddProjectProgressRatio {scriptMessageAmt :: Double}
     | MsgIsOnSameContinentAs {scriptMessageWhere :: Text}
     | MsgSetCountryLeaderIdeology {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
     | MsgNavalStrengthRatio {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
@@ -3751,12 +3749,6 @@ instance RenderMessage Script ScriptMessage where
                 , _icon
                 , " in a random province"
                 ]
-        MsgCanConstructBuilding {scriptMessageIcon = _icon, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Can have a "
-                , _icon
-                , " built in it"
-                ]
         MsgBuildingLevel {scriptMessageIcon = _icon, scriptMessageAmt = _amt, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -4617,12 +4609,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Set the organization of the unit to "
                 , toMessage (bold (reducedNum plainPc _amt))
                 , " of what it is"
-                ]
-        MsgAddProjectProgressRatio {scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Add "
-                , toMessage (bold (reducedNum (colourPcSign True) _amt))
-                , " progress to the project's prototype phase"
                 ]
         MsgIsOnSameContinentAs {scriptMessageWhere = _where}
             -> mconcat

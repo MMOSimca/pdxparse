@@ -88,6 +88,11 @@ data Slot
         -- ^ The country the statement stands in, by name. No handler works
         -- this out: it is filled in wherever one country is known to stand
         -- there, and left empty wherever it could be any of several.
+    | SlotScopeState
+        -- ^ The state the statement stands in, where one state is known to
+        -- stand there.
+    | SlotScopeProject
+        -- ^ The special project the statement stands in, by name.
     deriving (Eq, Show)
 
 -- | One localization key, and how to fill it in.
@@ -1007,8 +1012,35 @@ gameTextTable = HM.fromList
             "Every specialization: $AMOUNT|G$")
     , ("add_breakthrough_progress", breakthrough "ADD_BREAKTHROUGH_PROGRESS_EFFECT_DESC" "ADD_BREAKTHROUGH_PROGRESS_EFFECT_SPECIALIZATION"
             "Every specialization: $AMOUNT|2%G$")
+      -- The game's words for these name what the statement stands in. Where
+      -- that is a place or the thing acted on, and one such is known to stand
+      -- there, they are written as they are; where it could be any of several,
+      -- they are written without it.
+    , ("can_construct_building", entry $ Polar
+            (Just (ByKnown SlotScopeState
+                (Fixed (sentence "CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName), ("STATE", SlotScopeState)]))
+                (Fixed (override "CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName)] Corrected
+                    { gameSays = "Can construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can construct a $BUILDING|Y$" }))))
+            (Just (ByKnown SlotScopeState
+                (Fixed (sentence "NOT_CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName), ("STATE", SlotScopeState)]))
+                (Fixed (override "NOT_CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName)] Corrected
+                    { gameSays = "Can't construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can't construct a $BUILDING|Y$" })))))
+    , ("add_project_progress_ratio", readAs ReadNumber $ Plain (ByKnown SlotScopeProject
+            (Fixed (sentence "EFFECT_ADD_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber), ("PROJECT", SlotScopeProject)]))
+            (Fixed (override "EFFECT_ADD_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber)] Corrected
+                { gameSays = "Add $PROGRESS|%H$ progress to special project $PROJECT|H$"
+                , weSay = "Add $PROGRESS|%H$ progress to the special project" }))))
+      -- A raid sets back whatever project the state it strikes is working on,
+      -- by a number of days only the game can reckon.
+    , ("raid_reduce_project_progress_ratio", readAs ReadNumber $ Plain (Fixed
+            (override "EFFECT_REDUCE_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber)] Corrected
+                { gameSays = "$PROJECT|H$ loses $PROGRESS|%R$ progress, setting the project back by an estimated $DAYS|R$ days."
+                , weSay = "The special project there loses $PROGRESS|%R$ progress" })))
       -- The game names the scientist in these, who is whoever the statement
       -- stands in and is named by the line above it.
+    , ("remove_scientist_role", readAs ReadAlways $ Plain (Fixed
+            (override "EFFECT_REMOVE_SCIENTIST_ROLE" [] Corrected
+                { gameSays = "$CHARACTER|H$ stops being a scientist", weSay = "stops being a scientist" })))
     , ("is_scientist_injured", readAs ReadYesNo $ polar
             (override "SCIENTIST_IS_INJURED" [] Corrected { gameSays = "$NAME|Y$ is injured", weSay = "Is injured" })
             (override "SCIENTIST_IS_NOT_INJURED" [] Corrected { gameSays = "$NAME|Y$ is healthy", weSay = "Is healthy" }))

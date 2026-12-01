@@ -504,7 +504,7 @@ stripProjectPrefix key = fromMaybe key (T.stripPrefix "sp:" key)
 specialProjectScope :: Monad m => StatementHandler m
 specialProjectScope stmt@[pdx| $_:$proj = @_ |] = do
     loc <- getGameL10n proj
-    compoundMessage (MsgSpecialProjectScope loc) stmt
+    withCurrentProject loc $ compoundMessage (MsgSpecialProjectScope loc) stmt
 specialProjectScope stmt = preStatement stmt
 
 hasDynamicModifier :: Monad m => StatementHandler m

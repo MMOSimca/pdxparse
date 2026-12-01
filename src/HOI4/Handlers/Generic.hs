@@ -364,6 +364,15 @@ numericOrVar _ _ stmt = msgToPP . MsgUnread $ preStatementText' stmt
 -- also denies itself under a @NOT@.
 tabledNumeric :: Monad m => StatementHandler m
 tabledNumeric stmt@[pdx| %_ = !n |] = ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
+-- A script constant stands for its number.
+tabledNumeric stmt@(Statement _ OpEq rhs) = do
+    mn <- case rhs of
+        GenericRhs name [] -> constantValue name
+        GenericRhs tag [name] -> constantValue (tag <> ":" <> name)
+        _ -> return Nothing
+    case mn of
+        Just n -> ownOrScript stmt (facts [(SlotNumber, LocNum n)]) Nothing
+        Nothing -> preStatement stmt
 tabledNumeric stmt = preStatement stmt
 
 -- | As 'numericOrVar', for a statement the game-text table words wherever it is

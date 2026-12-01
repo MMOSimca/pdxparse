@@ -28,6 +28,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
+* {{state|1}}: Can construct a {{icon|infrastructure|1}} in {{state|1}}
+* Any owned state: Can't construct a {{icon|infrastructure|1}}
 * Does not have a scientist with specialization: Fixture Rule
 * Has at least 2 breakthrough points in Fixture Rule
 * Is healthy
@@ -94,6 +96,10 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Gain breakthrough points: '''Fixture Rule''': {{green|1}}
 * Gain breakthrough progress: Every specialization: {{green|10.00%}}
 * Will be injured for '''30''' day(s)
+* Special project '''Fixture Rule''': Add '''10.00%''' progress to special project '''Fixture Rule'''
+* Add '''25.00%''' progress to the special project
+* The special project there loses {{red|5.00%}} progress
+* stops being a scientist
 * Starts a border war between {{state|1}} and {{state|2}}
 :* For the attacker trigger ''“A Reply Arrives”'' <!-- fixture.2 --> on win
 :* For the defender trigger ''“Harvest Report”'' <!-- fixture.3 --> on win

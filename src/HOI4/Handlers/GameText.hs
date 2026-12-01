@@ -42,7 +42,7 @@ import qualified SettingsTypes as S (formatOwnNumber)
 import qualified HOI4.GameL10n as S
 
 import HOI4.GameTextTable
-import HOI4.Localization (fillLocScopes, getCountryName)
+import HOI4.Localization (fillLocScopes, getCountryName, getStateLoc)
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
@@ -211,17 +211,18 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
         headingShape (Header _) = Just Heading
         headingShape _ = Nothing
 
--- | The facts with the country the statement stands in added to them, where one
--- country is known to stand there: something no handler works out, since it is
--- no part of the statement.
+-- | The facts with what the statement stands in added to them, where that is
+-- one country, one state or one special project that is known: something no
+-- handler works out, since it is no part of the statement.
 withScopeCountry :: Monad m => Facts -> PPT m Facts
 withScopeCountry fc = do
-    mtag <- (>>= scopeValTag) <$> getThisIdent
-    case mtag of
-        Just tag -> do
-            name <- getCountryName tag
-            return fc { fcValues = (SlotScopeCountry, LocText name) : fcValues fc }
-        Nothing -> return fc
+    mident <- getThisIdent
+    mproject <- getCurrentProject
+    standsIn <- case mident of
+        Just (ScopeValTag tag) -> (\name -> [(SlotScopeCountry, LocText name)]) <$> getCountryName tag
+        Just (ScopeValState n) -> (\name -> [(SlotScopeState, LocWiki name)]) <$> getStateLoc n
+        _ -> return []
+    return fc { fcValues = standsIn ++ [ (SlotScopeProject, LocText project) | Just project <- [mproject] ] ++ fcValues fc }
 
 -- | The handler's own message for the statement, with the text the game puts in
 -- front of such a line -- the "Not:" in front of a flag -- put in front of it.

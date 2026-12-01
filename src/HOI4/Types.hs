@@ -11,6 +11,7 @@ module HOI4.Types (
     ,   getIsInEffect, setIsInEffect
     ,   getExpandedBlocks, withExpandedBlock
     ,   getCurrentCharacter, withCurrentCharacter
+    ,   getCurrentProject, withCurrentProject
     ,   getRootIdent, withRootIdent, getFromIdent, withFromIdent
     ,   getThisIdent, withThisIdent, getPrevIdent
     ,   getNegated, withNegated
@@ -174,6 +175,7 @@ data HOI4State = HOI4State {
     -- | The character a statement is about, where the script it stands in has
     -- scoped to one by name.
     ,   hoi4currentCharacter :: Maybe Text
+    ,   hoi4currentProject :: Maybe Text
     -- | What @ROOT@ stands for in the script being written out, where known.
     ,   hoi4rootIdent :: Maybe HOI4ScopeVal
     -- | What @FROM@ stands for in the script being written out, where known.
@@ -320,6 +322,16 @@ getCurrentCharacter = asks hoi4currentCharacter
 -- the scope to tell it who is meant.
 withCurrentCharacter :: Monad m => Text -> PPT m a -> PPT m a
 withCurrentCharacter name = local $ \st -> st { hoi4currentCharacter = Just name }
+
+-- | The special project the script in hand is about, by name, if it is about
+-- one.
+getCurrentProject :: Monad m => PPT m (Maybe Text)
+getCurrentProject = asks hoi4currentProject
+
+-- | Note which special project the script in hand is about, for the length of
+-- the given action.
+withCurrentProject :: Monad m => Text -> PPT m a -> PPT m a
+withCurrentProject name = local $ \st -> st { hoi4currentProject = Just name }
 
 -- | What @ROOT@ stands for in the script being written out, where known.
 getRootIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
