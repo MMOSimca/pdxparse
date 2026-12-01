@@ -227,6 +227,9 @@ data Reader
         -- ^ Compares a number: our words for @>@ and @<@ and the message that
         -- takes them, for the comparison with a variable the game has no
         -- words for.
+    | ReadCompared
+        -- ^ Compares a number, or a variable holding one, with words of the
+        -- game's for every way it is compared.
     | ReadStat Text Text (Text -> Text -> Text -> ScriptMessage)
         -- ^ Adds to one of a country's stats: its icon, its localization key
         -- and the message for the amount given as a variable.
@@ -1020,11 +1023,11 @@ gameTextTable = HM.fromList
             (Just (ByKnown SlotScopeState
                 (Fixed (sentence "CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName), ("STATE", SlotScopeState)]))
                 (Fixed (override "CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName)] Corrected
-                    { gameSays = "Can construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can construct a $BUILDING|Y$" }))))
+                    { gameSays = "Can construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can have a $BUILDING|Y$ built in it" }))))
             (Just (ByKnown SlotScopeState
                 (Fixed (sentence "NOT_CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName), ("STATE", SlotScopeState)]))
                 (Fixed (override "NOT_CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName)] Corrected
-                    { gameSays = "Can't construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can't construct a $BUILDING|Y$" })))))
+                    { gameSays = "Can't construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can't have a $BUILDING|Y$ built in it" })))))
     , ("add_project_progress_ratio", readAs ReadNumber $ Plain (ByKnown SlotScopeProject
             (Fixed (sentence "EFFECT_ADD_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber), ("PROJECT", SlotScopeProject)]))
             (Fixed (override "EFFECT_ADD_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber)] Corrected
@@ -1222,9 +1225,53 @@ gameTextTable = HM.fromList
                 , (SlotField "left_side", Fixed (ours "Left side: '''$NAME$'''" [("NAME", SlotField "left_side")]))
                 , (SlotField "right_side", Fixed (ours "Right side: '''$NAME$'''" [("NAME", SlotField "right_side")]))
                 , (SlotField "set_default", Fixed (ours "Set back to its starting value" [])) ])
+      -- Ratios, of which the game says "or more" and "or less".
+    , ("strength_ratio", readAs (ReadBlock Nothing [Field "tag" FieldCountry, Field "ratio" FieldCompared]) $
+            Counted (SlotField "ratio")
+                (Just (Fixed (comparedTo "TRIGGER_STRENGTH_RATIO_MORE_THAN"))) (Just (Fixed (comparedTo "TRIGGER_STRENGTH_RATIO_LESS_THAN")))
+                (Just (Fixed (comparedTo "TRIGGER_STRENGTH_RATIO_MORE_THAN"))) (Just (Fixed (comparedTo "TRIGGER_STRENGTH_RATIO_LESS_THAN")))
+                (Just (Fixed (ours "Estimated army strength ratio of exactly $VALUE|H0%$ compared to $COUNTRY2$"
+                    [("VALUE", SlotField "ratio"), ("COUNTRY2", SlotField "tag")]))))
+    , ("fighting_army_strength_ratio", readAs (ReadBlock Nothing [Field "tag" FieldCountry, Field "ratio" FieldCompared]) $
+            measured (SlotField "ratio")
+                (comparedTo "TRIGGER_FIGHTING_ARMY_STRENGTH_RATIO_MORE_THAN") (comparedTo "TRIGGER_FIGHTING_ARMY_STRENGTH_RATIO_LESS_THAN"))
+    , ("naval_strength_ratio", readAs (ReadBlock Nothing [Field "tag" FieldCountry, Field "ratio" FieldCompared]) $
+            measured (SlotField "ratio")
+                (comparedTo "TRIGGER_NAVAL_STRENGTH_RATIO_MORE_THAN") (comparedTo "TRIGGER_NAVAL_STRENGTH_RATIO_LESS_THAN"))
+    , ("alliance_strength_ratio", readAs ReadCompared $ measured SlotNumber
+            (sentence "TRIGGER_ALLIANCE_STRENGTH_RATIO_MORE_THAN" value) (sentence "TRIGGER_ALLIANCE_STRENGTH_RATIO_LESS_THAN" value))
+    , ("enemies_strength_ratio", readAs ReadCompared $ measured SlotNumber
+            (sentence "TRIGGER_ENEMIES_STRENGTH_RATIO_MORE_THAN" value) (sentence "TRIGGER_ENEMIES_STRENGTH_RATIO_LESS_THAN" value))
+    , ("alliance_naval_strength_ratio", readAs ReadCompared $ measured SlotNumber
+            (sentence "TRIGGER_ALLIANCE_NAVAL_STRENGTH_RATIO_MORE_THAN" value) (sentence "TRIGGER_ALLIANCE_NAVAL_STRENGTH_RATIO_LESS_THAN" value))
+    , ("enemies_naval_strength_ratio", readAs ReadCompared $ measured SlotNumber
+            (sentence "TRIGGER_ENEMIES_NAVAL_STRENGTH_RATIO_MORE_THAN" value) (sentence "TRIGGER_ENEMIES_NAVAL_STRENGTH_RATIO_LESS_THAN" value))
+      -- Shares, of which the game says "more than" and "less than" and has no
+      -- words for either denied; ours follow its own.
+    , ("ic_ratio", readAs (ReadBlock Nothing [Field "tag" FieldCountry, Field "ratio" FieldCompared]) $
+            share [("VALUE", SlotField "ratio"), ("COUNTRY", SlotField "tag")]
+                ("TRIGGER_IC_RATIO_MORE_THAN", "Has more than $VALUE|%0Y$ of $COUNTRY$'s total number of factories."
+                    , "Has at most $VALUE|%0Y$ of $COUNTRY$'s total number of factories.")
+                ("TRIGGER_IC_RATIO_LESS_THAN", "Has less than $VALUE|%0Y$ of $COUNTRY$'s total number of factories."
+                    , "Has at least $VALUE|%0Y$ of $COUNTRY$'s total number of factories."))
+    , ("stockpile_ratio", readAs (ReadBlock Nothing [Field "archetype" FieldName, Field "ratio" FieldCompared]) $
+            share [("VALUE", SlotField "ratio"), ("EQUIPMENT", SlotField "archetype")]
+                ("TRIGGER_STOCKPILE_MORE_THAN", "Has more than $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile."
+                    , "Has at most $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile.")
+                ("TRIGGER_STOCKPILE_RATIO_LESS_THAN", "Has less than $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile."
+                    , "Has at least $VALUE|%0Y$ of fielded $EQUIPMENT$ in stockpile."))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        value = [("VALUE", SlotNumber)]
+        comparedTo key = sentence key [("VALUE", SlotField "ratio"), ("COUNTRY2", SlotField "tag")]
+        -- A share compared: each way's key, its text in the game, and our words
+        -- for that comparison denied, kept as an override of the key so that a
+        -- rewording of the game's is noticed.
+        share binds (more, moreText, atMost) (less, lessText, atLeast) = Compare
+            { wMore = Fixed (sentence more binds), wLess = Fixed (sentence less binds)
+            , wAtMost = Just (Fixed ((sentence more binds) { sFix = Just Corrected { gameSays = moreText, weSay = atMost } }))
+            , wAtLeast = Just (Fixed ((sentence less binds) { sFix = Just Corrected { gameSays = lessText, weSay = atLeast } })) }
         unsaid name = Field name FieldUnsaid
         specialization = ("SPECIALIZATION", SlotField "specialization")
         -- Breakthroughs gained in one specialization, or in every one.

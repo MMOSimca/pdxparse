@@ -262,6 +262,7 @@ readerHandler reader = case reader of
     ReadNumber -> Just tabledNumeric
     ReadNumberOrVar msgvar -> Just (tabledNumericOrVar msgvar)
     ReadComparison gt lt msgvar -> Just (tabledCompare gt lt msgvar)
+    ReadCompared -> Just tabledCompared
     ReadStat icon key msgvar -> Just (tabledIconLoc icon key msgvar)
     ReadFocus -> Just tabledFocus
     ReadIdea -> Just tabledIdeas
@@ -341,8 +342,6 @@ handlersNumericCompare :: Monad m => Trie (StatementHandler m)
 handlersNumericCompare = Tr.fromList
         [("casualties_k"                     , numericCompare "more than" "fewer than" MsgCasualtiesK MsgCasualtiesKVar)
         ,("difficulty"                       , numericCompare "higher than" "lower than" MsgDifficulty MsgDifficultyVar)
-        ,("alliance_strength_ratio"          , numericCompare "more than" "less than" MsgAllianceStrengthRatio MsgAllianceStrengthRatioVar)
-        ,("enemies_strength_ratio"           , numericCompare "over" "under" MsgEnemiesStrengthRatio MsgEnemiesStrengthRatioVar)
         ,("has_added_tension_amount"         , numericCompare "more than" "less than" MsgHasAddedTensionAmount MsgHasAddedTensionAmountVar)
         ,("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
         ,("num_of_civilian_factories_available_for_projects" , numericCompare "more than" "less than" MsgNumOfProjectFactories MsgNumOfProjectFactoriesVar)
@@ -627,19 +626,14 @@ handlersTextValue = Tr.fromList
         ,("set_province_name"           , setProvinceName)
         ,("set_victory_points"          , victoryPoints MsgSetVictoryPoints MsgSetVictoryPointsVar)
         ,("add_victory_points"          , victoryPoints MsgAddVictoryPoints MsgAddVictoryPointsVar)
-        ,("stockpile_ratio"             , textValueCompare "archetype" "ratio" "more than" "less than" MsgStockpileRatio MsgStockpileRatioVar tryLocMaybe)
-        ,("strength_ratio"              , textValueCompare "tag" "ratio" "more than" "less than" MsgStrengthRatio MsgStrengthRatioVar flagNoIcon)
         ,("remove_building"             , buildingTypeLevel MsgRemoveBuilding MsgRemoveBuildingVar)
         ,("modify_character_flag"       , withNonlocTextValue "flag" "value" MsgCharacterFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_country_flag"         , withNonlocTextValue "flag" "value" MsgCountryFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_global_flag"          , withNonlocTextValue "flag" "value" MsgGlobalFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_state_flag"           , withNonlocTextValue "flag" "value" MsgStateFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
-        ,("fighting_army_strength_ratio" , textValueCompare "tag" "ratio" "more than" "less than" MsgFightingArmyStrengthRatio MsgFightingArmyStrengthRatioVar flagNoIcon)
         ,("has_collaboration"           , tabledTextValueCompare "target" "value" "more than" "less than" MsgHasCollaborationVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("casualties_inflicted_by"     , tabledTextValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedByVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("war_length_with"             , textValueCompare "tag" "months" "more than" "less than" MsgWarLengthWith MsgWarLengthWithVar flagNoIcon)
-        ,("ic_ratio"                    , textValueCompare "tag" "ratio" "more than" "less than" MsgIcRatio MsgIcRatioVar flagNoIcon)
-        ,("naval_strength_ratio"        , textValueCompare "tag" "ratio" "more than" "less than" MsgNavalStrengthRatio MsgNavalStrengthRatioVar flagNoIcon)
         ,("non_damaged_building_level"  , tabledTextValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevelVar tryLocAndIcon SlotName buildingIcon)
         ,("power_balance_weekly_change" , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceWeeklyChange MsgPowerBalanceWeeklyChangeVar tryLocMaybe)
         ,("has_scientist_level"         , textValueCompare "specialization" "level" "more than" "less than" MsgHasScientistLevel MsgHasScientistLevelVar tryLocMaybe)

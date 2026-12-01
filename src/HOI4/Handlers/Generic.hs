@@ -37,6 +37,7 @@ module HOI4.Handlers.Generic (
     ,   tabledLocAtomIcon
     ,   tabledTextAtom
     ,   tabledCompare
+    ,   tabledCompared
     ,   numericIcon
     ,   numericIconLoc
     ,   tabledIconLoc
@@ -138,7 +139,7 @@ tabledBlock _ fields stmt@[pdx| %_ = @scr |] = do
         readFields within known block = fmap concat . sequence <$> mapM (readField within known) block
         readField :: Text -> [Field] -> GenericStatement -> PPT m (Maybe [([(Slot, LocArg)], Maybe Comparison)])
         readField within known inner = case [ f | f <- known, matchLhsText (fName f) inner ] of
-            Field name FieldCompared : _ -> return (return <$> comparedValue (within <> name) inner)
+            Field name FieldCompared : _ -> return (return <$> comparedValue (SlotField (within <> name)) inner)
             Field name (FieldBlock its) : _ -> case inner of
                 [pdx| %_ = @block |] -> readFields (within <> name <> ".") its block
                 _ -> return Nothing
@@ -159,15 +160,22 @@ tabledBlock _ _ stmt = preStatement stmt
 constantOr :: Monad m => Text -> PPT m LocArg
 constantOr name = maybe (LocWiki (typewriterText name)) LocNum <$> constantValue name
 
--- The number a field compares something with, and which way it compares it.
-comparedValue :: Text -> GenericStatement -> Maybe ([(Slot, LocArg)], Maybe Comparison)
-comparedValue name (Statement _ op rhs) = do
+-- | Handler for a statement that compares a number, or a variable holding one,
+-- which the game-text table words whichever way it is compared.
+tabledCompared :: Monad m => StatementHandler m
+tabledCompared stmt = case comparedValue SlotNumber stmt of
+    Just (values, comparison) -> ownOrScript stmt (facts values) { fcCompare = comparison } Nothing
+    Nothing -> preStatement stmt
+
+-- The number a statement compares something with, and which way it compares it.
+comparedValue :: Slot -> GenericStatement -> Maybe ([(Slot, LocArg)], Maybe Comparison)
+comparedValue slot (Statement _ op rhs) = do
     value <- case rhs of
         (floatRhs -> Just n) -> Just (LocNum n)
         GenericRhs var [] -> Just (LocWiki (typewriterText var))
         GenericRhs tag [var] -> Just (LocWiki (typewriterText (tag <> ":" <> var)))
         _ -> Nothing
-    return ([(SlotField name, value)], Just (case op of
+    return ([(slot, value)], Just (case op of
         OpGT -> More
         OpLT -> Less
         OpEq -> Exactly))

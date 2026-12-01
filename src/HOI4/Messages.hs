@@ -500,8 +500,6 @@ data ScriptMessage
     | MsgPowerBalanceValue { scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double }
     | MsgPowerBalanceValueVar { scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
     | MsgHasGovernment {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
-    | MsgAllianceStrengthRatio {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgAllianceStrengthRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgAmountResearchSlotsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgAnyWarScoreVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgCommandPowerVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -509,8 +507,6 @@ data ScriptMessage
     | MsgDate {scriptMessageCompare :: Text, scriptMessageMonth :: Text, scriptMessageDay :: Double, scriptMessageYear :: Double}
     | MsgComplianceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgResistanceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgEnemiesStrengthRatio {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgEnemiesStrengthRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasCountryLeader {scriptMessageWhom :: Text}
     | MsgExportVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgExportVariableWho { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text, scriptMessageWhom :: Text}
@@ -540,10 +536,6 @@ data ScriptMessage
     | MsgSetVictoryPointsVar {scriptMessage_where :: Text, scriptMessageAmtText :: Text}
     | MsgAddVictoryPoints {scriptMessage_where :: Text, scriptMessageAmt :: Double}
     | MsgAddVictoryPointsVar {scriptMessage_where :: Text, scriptMessageAmtText :: Text}
-    | MsgStockpileRatio {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
-    | MsgStockpileRatioVar {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
-    | MsgStrengthRatio {scriptMessage_icon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
-    | MsgStrengthRatioVar {scriptMessage_icon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgAddAce {scriptMessageName :: Text, scriptMessageCallsign :: Text, scriptMessageSurname :: Text}
     | MsgAddAiStrategy {scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageAmt :: Double}
     | MsgAddAiStrategyUnweighted {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
@@ -629,8 +621,6 @@ data ScriptMessage
     | MsgControlsProvince {scriptMessage_where :: Text}
     | MsgFactionInfluenceRatio {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgFactionInfluenceRatioVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgFightingArmyStrengthRatio {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
-    | MsgFightingArmyStrengthRatioVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgHasResourcesAmount {scriptMessageYn :: Bool, scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageIcon :: Text, scriptMessageWhere :: Text}
     | MsgAnyProvinceBuildingLevel {scriptMessageIcon :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
     | MsgCompareAutonomyState {scriptMessageCompare :: Text, scriptMessageWhat :: Text}
@@ -700,8 +690,6 @@ data ScriptMessage
     | MsgCasualtiesKVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgUnitOrganizationVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgSkillVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgIcRatio {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
-    | MsgIcRatioVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgCollectionSize {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
     | MsgCollectionSizeVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgAnyOf {scriptMessageWhat :: Text}
@@ -720,8 +708,6 @@ data ScriptMessage
     | MsgSetUnitOrganization {scriptMessageAmt :: Double}
     | MsgIsOnSameContinentAs {scriptMessageWhere :: Text}
     | MsgSetCountryLeaderIdeology {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
-    | MsgNavalStrengthRatio {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double}
-    | MsgNavalStrengthRatioVar {scriptMessageIcon :: Text, scriptMessageWhom :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text}
     | MsgSetStateProvinceController {scriptMessageWhom :: Text}
     | MsgNumPlanesStationedInRegions {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
     | MsgROOTOverlordSCOPE
@@ -3031,22 +3017,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Current ruling party is "
                 , if T.null _icon then "the same as " <> _what else _icon
                 ]
-        MsgAllianceStrengthRatio {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Estimated army strength ratio of "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " compared to enemies."
-                ]
-        MsgAllianceStrengthRatioVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Estimated army strength ratio of "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                , " compared to enemies."
-                ]
         MsgAmountResearchSlotsVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -3094,22 +3064,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " {resistance"
-                ]
-        MsgEnemiesStrengthRatio {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "The enemies strength is "
-                , _comp
-                , " "
-                , toMessage (reducedNum plainPcMin _amt)
-                , " compared to the current scope"
-                ]
-        MsgEnemiesStrengthRatioVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "The enemies strength is "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                , " compared to the current scope"
                 ]
         MsgHasCountryLeader {scriptMessageWhom = _whom}
             -> mconcat
@@ -3340,44 +3294,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " {{icon|vp|1}} to "
                 , _where
-                ]
-        MsgStockpileRatio {scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " of fielded "
-                , _what
-                , " in stockpile"
-                ]
-        MsgStockpileRatioVar {scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                , " of fielded "
-                , _what
-                , " in stockpile"
-                ]
-        MsgStrengthRatio {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ _whom
-                , " has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " of the number divisions than current scope's"
-                ]
-        MsgStrengthRatioVar {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ _whom
-                , " has "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                , " of the number divisions than current scope's"
                 ]
         MsgAddAce {scriptMessageName = _name, scriptMessageCallsign = _callsign, scriptMessageSurname = _surname}
             -> mconcat
@@ -3959,24 +3875,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " of the faction's influence"
                 ]
-        MsgFightingArmyStrengthRatio {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPc _amt))
-                , " of the army fighting strength of "
-                , _what
-                ]
-        MsgFightingArmyStrengthRatioVar {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " the value of "
-                , typewriterText _amtT
-                , " times the army fighting strength of "
-                , _what
-                ]
         MsgHasResourcesAmount {scriptMessageYn = _yn, scriptMessageCompare = _comp, scriptMessageAmt = _amt, scriptMessageIcon = _icon, scriptMessageWhere = _where}
             -> mconcat
                 [ ifThenElseT (T.null _where) "" (_where <> " ")
@@ -4482,26 +4380,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , toMessage (bold (Doc.strictText _amtT))
                 ]
-        MsgIcRatio {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " of the factories "
-                , _whom
-                , " has"
-                ]
-        MsgIcRatioVar {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (Doc.strictText _amtT))
-                , " of the factories "
-                , _whom
-                , " has"
-                ]
         MsgCollectionSize {scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
             -> mconcat
                 [ _what
@@ -4621,24 +4499,6 @@ instance RenderMessage Script ScriptMessage where
                 , _icon
                 , toMessage (italic (Doc.strictText _what))
                 , " ideology"
-                ]
-        MsgNavalStrengthRatio {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Has a navy "
-                , _comp
-                , " "
-                , toMessage (bold (reducedNum plainPcMin _amt))
-                , " as strong as the navy of "
-                , _whom
-                ]
-        MsgNavalStrengthRatioVar {scriptMessageWhom = _whom, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Has a navy "
-                , _comp
-                , " "
-                , toMessage (bold (Doc.strictText _amtT))
-                , " as strong as the navy of "
-                , _whom
                 ]
         MsgSetStateProvinceController {scriptMessageWhom = _whom}
             -> mconcat

@@ -23,8 +23,16 @@
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
+* Estimated army strength ratio of '''150%''' or more compared to {{flag|France}}<!-- FRA -->
+* Estimated army strength ratio of '''80%''' or less compared to {{flag|France}}<!-- FRA -->
+* Estimated army strength ratio of exactly '''100%''' compared to {{flag|France}}<!-- FRA -->
+* Estimated army strength ratio of '''75%''' or less compared to enemies
+* Estimated army strength ratio of <tt>fixture_<wbr>counter</tt> or more compared to enemies
+* Has more than '''40%''' of {{flag|France}}<!-- FRA -->'s total number of factories
+* Has at most '''40%''' of {{flag|France}}<!-- FRA -->'s total number of factories
+* Has at least '''130%''' of fielded Fixture Rule in stockpile
 * {{state|1}}: Can construct a {{icon|infrastructure|1}} in {{state|1}}
-* Any owned state: Can't construct a {{icon|infrastructure|1}}
+* Any owned state: Can't have a {{icon|infrastructure|1}} built in it
 * Does not have a scientist with specialization: Fixture Rule
 * Has at least 2 breakthrough points in Fixture Rule
 * Is healthy
@@ -60,7 +68,7 @@
 * Is ''not'' in the technology sharing group ''“fixture_group_name”''
 * Opinion of {{flag|France}} at least '''−10'''
 * Country flag <tt>fixture_<wbr>engineers_<wbr>sent</tt> is set Is set to 1.
-* {{flag|France}} has exactly '''50%''' of the number divisions than current scope's
+* Estimated army strength ratio of exactly '''50%''' compared to {{flag|France}}<!-- FRA -->
 * Game rule {{flag|German Reich}} is set to the option <tt>DEFAULT</tt>
 * Game rule <tt>fixture_<wbr>tempo</tt> is not set to the option <tt>FAST</tt>
 | mtth = 
@@ -155,7 +163,7 @@
 :* Less than '''30%''' {{icon|stability|1}}
 * Base weight * '''3''' if the following are true:
 :* {{flag|France}}<!-- FRA -->: At war
-* Base weight * '''2''' if the following is true: {{flag|France}} has at least '''50%''' of the number divisions than current scope's
+* Base weight * '''2''' if the following is true: Estimated army strength ratio of '''50%''' or more compared to {{flag|France}}<!-- FRA -->
 }}
 {{Option
 | option_text = Let them wait.
