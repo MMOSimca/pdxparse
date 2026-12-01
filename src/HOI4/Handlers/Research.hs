@@ -7,8 +7,6 @@ doctrine costs and doctrine mastery.
 -}
 module HOI4.Handlers.Research (
         addTechBonus
-    ,   addBreakthrough
-    ,   addScientistXp
     ,   doctrinePage
     ,   addDoctrineCostReduction
     ,   setTechnology
@@ -28,7 +26,6 @@ import qualified Data.Text as T
 import Control.Monad (foldM)
 
 import Abstract -- everything
-import qualified Doc -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
@@ -39,7 +36,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 import HOI4.WikiTables (doctrineFolderIds, doctrineFolders)
 
-import HOI4.Handlers.Core (constantOrNumber, joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink)
+import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink)
 
 --------------------
 -- add_tech_boost --
@@ -98,41 +95,6 @@ addTechBonus stmt@[pdx| %_ = @scr |]
                     _ -> warn (BadValue "add_technology_bonus" stmt) $ preMessage stmt
             msgToPP tbmsg
 addTechBonus stmt = preStatement stmt
-
--- | Handler for @add_breakthrough_progress@ and @add_breakthrough_points@, which
--- advance a country towards its next special project breakthrough in one
--- specialization, or hand it whole breakthroughs outright.
---
--- The amount may be a number or the name of a script constant, and the
--- specialization may be @all@, in which case there is no one specialization to
--- name and the message says so instead.
-addBreakthrough :: Monad m =>
-    ScriptMessage -> (Text -> Double -> ScriptMessage) -> StatementHandler m
-addBreakthrough headmsg linemsg stmt@[pdx| %_ = @scr |] = do
-    let (mspec, rest) = extractStmt (matchLhsText "specialization") scr
-        (mvalue, _) = extractStmt (matchLhsText "value") rest
-    mamt <- maybe (return Nothing) constantOrNumber mvalue
-    case (mspec, mamt) of
-        (Just [pdx| %_ = $spec |], Just amt) -> do
-            specloc <- if spec == "all"
-                        then return ""
-                        else Doc.oneLine <$> getGameL10n spec
-            return [Line headmsg [Line (linemsg specloc amt) []]]
-        _ -> preStatement stmt
-addBreakthrough _ _ stmt = preStatement stmt
-
--- | Handler for @add_scientist_xp@, which is written in the scope of the
--- scientist it is about, so the line above it is what names them. The amount is
--- most often a script constant rather than a number written out.
-addScientistXp :: forall m. Monad m => StatementHandler m
-addScientistXp stmt@[pdx| %_ = @scr |] = do
-    xp <- maybe (return Nothing) constantOrNumber (fst (extractStmt (matchLhsText "experience") scr))
-    case (xp, fst (extractStmt (matchLhsText "specialization") scr)) of
-        (Just amt, Just [pdx| %_ = $field |]) -> do
-            fieldloc <- getGameL10n field
-            msgToPP $ MsgAddScientistXp amt fieldloc
-        _ -> preStatement stmt
-addScientistXp stmt = preStatement stmt
 
 -------------------------------------
 -- Handler for add_doctrine_cost_reduction  --

@@ -287,10 +287,6 @@ data ScriptMessage
     | MsgCharacterListTooltip {scriptMessageAmtText :: Text, scriptMessageWhat :: Text}
     | MsgTechEnables {scriptMessageWhat :: Text}
     | MsgTechEnablesBuilding {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgAddBreakthroughProgress
-    | MsgAddBreakthroughPoints
-    | MsgBreakthroughProgress {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgBreakthroughPoints {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgClearFlag {scriptMessageFlagType :: Text, scriptMessageName :: Text, scriptMessageLoc :: Text}
     | MsgHasFlag {scriptMessageFlagType :: Text, scriptMessageName :: Text, scriptMessageLoc :: Text}
     | MsgHasFlagFor {scriptMessageFlagType :: Text, scriptMessageName :: Text, scriptMessageAmtText :: Text, scriptMessageTime :: Text, scriptMessageDate :: Text, scriptMessageLoc :: Text}
@@ -372,7 +368,6 @@ data ScriptMessage
     | MsgRemoveRelationModifier {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgHasRelationModifier {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgAmountTakenIdeas {scriptMessageComp :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text}
-    | MsgAddScientistXp {scriptMessageAmt :: Double, scriptMessageWhat :: Text}
     | MsgGainXp {scriptMessageAmt :: Double}
     | MsgHasResourcesInCountry {scriptMessageWhat :: Text, scriptMessageComp :: Text, scriptMessageAmt :: Double, scriptMessageIcon :: Text}
     | MsgHasPowerBalance {scriptMessageWhat :: Text}
@@ -1395,22 +1390,6 @@ instance RenderMessage Script ScriptMessage where
         -- special project specialization at a time, so the specialization heads
         -- its own line under the sentence naming what is being gained, which is
         -- how the game writes it too.
-        MsgAddBreakthroughProgress
-            -> "Gain breakthrough progress:"
-        MsgAddBreakthroughPoints
-            -> "Gain breakthrough points:"
-        MsgBreakthroughProgress {scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ ifThenElseT (T.null _what) "Every specialization" (boldText _what)
-                , ": "
-                , toMessage $ reducedNum (colourPcMin True) _amt
-                ]
-        MsgBreakthroughPoints {scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ ifThenElseT (T.null _what) "Every specialization" (boldText _what)
-                , ": "
-                , toMessage $ colourNumMin True _amt
-                ]
         MsgClearFlag {scriptMessageFlagType = _flagType, scriptMessageName = _name, scriptMessageLoc = _loc}
             -> mconcat $ ifThenElse (T.null _loc)
                 [ "Clear "
@@ -1910,13 +1889,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Gains "
                 , toMessage (bold (plainNumMin _amt))
                 , " experience"
-                ]
-        MsgAddScientistXp {scriptMessageAmt = _amt, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Gains "
-                , toMessage (bold (plainNumMin _amt))
-                , " experience in "
-                , _what
                 ]
         MsgHasResourcesInCountry {scriptMessageWhat = _what, scriptMessageComp = _comp, scriptMessageAmt = _amt, scriptMessageIcon = _icon}
             -> mconcat

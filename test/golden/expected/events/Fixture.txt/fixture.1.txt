@@ -23,6 +23,10 @@
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
+* Does not have a scientist with specialization: Fixture Rule
+* Has at least 2 breakthrough points in Fixture Rule
+* Is healthy
+* Is assigned to a project
 * At least '''100.00K''' {{icon|manpower|1}} in '''Fixture Rule''' divisions
 * At least '''1''' divisions in {{state|1}} against border of {{state|2}}
 * At most '''2''' '''Fixture Rule''' divisions in {{state|1}} against border of {{state|2}}
@@ -79,7 +83,12 @@
 * White peace with {{flag|France}}<!-- FRA -->
 * Transfer the entire navy to {{flag|France}}<!-- FRA --> as a government in exile
 * Becomes a '''Government in Exile''' in {{flag|France}}<!-- FRA --> with '''50''' legitimacy
-* Gain '''+2''' scientist levels in ''Fixture Rule''
+* gains '''2''' level(s) in '''Fixture Rule'''
+* gains '''500''' experience in '''Fixture Rule'''
+* gains '''Fixture Rule'''
+* Gain breakthrough points: '''Fixture Rule''': {{green|1}}
+* Gain breakthrough progress: Every specialization: {{green|10.00%}}
+* Will be injured for '''30''' day(s)
 * Starts a border war between {{state|1}} and {{state|2}}
 :* For the attacker trigger ''“A Reply Arrives”'' <!-- fixture.2 --> on win
 :* For the defender trigger ''“Harvest Report”'' <!-- fixture.3 --> on win

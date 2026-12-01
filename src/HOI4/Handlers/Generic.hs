@@ -154,6 +154,11 @@ tabledBlock (Just bare) fields stmt
             Nothing -> preStatement stmt
 tabledBlock _ _ stmt = preStatement stmt
 
+-- The number a script constant stands for, or the name as it is written where
+-- it is no constant's.
+constantOr :: Monad m => Text -> PPT m LocArg
+constantOr name = maybe (LocWiki (typewriterText name)) LocNum <$> constantValue name
+
 -- The number a field compares something with, and which way it compares it.
 comparedValue :: Text -> GenericStatement -> Maybe ([(Slot, LocArg)], Maybe Comparison)
 comparedValue name (Statement _ op rhs) = do
@@ -172,6 +177,8 @@ comparedValue _ _ = Nothing
 fieldValue :: Monad m => Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
 fieldValue (Field _ FieldUnsaid) _ = return (Just [])
 fieldValue (Field name FieldFlagOn) stmt = fieldValue (Field name FieldFlag) stmt
+fieldValue (Field _ FieldNameOrAll) [pdx| %_ = ?key |]
+    | T.toLower key == "all" = return (Just [])
 fieldValue (Field _ (FieldAs name kind)) stmt = fieldValue (Field name kind) stmt
 fieldValue (Field _ FieldFlag) [pdx| %_ = ?yn |]
     | T.toLower yn == "no" = return (Just [])
@@ -199,8 +206,9 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldDays, [pdx| %_ = $vartag:$var |]) -> return (Just (LocWiki (typewriterText (vartag <> ":" <> var))))
     (FieldDays, [pdx| %_ = $var |]) -> return (Just (LocWiki (typewriterText var)))
     (FieldNumber, [pdx| %_ = !n |]) -> return (Just (LocNum n))
-    (FieldNumber, [pdx| %_ = $vartag:$var |]) -> return (Just (LocWiki (typewriterText (vartag <> ":" <> var))))
-    (FieldNumber, [pdx| %_ = $var |]) -> return (Just (LocWiki (typewriterText var)))
+    (FieldNumber, [pdx| %_ = $vartag:$var |]) -> Just <$> constantOr (vartag <> ":" <> var)
+    (FieldNumber, [pdx| %_ = $var |]) -> Just <$> constantOr var
+    (FieldNameOrAll, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
     (FieldFlag, [pdx| %_ = ?yn |])
         | T.toLower yn == "yes" -> return (Just (LocText ""))
     _ -> return Nothing

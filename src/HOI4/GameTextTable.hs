@@ -260,8 +260,12 @@ data FieldKind
     | FieldScriptName
         -- ^ A name of script's own, written as it stands in typewriter face.
     | FieldNumber
-        -- ^ A number, or a variable holding one, which is written by name in
-        -- typewriter face.
+        -- ^ A number, the name of a script constant that stands for one, or a
+        -- variable holding one, which is written by name in typewriter face.
+    | FieldNameOrAll
+        -- ^ As 'FieldName', where script may write @all@ for every such thing
+        -- there is: that fills no slot, and the sentence that does without
+        -- the name says so.
     | FieldText
         -- ^ A text of script's own, written as it stands.
     | FieldRegion
@@ -980,8 +984,43 @@ gameTextTable = HM.fromList
             effect "FACTION_ADD_EXTRA_GOAL_SLOT_NO_FACTION" [("VAL", SlotField "value"), ("CATEGORY", SlotField "category")])
     , ("become_exiled_in", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "legitimacy" FieldNumber]) $ Plain (Fixed
             (ours "Becomes a '''Government in Exile''' in $COUNTRY$ with '''$VAL$''' legitimacy" [("COUNTRY", SlotField "target"), ("VAL", SlotField "legitimacy")])))
-    , ("add_scientist_level", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "level" FieldNumber]) $ Plain (Fixed
-            (ours "Gain '''$VAL|=$''' scientist levels in ''$NAME$''" [("VAL", SlotField "level"), ("NAME", SlotField "specialization")])))
+      -- Scientists and special projects. The game keeps its words for these in
+      -- a file of their own, under keys that do not open with EFFECT or
+      -- TRIGGER as the rest do.
+    , ("add_scientist_level", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "level" FieldNumber]) $
+            effect "SCIENTIST_ADD_LEVEL_SPECIALIZATION_EFFECT" [("LEVELS", SlotField "level"), specialization])
+    , ("add_scientist_xp", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "experience" FieldNumber]) $
+            effect "SCIENTIST_ADD_XP_SPECIALIZATION_EFFECT" [("XP", SlotField "experience"), specialization])
+    , ("add_scientist_trait", readAs ReadName $ effect "SCIENTIST_ADD_TRAIT_EFFECT" [("TRAIT_NAME", SlotName)])
+    , ("has_scientist_specialization", readAs ReadName $
+            namedBy "SPECIALIZATION" "HAS_SCIENTIST_WITH_SKILL_IN_SPECIALIZATION" "NOT_HAS_SCIENTIST_WITH_SKILL_IN_SPECIALIZATION")
+      -- The game writes the whole of this line in green or in red, by whether
+      -- the country has the points as the player looks at it.
+    , ("has_breakthrough_points", readAs (ReadBlock Nothing [Field "specialization" FieldName, Field "value" FieldNumber]) $ polar
+            (override "BREAKTHROUGH_POINTS_TRIGGER_ENOUGH_POINTS" [("AMOUNT", SlotField "value"), specialization] Corrected
+                { gameSays = "§GHas at least $AMOUNT$ breakthrough points in $SPECIALIZATION$§!"
+                , weSay = "Has at least $AMOUNT$ breakthrough points in $SPECIALIZATION$" })
+            (override "BREAKTHROUGH_POINTS_TRIGGER_NOT_ENOUGH_POINTS" [("AMOUNT", SlotField "value"), specialization] Corrected
+                { gameSays = "§RDoes not have $AMOUNT$ breakthrough points in $SPECIALIZATION$§!"
+                , weSay = "Does not have $AMOUNT$ breakthrough points in $SPECIALIZATION$" }))
+    , ("add_breakthrough_points", breakthrough "ADD_BREAKTHROUGH_POINTS_EFFECT_DESC" "ADD_BREAKTHROUGH_POINTS_EFFECT_SPECIALIZATION"
+            "Every specialization: $AMOUNT|G$")
+    , ("add_breakthrough_progress", breakthrough "ADD_BREAKTHROUGH_PROGRESS_EFFECT_DESC" "ADD_BREAKTHROUGH_PROGRESS_EFFECT_SPECIALIZATION"
+            "Every specialization: $AMOUNT|2%G$")
+      -- The game names the scientist in these, who is whoever the statement
+      -- stands in and is named by the line above it.
+    , ("is_scientist_injured", readAs ReadYesNo $ polar
+            (override "SCIENTIST_IS_INJURED" [] Corrected { gameSays = "$NAME|Y$ is injured", weSay = "Is injured" })
+            (override "SCIENTIST_IS_NOT_INJURED" [] Corrected { gameSays = "$NAME|Y$ is healthy", weSay = "Is healthy" }))
+    , ("is_active_scientist", readAs ReadYesNo $ polar
+            (override "SCIENTIST_IS_ASSIGNED_TO_A_PROJECT" [] Corrected
+                { gameSays = "Scientist $NAME|Y$ is assigned to a project", weSay = "Is assigned to a project" })
+            (override "SCIENTIST_IS_NOT_ASSIGNED_TO_A_PROJECT" [] Corrected
+                { gameSays = "Scientist $NAME|Y$ is not assigned to a project", weSay = "Is not assigned to a project" }))
+    , ("injure_scientist_for_days", readAs ReadNumber $ Plain (Fixed
+            (override "SPECIAL_PROJECT_INJURE_SCIENTIST_FOR_DAYS" [("DAYS", SlotNumber)] Corrected
+                { gameSays = "[Character.GetName] will be injured for $DAYS|Y$ day(s)"
+                , weSay = "Will be injured for $DAYS|Y$ day(s)" })))
       -- A border war is named by the two states it is fought between.
     , ("has_border_war_between", readAs (ReadBlock Nothing borderWar) $ polar
             (sentence "TRIGGER_HAS_BORDER_WAR" (sides "attacker" "defender"))
@@ -1155,6 +1194,13 @@ gameTextTable = HM.fromList
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
         unsaid name = Field name FieldUnsaid
+        specialization = ("SPECIALIZATION", SlotField "specialization")
+        -- Breakthroughs gained in one specialization, or in every one.
+        breakthrough heading line everyLine = readAs (ReadBlock Nothing [Field "specialization" FieldNameOrAll, Field "value" FieldNumber]) $
+            Listed (Fixed (sentence heading []))
+                [ (SlotField "value", ByKnown (SlotField "specialization")
+                    (Fixed (sentence line [specialization, ("AMOUNT", SlotField "value")]))
+                    (Fixed (ours everyLine [("AMOUNT", SlotField "value")]))) ]
         -- One side of a border war as it is started: its state, and the
         -- events its country gets as the war ends.
         side = [Field "state" FieldState, Field "on_win" FieldEvent, Field "on_lose" FieldEvent, Field "on_cancel" FieldEvent]
