@@ -15,7 +15,6 @@ module HOI4.Handlers.Industry (
     ,   addResource
     ,   modifyBuildingResources
     ,   addEquipment
-    ,   giveResourceRights
     ,   hasResourcesRights
     ,   hasResourcesAmount
     ,   addEquipmentSubsidy
@@ -284,52 +283,6 @@ addEquipment stmt@[pdx| %_ = @scr |]
                     (_, Just amountvar) -> return $ MsgAddEquipmentToStockpileVar amountvar flagloc equiploc variant
                     _ -> return $ preMessage stmt
 addEquipment stmt = preStatement stmt
-
---------------------------------------
--- Handler for give_resource_rights --
---------------------------------------
-data GiveRights = GiveRights
-        {   gr_receiver :: Text
-        ,   gr_state :: Maybe Int
-        ,   gr_statevar :: Maybe Text
-        ,   gr_resource :: Maybe [Text]
-        }
-
-newGR :: GiveRights
-newGR = GiveRights undefined Nothing Nothing Nothing
-
-giveResourceRights :: forall m. Monad m => StatementHandler m
-giveResourceRights stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppGR =<< foldM addLine newGR scr
-    where
-        addLine :: GiveRights -> GenericStatement -> PPT m GiveRights
-        addLine gr [pdx| receiver = ?txt |] = return gr { gr_receiver = txt }
-        addLine gr [pdx| state = !num |] = return gr { gr_state = Just num }
-        addLine gr [pdx| state = ?txt |] = return gr { gr_statevar = Just txt }
-        addLine gr [pdx| resources = @scr |] =
-            let ress = mapMaybe getbareRess scr in
-            return gr { gr_resource = Just ress }
-        addLine gr stmt = warn (UnknownSection "give_resource_rights" stmt) $ return gr
-        ppGR :: GiveRights -> PPT m ScriptMessage
-        ppGR gr = do
-            flag_loc <- flagText (Just HOI4Country) (gr_receiver gr)
-            resloc <- case gr_resource gr of
-                Just resl -> do
-                    reslloc <- traverse getGameL10n resl
-                    return $ T.intercalate ", " resl <> " "
-                _ -> return mempty
-            case (gr_state gr, gr_statevar gr) of
-                (Just state, _) -> do
-                    state_loc <- getStateLoc state
-                    return $ MsgGiveResourceRights flag_loc state_loc resloc
-                (_, Just state) -> do
-                    state_loc <- eGetStateText (Left state)
-                    return $ MsgGiveResourceRights flag_loc state_loc resloc
-                _ -> return $ preMessage stmt
-
-        getbareRess (StatementBare (GenericLhs e [])) = Just e
-        getbareRess stmt = warn (UnknownSection "give_resource_rights array" stmt) Nothing
-giveResourceRights stmt = preStatement stmt
 
 -- | Whether anyone holds the rights to a state's resources. The receiver and
 -- the state may each be left out where the scope already names one of them.

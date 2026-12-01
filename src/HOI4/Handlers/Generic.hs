@@ -205,6 +205,9 @@ fieldValue (Field _ FieldUnsaid) _ = return (Just [])
 fieldValue (Field name FieldFlagOn) stmt = fieldValue (Field name FieldFlag) stmt
 fieldValue (Field _ FieldNameOrAll) [pdx| %_ = ?key |]
     | T.toLower key == "all" = return (Just [])
+fieldValue (Field name FieldNumberOrAll) stmt = case stmt of
+    [pdx| %_ = ?key |] | T.toLower key == "all" -> return (Just [])
+    _ -> fieldValue (Field name FieldNumber) stmt
 fieldValue (Field _ (FieldAs name kind)) stmt = fieldValue (Field name kind) stmt
 fieldValue (Field _ FieldFlag) [pdx| %_ = ?yn |]
     | T.toLower yn == "no" = return (Just [])
@@ -219,6 +222,10 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
+    (FieldProvince, [pdx| %_ = !provid |]) -> Just . LocWiki <$> getProvinceLoc provid
+    (FieldNames, [pdx| %_ = @items |]) -> do
+        names <- mapM getGameL10n [ key | StatementBare (GenericLhs key []) <- items ]
+        return (Just (LocText (T.intercalate ", " names)))
     (FieldEvent, [pdx| %_ = ?eid |]) -> do
         title <- fromMaybe eid <$> getEventTitle eid
         return (Just (LocWiki ("''\x201C" <> title <> "\x201D'' <!-- " <> eid <> " -->")))

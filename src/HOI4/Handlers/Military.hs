@@ -20,10 +20,8 @@ module HOI4.Handlers.Military (
     ,   teleportArmies
     ,   navalStrengthComparison
     ,   setDivisionTemplateLock
-    ,   clearDivisionTemplateCap
     ,   createShip
     ,   addUnitsToDivisionTemplate
-    ,   setDivisionTemplateCap
     ,   transferUnitsFraction
     ) where
 
@@ -383,15 +381,6 @@ setDivisionTemplateLock stmt@[pdx| %_ = @scr |] = case (template, locked) of
         addLine acc stmt = warn (UnknownSection "set_division_template_lock" stmt) acc
 setDivisionTemplateLock stmt = preStatement stmt
 
--- | Handler for @clear_division_template_cap@, which lifts the limit on how many
--- divisions of a template the country may hold.
-clearDivisionTemplateCap :: Monad m => StatementHandler m
-clearDivisionTemplateCap stmt@[pdx| %_ = @scr |] =
-    case [name | [pdx| division_template = ?name |] <- scr] of
-        (name : _) -> msgToPP (MsgClearDivisionTemplateCap name)
-        [] -> preStatement stmt
-clearDivisionTemplateCap stmt = preStatement stmt
-
 ----------------------------
 -- Handler for create_ship --
 ----------------------------
@@ -455,30 +444,6 @@ addUnitsToDivisionTemplate stmt@[pdx| %_ = @scr |] =
         -- it to add, so there is nothing in it worth reading on the wiki.
         unitNames uscr = [unit | [pdx| $unit = %_ |] <- uscr]
 addUnitsToDivisionTemplate stmt = preStatement stmt
-
-------------------------------------------
--- Handler for set_division_template_cap --
-------------------------------------------
--- | Handler for @set_division_template_cap@, which limits how many divisions of
--- a template the country may hold. The cap is often a script constant rather
--- than a number written out.
-setDivisionTemplateCap :: forall m. Monad m => StatementHandler m
-setDivisionTemplateCap stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing, Nothing) scr of
-        (Just name, mcap, mcapvar) -> do
-            constant <- maybe (return Nothing) constantValue mcapvar
-            case (mcap, constant, mcapvar) of
-                (Just cap, _, _) -> msgToPP (MsgSetDivisionTemplateCap name cap)
-                (_, Just cap, _) -> msgToPP (MsgSetDivisionTemplateCap name cap)
-                (_, _, Just capvar) -> msgToPP (MsgSetDivisionTemplateCapVar name capvar)
-                _ -> msgToPP (MsgSetDivisionTemplateCap name 1)
-        _ -> preStatement stmt
-    where
-        addLine (n, c, cv) [pdx| division_template = ?nm |] = (Just nm, c, cv)
-        addLine (n, c, cv) [pdx| division_cap = !amt |] = (n, Just amt, cv)
-        addLine (n, c, cv) [pdx| division_cap = $var |] = (n, c, Just var)
-        addLine acc stmt = warn (UnknownSection "set_division_template_cap" stmt) acc
-setDivisionTemplateCap stmt = preStatement stmt
 
 -------------------------------------
 -- Handler for transfer_units_fraction --

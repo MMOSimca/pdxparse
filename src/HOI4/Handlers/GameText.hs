@@ -272,6 +272,9 @@ resolvePick fc (ByNumber slot alts other) =
     where
         numbered (LocNum n) = lookup n alts
         numbered _ = Nothing
+resolvePick fc (ByWord slot alts other) = resolvePick fc $ case lookup slot (fcValues fc) of
+    Just (LocText word) -> fromMaybe other (lookup (T.toLower word) alts)
+    _ -> other
 resolvePick fc (BySign slot gain loss) = return . Just $ case lookup slot (fcValues fc) of
     Just (LocNum n) | n < 0 -> loss
     _ -> gain

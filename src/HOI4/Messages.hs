@@ -259,7 +259,6 @@ data ScriptMessage
     | MsgGainLoseLocIconVar {scriptMessageIcon :: Text, scriptMessageLoc :: Text, scriptMessageAmtText :: Text}
     | MsgAddExtraStateSharedBuildingSlotsVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text}
     | MsgDiplomaticRelation {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
-    | MsgGiveResourceRights {scriptMessageWho :: Text, scriptMessageWhere :: Text, scriptMessageWhat :: Text}
     | MsgTrait {scriptMessageYn :: Bool, scriptMessageLoc :: Text}
     | MsgTraitIdeo {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgTraitChar {scriptMessageWho :: Text, scriptMessageYn :: Bool, scriptMessageLoc :: Text}
@@ -295,8 +294,6 @@ data ScriptMessage
     | MsgGlobalFlag
     | MsgStateFlag
     | MsgUnitLeaderFlag
-    | MsgHasAddedTensionAmount {scriptMessageAmt :: Double, scriptMessageCompare :: Text}
-    | MsgHasAddedTensionAmountVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasAirExperienceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasArmyExperienceVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgHasBombingWarSupportVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -336,11 +333,9 @@ data ScriptMessage
     | MsgReverseAddOpinion {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text}
     | MsgAddOpinionDur {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageYears :: Double}
     | MsgReverseAddOpinionDur {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageYears :: Double}
-    | MsgAddNamedThreat {scriptMessageIcon :: Text, scriptMessageAmt :: Double, scriptMessageWhom :: Text}
     | MsgAddTechBonus {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageUses :: Double}
     | MsgAddTechBonusAhead {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageUses :: Double}
     | MsgAddTechBonusAheadBoth {scriptMessageBonus :: Double, scriptMessageYearahead :: Double, scriptMessageWhat :: Text, scriptMessageUses :: Double}
-    | MsgAddToWar {scriptMessageWho :: Text, scriptMessageWhom :: Text, scriptMessageWhy :: Text}
     | MsgCreateEquipmentVariant {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgCreateWG {scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageStates :: Text}
     | MsgCreateWGDuration {scriptMessageWhat :: Text, scriptMessageWhom :: Text, scriptMessageAmt :: Double, scriptMessageStates :: Text}
@@ -405,7 +400,6 @@ data ScriptMessage
     | MsgFocusLink {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
     | MsgFocusNamed {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgSetDivisionTemplateLock {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
-    | MsgClearDivisionTemplateCap {scriptMessageWhat :: Text}
     | MsgCompleteNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgUnlockNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
     | MsgFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageAnchor :: Text}
@@ -502,7 +496,6 @@ data ScriptMessage
     | MsgIdeologyPopularity {scriptMessageIcon :: Text, scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgIdeologyPopularityVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumFactionMembersVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgAnnexCountry {scriptMessageWhom :: Text, scriptMessageWhat :: Text}
     | MsgAddResource {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
     | MsgAddResourceVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessageWhere :: Text}
     | MsgAddPopularity {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
@@ -516,8 +509,6 @@ data ScriptMessage
     | MsgCanBuildRailway {scriptMessageStart :: Text, scriptMessageEnd :: Text}
     | MsgCanBuildRailwayProv {scriptMessageStartProv :: Text, scriptMessageEndProv :: Text}
     | MsgCanBuildRailwayPath {scriptMessagePath :: Text}
-    | MsgSetProvinceName {scriptMessage_icon :: Text, scriptMessageWhom :: Text, scriptMessage_where :: Text}
-    | MsgSetProvinceNameVar {scriptMessage_icon :: Text, scriptMessage_whom :: Text, scriptMessage_amt_text :: Text}
     | MsgSetVictoryPoints {scriptMessage_where :: Text, scriptMessageAmt :: Double}
     | MsgSetVictoryPointsVar {scriptMessage_where :: Text, scriptMessageAmtText :: Text}
     | MsgAddVictoryPoints {scriptMessage_where :: Text, scriptMessageAmt :: Double}
@@ -614,8 +605,6 @@ data ScriptMessage
     | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
     | MsgRemoveCountryLeaderRole {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgSetDivisionTemplateCap {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgSetDivisionTemplateCapVar {scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgCreateShip {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
     | MsgAddEquipmentSubsidy {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentSubsidyVar {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
@@ -628,8 +617,6 @@ data ScriptMessage
     | MsgTeleportArmiesArray {scriptMessageWhat :: Text}
     | MsgTeleportArmiesProvince {scriptMessageAmt :: Double}
     | MsgTeleportArmiesCapital
-    | MsgDestroyShips {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
-    | MsgDestroyShipsVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text}
     | MsgAllClaimant
     | MsgAnyStateIn {scriptMessageWhere :: Text}
     | MsgAnyStateInArray {scriptMessageWhat :: Text}
@@ -644,7 +631,6 @@ data ScriptMessage
     | MsgRandomScientist
     | MsgEveryFactionMember
     | MsgAnyOtherCountryWithOriginalTagOf {scriptMessageWhat :: Text}
-    | MsgRemoveWargoal {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgRandomListAddModifierVar {scriptMessageAmtText :: Text}
     | MsgRandomListModifierVar {scriptMessageAmtText :: Text}
     | MsgForLoop {scriptMessageVar :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageAmtText :: Text}
@@ -1187,13 +1173,6 @@ instance RenderMessage Script ScriptMessage where
                 [ _what
                 , _whom
                 ]
-        MsgGiveResourceRights {scriptMessageWhere = _where, scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Give "
-                , _who
-                , " rights to the ", _what ,"resources in "
-                ,  _where
-                ]
         MsgTrait {scriptMessageYn = _yn, scriptMessageLoc = _loc}
             -> mconcat
                 [ ifThenElseT _yn "Gains " "Loses "
@@ -1466,22 +1445,6 @@ instance RenderMessage Script ScriptMessage where
             -> "state"
         MsgUnitLeaderFlag
             -> "unit leader"
-        MsgHasAddedTensionAmount {scriptMessageAmt = _amt, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has caused "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " {{icon|world tension|1}}"
-                ]
-        MsgHasAddedTensionAmountVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
-            -> mconcat
-                [ "Has caused "
-                , _comp
-                , " "
-                , typewriterText _amtT
-                , " {{icon|world tension|1}}"
-                ]
         MsgHasAirExperienceVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has "
@@ -2198,11 +2161,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _what))
                 , " template and training or disbanding units belonging to it"
                 ]
-        MsgClearDivisionTemplateCap {scriptMessageWhat = _what}
-            -> mconcat
-                [ "Clear division cap for "
-                , toMessage (bold (Doc.strictText _what))
-                ]
         MsgCompleteNationalFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
             -> mconcat
                 [ "Complete national focus "
@@ -2421,16 +2379,6 @@ instance RenderMessage Script ScriptMessage where
         -- what the modifiers around it come to, so it is given as it stands.
         MsgCustomModifierTooltip {scriptMessageLoc = _what}
             -> _what
-        MsgAddNamedThreat {scriptMessageIcon = _icon, scriptMessageAmt = _amt, scriptMessageWhom = _whom}
-            -> mconcat
-                [ "{{icon|world tension|1}} is "
-                , toMessage (increasedOrDecreased _amt)
-                , " by "
-                , toMessage $ templateColor (colourNumSign False _amt)
-                , " ("
-                , toMessage (italicText _whom)
-                , ")"
-                ]
         MsgAddTechBonus {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageUses = _uses}
             -> mconcat
                 [ toMessage (bold (plainNumMin _uses <> "x"))
@@ -2458,13 +2406,6 @@ instance RenderMessage Script ScriptMessage where
                 , plural _year " year" " years"
                 , " ahead of time penalty reduction towards: "
                 , _what
-                ]
-        MsgAddToWar {scriptMessageWho = _who, scriptMessageWhom = _whom, scriptMessageWhy = _why}
-            -> mconcat
-                [ "Joins "
-                , _who
-                , " in war against "
-                , _whom
                 ]
         MsgCreateEquipmentVariant {scriptMessageWhat = _what, scriptMessageWhat2 = _what2}
             -> mconcat
@@ -3028,12 +2969,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " members"
                 ]
-        MsgAnnexCountry {scriptMessageWhom = _whom, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Annex "
-                , _whom
-                , _what
-                ]
         MsgAddResource {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt, scriptMessageWhere = _where}
             -> mconcat
                 [ addOrRemove _amt
@@ -3143,20 +3078,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Can build {{icon|railway|1}} "
                 , toMessage _path
-                ]
-        MsgSetProvinceName {scriptMessageWhom = _whom, scriptMessage_where = _where}
-            -> mconcat
-                [ "Rename "
-                , _where
-                , " to "
-                , _whom
-                ]
-        MsgSetProvinceNameVar {scriptMessage_whom = _whom, scriptMessage_amt_text = _amtT}
-            -> mconcat
-                [ "Rename the province held in "
-                , typewriterText _amtT
-                , " to "
-                , _whom
                 ]
         MsgSetVictoryPoints {scriptMessage_where = _where, scriptMessageAmt = _amt}
             -> mconcat
@@ -3829,23 +3750,6 @@ instance RenderMessage Script ScriptMessage where
                 , _what
                 , " party"
                 ]
-        MsgSetDivisionTemplateCap {scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "At most "
-                , toMessage (bold (plainNumMin _amt))
-                , " division"
-                , plural _amt "" "s"
-                , " of the "
-                , boldText _what
-                , " template may be held"
-                ]
-        MsgSetDivisionTemplateCapVar {scriptMessageWhat = _what, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "The number of divisions of the "
-                , boldText _what
-                , " template that may be held is set to the value of "
-                , typewriterText _amtT
-                ]
         MsgCreateShip {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWhat2 = _what2, scriptMessageName = _name, scriptMessageWho = _who}
             -> mconcat
                 [ "Add "
@@ -3940,20 +3844,6 @@ instance RenderMessage Script ScriptMessage where
                 ]
         MsgTeleportArmiesCapital
             -> "Teleport the armies in the state to the capital of whoever owns them"
-        MsgDestroyShips {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Destroy "
-                , toMessage (bold (plainNum _amt))
-                , " "
-                , toMessage (italic (Doc.strictText _what))
-                ]
-        MsgDestroyShipsVar {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmtText = _amtT}
-            -> mconcat
-                [ "Destroy "
-                , _amtT
-                , " "
-                , toMessage (italic (Doc.strictText _what))
-                ]
         MsgAllClaimant
             -> "All countries with a claim on the state:"
         MsgAnyStateIn {scriptMessageWhere = _where}
@@ -4035,13 +3925,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "Any other country whose original tag is one of "
                 , typewriterText _what
                 , ":"
-                ]
-        MsgRemoveWargoal {scriptMessageWhat = _what, scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Remove the "
-                , toMessage (italic (Doc.strictText _what))
-                , " wargoal against "
-                , _whom
                 ]
         MsgRandomListAddModifierVar {scriptMessageAmtText = _amtT}
             -> mconcat

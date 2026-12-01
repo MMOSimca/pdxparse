@@ -10,7 +10,6 @@ module HOI4.Handlers.States (
     ,   constructBuildingInRandomProvince
     ,   buildingTypeLevel
     ,   victoryPoints
-    ,   setProvinceName
     ,   addBuildingConstruction
     ,   setBuildingLevel
     ,   freeBuildingSlots
@@ -112,23 +111,6 @@ victoryPoints valmsg varmsg stmt@[pdx| %_ = @scr |] = do
                 _ -> preStatement stmt
         _ -> preStatement stmt
 victoryPoints _ _ stmt = preStatement stmt
-
--- | Handler for @set_province_name@, which renames a province -- nearly always
--- one with a victory point, whose current name the message shows.
-setProvinceName :: forall m. Monad m => StatementHandler m
-setProvinceName stmt@[pdx| %_ = @scr |] = do
-    let tv = parseTV "name" "id" scr
-    case tv_what tv of
-        Just name -> do
-            (_, nameloc) <- tryLocMaybe name
-            case (tv_value tv, tv_var tv) of
-                (Just provid, _) -> do
-                    provloc <- getProvinceLoc (round provid)
-                    msgToPP $ MsgSetProvinceName "" nameloc provloc
-                (_, Just var) -> msgToPP $ MsgSetProvinceNameVar "" nameloc var
-                _ -> preStatement stmt
-        _ -> preStatement stmt
-setProvinceName stmt = preStatement stmt
 
 -------------------------------------------
 -- Handler for add_building_construction --

@@ -158,6 +158,9 @@ data Pick
         -- ^ By whether the number in the slot adds or takes away: the first
         -- sentence for a gain and the second for a loss, where the game has a
         -- key for each and writes the number without its sign in both.
+    | ByWord Slot [(Text, Pick)] Pick
+        -- ^ By the word the slot holds, a yes or a no say; the last for any
+        -- other, or for none.
     | ByKnown Slot Pick Pick
         -- ^ By whether there is a value for the slot: the first pick where
         -- there is, and the second, which does without it, where there is not.
@@ -278,6 +281,14 @@ data FieldKind
         -- ^ As 'FieldName', where script may write @all@ for every such thing
         -- there is: that fills no slot, and the sentence that does without
         -- the name says so.
+    | FieldNumberOrAll
+        -- ^ As 'FieldNumber', where script may write @all@ for however many
+        -- there are, which fills no slot.
+    | FieldNames
+        -- ^ A list of keys with localized names, written as those names with
+        -- commas between them.
+    | FieldProvince
+        -- ^ A province, by name where it has one and by number where not.
     | FieldText
         -- ^ A text of script's own, written as it stands.
     | FieldRegion
@@ -1301,7 +1312,7 @@ gameTextTable = HM.fromList
       -- The game's words for these name a faction or a leader the statement
       -- does not: whichever the country it stands in is in, or is.
     , ("dismantle_faction", entry $ Plain (Fixed (override "EFFECT_DISMANTLE_FACTION" [] Corrected
-            { gameSays = "Remove $NAME|Y$ Faction.", weSay = "Remove the faction" })))
+            { gameSays = "Remove $NAME|Y$ Faction.", weSay = "Disband the faction" })))
     , ("set_faction_leader", readAs ReadAlways $ Plain (Fixed (override "EFFECT_SET_FACTION_LEADER" [] Corrected
             { gameSays = "Set as leader of $NAME|Y$ Faction.", weSay = "Set as leader of the faction" })))
     , ("retire", entry $ Plain (Fixed (override "EFFECT_RETIRE_COUNTRY_LEADER" [] Corrected
@@ -1332,9 +1343,61 @@ gameTextTable = HM.fromList
             Counted (SlotField "level")
                 (Just (Fixed (ofLevel "more than"))) (Just (Fixed (ofLevel "less than")))
                 (Just (Fixed (ofLevel "at least"))) (Just (Fixed (ofLevel "at most"))) (Just (Fixed (ofLevel "exactly"))))
+      -- More statements written as a block of fields.
+    , ("add_to_war", readAs (ReadBlock Nothing
+                [Field "targeted_alliance" FieldCountry, Field "enemy" FieldCountry, unsaid "hostility_reason", unsaid "single_target_only"]) $
+            effect "EFFECT_ADD_TO_WAR" [("COUNTRY1", SlotField "targeted_alliance"), ("COUNTRY2", SlotField "enemy")])
+      -- The game names whoever annexes, which the line above this one does
+      -- wherever it is known; of the troops it says nothing.
+    , ("annex_country", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "transfer_troops" FieldYesNo]) $
+            Plain (ByWord (SlotField "transfer_troops")
+                [("yes", annexes " (troops transferred)"), ("no", annexes " (troops not transferred)")]
+                (annexes "")))
+    , ("add_named_threat", readAs (ReadBlock Nothing [Field "threat" FieldNumber, Field "name" FieldName]) $
+            Plain (BySign (SlotField "threat")
+                (tension (ours "World Tension is increased by $THREAT|1R$ (''$NAME$'')" [("THREAT", SlotField "threat"), ("NAME", SlotField "name")]))
+                (tension (ours "World Tension is decreased by $THREAT|1G$ (''$NAME$'')" [("THREAT", SlotField "threat"), ("NAME", SlotField "name")]))))
+    , ("give_resource_rights", readAs (ReadBlock Nothing
+                [Field "receiver" FieldCountry, Field "state" FieldState, Field "resources" FieldNames]) $
+            Plain (ByKnown (SlotField "resources")
+                (Fixed (sentence "EFFECT_GIVE_SPECIFIC_RESOURCE_RIGHTS"
+                    [("RECEIVER", SlotField "receiver"), ("RESOURCES", SlotField "resources"), ("STATE", SlotField "state")]))
+                (Fixed (sentence "EFFECT_GIVE_RESOURCE_RIGHTS" [("RECEIVER", SlotField "receiver"), ("STATE", SlotField "state")]))))
+    , ("set_division_template_cap", readAs (ReadBlock Nothing [Field "division_template" FieldText, Field "division_cap" FieldNumber]) $
+            effect "EFFECT_SET_TEMPLATE_DIVISION_CAP" [("NAME", SlotField "division_template"), ("CAP", SlotField "division_cap")])
+    , ("clear_division_template_cap", readAs (ReadBlock Nothing [Field "division_template" FieldText]) $
+            effect "EFFECT_CLEAR_TEMPLATE_DIVISION_CAP" [("NAME", SlotField "division_template")])
+    , ("remove_wargoal", readAs (ReadBlock Nothing [Field "type" FieldNameOrAll, Field "target" FieldCountry]) $
+            Plain (ByKnown (SlotField "type")
+                (Fixed (sentence "EFFECT_REMOVE_WARGOAL" [("NAME", SlotField "type"), ("COUNTRY", SlotField "target")]))
+                (Fixed (ours "Remove all war goals on $COUNTRY|Y$" [("COUNTRY", SlotField "target")]))))
+    , ("set_province_name", readAs (ReadBlock Nothing [Field "id" FieldProvince, Field "name" FieldName]) $
+            -- A province with no name of its own is written "province (123)",
+            -- which does not open a sentence well.
+            Plain (Fixed (override "EFFECT_SET_PROVINCE_NAME" [("OLDNAME", SlotField "id"), ("NAME", SlotField "name")] Corrected
+                { gameSays = "$OLDNAME|Y$ is renamed to $NAME|Y$.", weSay = "Rename $OLDNAME|Y$ to $NAME|Y$" })))
+    , ("destroy_ships", readAs (ReadBlock Nothing [Field "type" FieldName, Field "count" FieldNumberOrAll]) $
+            Plain (ByKnown (SlotField "count")
+                -- The game colours the type and its plural "s" apart, which
+                -- the wiki's bold would write as two runs of it end to end.
+                (Fixed (override "EFFECT_DESTROY_SHIPS" [("COUNT", SlotField "count"), ("TYPE", SlotField "type")] Corrected
+                    { gameSays = "Destroy $COUNT|H$ $TYPE|H$§Hs§!", weSay = "Destroy $COUNT|H$ §H$TYPE$s§!" }))
+                (Fixed (ours "Destroy all §H$TYPE$s§!" [("TYPE", SlotField "type")]))))
+      -- World tension a country has caused, which script gives in points
+      -- where the game's format takes a share of one.
+    , ("has_added_tension_amount", readAs ReadCompared $ Compare
+            { wMore = Fixed (tension (sentence "TRIGGER_MORE_THAN_X_THREAT_ADDED" caused))
+            , wLess = Fixed (tension (sentence "TRIGGER_LESS_THAN_X_THREAT_ADDED" caused))
+            , wAtMost = Just (Fixed (tension (override "TRIGGER_MORE_THAN_X_THREAT_ADDED" caused Corrected
+                { gameSays = "Caused more than $THREAT|%H0$ World Tension", weSay = "Caused at most $THREAT|%H0$ World Tension" })))
+            , wAtLeast = Just (Fixed (tension (override "TRIGGER_LESS_THAN_X_THREAT_ADDED" caused Corrected
+                { gameSays = "Caused less than $THREAT|%H0$ World Tension", weSay = "Caused at least $THREAT|%H0$ World Tension" }))) })
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        caused = [("THREAT", SlotNumberAs "%%0")]
+        annexes troops = Fixed (override "EFFECT_ANNEX_COUNTRY" [("TARGET", SlotField "target")] Corrected
+            { gameSays = "§Y$NAME|U$§! annexes §Y$TARGET$§!.", weSay = "Annexes $TARGET$" <> troops })
         tension s = s { sIcons = [("World Tension", "world tension")] }
         slots s = s { sIcons = [("Building Slots", "building slot")] }
         atWarFor = [("COUNTRY2", SlotField "tag"), ("VALUE", SlotField "months")]
@@ -1511,6 +1574,7 @@ pickSentences (ByTarget alts other) = map snd alts ++ [other]
 pickSentences (ByNumber _ alts other) = map snd alts ++ [other]
 pickSentences (ByKnown _ known other) = pickSentences known ++ pickSentences other
 pickSentences (BySign _ gain loss) = [gain, loss]
+pickSentences (ByWord _ alts other) = concatMap (pickSentences . snd) alts ++ pickSentences other
 
 -- | Every sentence a wording can come to.
 wordingSentences :: Wording -> [Sentence]

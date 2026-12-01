@@ -336,8 +336,7 @@ handlersNumeric = Tr.fromList
 -- | Handlers for numeric statements that compare
 handlersNumericCompare :: Monad m => Trie (StatementHandler m)
 handlersNumericCompare = Tr.fromList
-        [("has_added_tension_amount"         , numericCompare "more than" "less than" MsgHasAddedTensionAmount MsgHasAddedTensionAmountVar)
-        ,("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
+        [("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
         ]
 
 -- | Handlers for numeric statements with icons
@@ -610,7 +609,6 @@ handlersTextValue = Tr.fromList
         ,("core_compliance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreComplianceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("core_resistance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistanceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
-        ,("set_province_name"           , setProvinceName)
         ,("set_victory_points"          , victoryPoints MsgSetVictoryPoints MsgSetVictoryPointsVar)
         ,("add_victory_points"          , victoryPoints MsgAddVictoryPoints MsgAddVictoryPointsVar)
         ,("remove_building"             , buildingTypeLevel MsgRemoveBuilding MsgRemoveBuildingVar)
@@ -622,7 +620,6 @@ handlersTextValue = Tr.fromList
         ,("casualties_inflicted_by"     , tabledTextValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedByVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("non_damaged_building_level"  , tabledTextValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevelVar tryLocAndIcon SlotName buildingIcon)
         ,("power_balance_weekly_change" , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceWeeklyChange MsgPowerBalanceWeeklyChangeVar tryLocMaybe)
-        ,("destroy_ships"               , textValue "type" "count" MsgDestroyShips MsgDestroyShipsVar tryLocAndIcon)
         ,("set_political_party"         , textValue "ideology" "popularity" MsgSetPoliticalParty MsgSetPoliticalPartyVar partyIconLoc)
         ,("modify_unit_leader_flag"     , withNonlocTextValue "flag" "value" MsgUnitLeaderFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ]
@@ -643,7 +640,6 @@ handlersSpecialComplex = Tr.fromList
         ,("add_province_modifier"        , addProvinceModifier True)
         ,("remove_province_modifier"     , addProvinceModifier False)
         ,("add_equipment_to_stockpile"   , addEquipment)
-        ,("add_named_threat"             , addNamedThreat)
         ,("add_opinion_modifier"         , opinion MsgAddOpinion MsgAddOpinionDur MsgAddTradeOpinion)
         ,("add_relation_modifier"        , relationModifier MsgAddRelationModifier True)
         ,("add_relation_rule_override"   , addRelationRuleOverride)
@@ -669,8 +665,6 @@ handlersSpecialComplex = Tr.fromList
         ,("force_enable_resistance"      , forceEnableResistance MsgForceEnableResistance)
         ,("force_disable_resistance"     , forceEnableResistance MsgForceDisableResistance)
         ,("add_tech_bonus"               , addTechBonus)
-        ,("add_to_war"                   , addToWar)
-        ,("annex_country"                , annexCountry)
         ,("reverse_add_opinion_modifier" , opinion MsgReverseAddOpinion MsgReverseAddOpinionDur MsgReverseAddTradeOpinion)
         ,("build_railway"                , buildRailway)
         ,("can_build_railway"            , canBuildRailway)
@@ -682,7 +676,6 @@ handlersSpecialComplex = Tr.fromList
         ,("has_license"                  , hasLicense)
         ,("create_equipment_variant"     , createEquipmentVariant)
         ,("create_wargoal"               , createWargoal)
-        ,("remove_wargoal"               , removeWargoal)
         ,("create_unit"                  , createUnit)
         ,("country_event"                , triggerEvent True MsgCountryEvent)
         ,("declare_war_on"               , declareWarOn)
@@ -792,9 +785,7 @@ handlersSpecialComplex = Tr.fromList
         ,("show_unit_leaders_tooltip"    , showUnitLeader)
         ,("character_list_tooltip"       , characterListTooltip)
         ,("set_division_template_lock"   , setDivisionTemplateLock)
-        ,("clear_division_template_cap"  , clearDivisionTemplateCap)
         ,("add_units_to_division_template" , addUnitsToDivisionTemplate)
-        ,("set_division_template_cap"    , setDivisionTemplateCap)
         ,("mio"                          , mioScope)
         ,("show_mio_tooltip"             , mioTooltip MsgShowMio)
         ,("unlock_military_industrial_organization_tooltip" , mioTooltip MsgUnlockMio)
@@ -862,7 +853,6 @@ handlersMisc = Tr.fromList
         ,("add_trait"           , handleTrait True)
         ,("remove_trait"        , handleTrait False)
         ,("diplomatic_relation" , diplomaticRelation)
-        ,("give_resource_rights" , giveResourceRights)
         ,("has_character"       , tabledCharacter)
         ,("retire_character"    , tabledCharacter)
         ,("has_dlc"             , hasDlc)

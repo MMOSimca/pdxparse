@@ -8,12 +8,8 @@ peace and truces, factions, relation rules, and border wars.
 module HOI4.Handlers.Diplomacy (
         opinion
     ,   hasOpinion
-    ,   addNamedThreat
     ,   createWargoal
-    ,   removeWargoal
     ,   declareWarOn
-    ,   annexCountry
-    ,   addToWar
     ,   diplomaticRelation
     ,   relationModifier
     ,   addRelationRuleOverride
@@ -153,20 +149,6 @@ hasOpinion msg stmt@[pdx| %_ = @scr |]
 hasOpinion _ stmt = preStatement stmt
 
 ----------------------------------
--- Handler for add_named_threat --
-----------------------------------
-foldCompound "addNamedThreat" "NamedThreat" "nt"
-    []
-    [CompField "threat" [t|Double|] Nothing True
-    ,CompField "name" [t|Text|] Nothing True
-    ]
-    [|  do
-        threatLoc <- getGameL10n _name
-        tensionLoc <- getGameL10n "WORLD_TENSION_NAME"
-        return $ MsgAddNamedThreat tensionLoc _threat threatLoc
-    |]
-
-----------------------------------
 -- Handler for create_wargoal --
 ----------------------------------
 
@@ -245,20 +227,6 @@ createWargoal stmt@[pdx| %_ = @scr |] =
                 (Just wgtype, Nothing, Just target_flag, Nothing) -> MsgCreateWG wgtype target_flag states
 createWargoal stmt = preStatement stmt
 
--- | Takes away a war goal the country holds. It names the goal and whoever it
--- is held against exactly as @create_wargoal@ does.
-removeWargoal :: forall m. Monad m => StatementHandler m
-removeWargoal stmt@[pdx| %_ = @scr |] =
-    msgToPP . pp_remove_wg =<< parseWarGoal "remove_wargoal" scr
-    where
-        pp_remove_wg :: WarGoal -> ScriptMessage
-        pp_remove_wg wg = case (war_type wg, war_type_loc wg, war_target_flag wg) of
-            (Nothing, _, _) -> preMessage stmt -- need WG type
-            (_, _, Nothing) -> preMessage stmt -- need target
-            (_, Just wgtype_loc, Just target_flag) -> MsgRemoveWargoal wgtype_loc target_flag
-            (Just wgtype, Nothing, Just target_flag) -> MsgRemoveWargoal wgtype target_flag
-removeWargoal stmt = preStatement stmt
-
 declareWarOn :: forall m. Monad m => StatementHandler m
 declareWarOn stmt@[pdx| %_ = @scr |] =
     msgToPP . pp_declare_war =<< parseWarGoal "declare_war_on" scr
@@ -278,47 +246,6 @@ declareWarOn stmt@[pdx| %_ = @scr |] =
                 (_, Just dwtype_loc, Just target_flag) -> MsgDeclareWarOn target_flag dwtype_loc states
                 (Just dwtype, Nothing, Just target_flag) -> MsgDeclareWarOn target_flag dwtype states
 declareWarOn stmt = preStatement stmt
-
-----------------------------------
--- Handler for annex_country --
-----------------------------------
-foldCompound "annexCountry" "AnnexCountry" "an"
-    []
-    [CompField "target" [t|Text|] Nothing True
-    ,CompField "transfer_troops" [t|Text|] Nothing False
-    ]
-    [|  do
-        let transferTroops = case _transfer_troops of
-                Just "yes" -> " (troops transferred)"
-                Just "no" -> " (troops not transferred)"
-                _ -> ""
-        targetTag <- flagText (Just HOI4Country) _target
-        return $ MsgAnnexCountry targetTag transferTroops
-    |]
-
-----------------------------------
--- Handler for add_to_war --
-----------------------------------
-foldCompound "addToWar" "AddToWar" "atw"
-    []
-    [CompField "targeted_alliance" [t|Text|] Nothing True
-    ,CompField "enemy" [t|Text|] Nothing True
-    ,CompField "hostility_reason" [t|Text|] Nothing False -- guarantee, asked_to_join, war, ally
-    -- Joins only the war against the named enemy instead of every war the
-    -- ally is in; nothing worth writing out beyond the war already named.
-    ,CompField "single_target_only" [t|Text|] Nothing False
-    ]
-    [|  do
-        let reason = case _hostility_reason of
-                Just "guarantee" -> ""
-                Just "asked_to_join" -> ""
-                Just "war" -> ""
-                Just "ally" -> ""
-                _ -> ""
-        ally <- flagText (Just HOI4Country) _targeted_alliance
-        enemy <- flagText (Just HOI4Country) _enemy
-        return $ MsgAddToWar ally enemy reason
-    |]
 
 -------------------------------------
 -- Handler for diplomatic_relation --

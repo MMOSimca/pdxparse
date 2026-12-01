@@ -27,6 +27,8 @@ country_event = {
 		NOT = { has_wargoal_against = { target = FRA type = annex_everything } }
 		has_core_occupation_modifier = { occupied_country_tag = FRA modifier = fixture_law }
 		has_navy_size = { size > 5 }
+		has_added_tension_amount > 10
+		NOT = { has_added_tension_amount > 25 }
 		NOT = { controls_province = 12 }
 		has_decision = fixture_drain_marsh
 		difficulty > 1
@@ -136,6 +138,18 @@ country_event = {
 		add_breakthrough_points = { specialization = fixture_law value = 1 }
 		add_breakthrough_progress = { specialization = all value = 0.1 }
 		injure_scientist_for_days = 30
+		add_to_war = { targeted_alliance = FRA enemy = GER hostility_reason = asked_to_join }
+		annex_country = { target = FRA transfer_troops = no }
+		annex_country = { target = FRA }
+		add_named_threat = { threat = 3 name = fixture_law }
+		give_resource_rights = { receiver = FRA state = 1 resources = { fixture_law fixture_doctrine } }
+		give_resource_rights = { receiver = FRA state = 2 }
+		set_division_template_cap = { division_template = "Fixture Guard" division_cap = 6 }
+		remove_wargoal = { type = all target = FRA }
+		remove_wargoal = { type = fixture_law target = FRA }
+		set_province_name = { id = 12 name = fixture_law }
+		destroy_ships = { type = fixture_law count = all }
+		destroy_ships = { type = fixture_law count = 2 }
 		add_threat = 5
 		add_threat = -2
 		1 = { add_extra_state_shared_building_slots = -1 }
