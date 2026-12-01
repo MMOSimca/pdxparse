@@ -27,6 +27,8 @@ country_event = {
 		NOT = { has_wargoal_against = { target = FRA type = annex_everything } }
 		has_core_occupation_modifier = { occupied_country_tag = FRA modifier = fixture_law }
 		has_navy_size = { size > 5 }
+		has_army_size = { size > 9 }
+		has_army_size = { size < 3 type = fixture_law }
 		has_navy_size = { size < 5 unit = fixture_law }
 		NOT = { has_navy_size = { size > 5 archetype = fixture_law } }
 		has_army_manpower = { size > 749999 }

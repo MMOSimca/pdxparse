@@ -424,7 +424,6 @@ data ScriptMessage
     | MsgFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageAnchor :: Text}
     | MsgFocusProgress {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageCompare :: Text}
     | MsgUncompleteNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageYn :: Bool}
-    | MsgHasArmySize {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text}
     | MsgSetCharacterName {scriptMessageWhat :: Text}
     | MsgSetCharacterNameType {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgRetireCharacter {scriptMessageWho :: Text}
@@ -2402,15 +2401,6 @@ instance RenderMessage Script ScriptMessage where
                 , " -->"
                 , toMessage (iquotes _loc)
                 , ifThenElseT _yn " and uncomplete all children focus'" ""
-                ]
-        MsgHasArmySize {scriptMessageCompare = _comp, scriptMessageAmt = _amt, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Has "
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , _what
-                , plural _amt " division" " divisions"
                 ]
         MsgSetCharacterName {scriptMessageWhat = _what}
             -> mconcat

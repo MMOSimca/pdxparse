@@ -23,6 +23,8 @@
 * Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
+* Army combat strength is at least '''10''' regular divisions
+* At most '''2''' '''Fixture Rule''' divisions
 * At most '''4''' '''Fixture Rule''' ships
 * At most '''5''' '''Fixture Rule''' ships
 * At least '''750.00K''' {{icon|manpower|1}} in divisions in the field

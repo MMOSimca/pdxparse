@@ -129,6 +129,8 @@ l_english:
  fixture_law:0 "Fixture Rule"
  fixture_doctrine:0 "Fixture Warfare"
  EFFECT_WHITE_PEACE_WITH:0 "White peace with $COUNTRY|Y$."
+ TRIGGER_HAS_ARMY_SIZE_AT_LEAST:0 "Army combat strength is at least $AMOUNT|H$ regular divisions"
+ TRIGGER_HAS_ARMY_SIZE_OF_TYPE_AT_MOST:0 "At most $AMOUNT|H$ $TYPE|H$ divisions"
  TRIGGER_HAS_NAVY_SIZE_OF_TYPE_AT_LEAST:0 "At least $AMOUNT|H$ $TYPE|H$ ships"
  TRIGGER_HAS_NAVY_SIZE_AT_LEAST:0 "At least $AMOUNT|H$ ships"
  TRIGGER_HAS_NAVY_SIZE_OF_TYPE_AT_MOST:0 "At most $AMOUNT|H$ $TYPE|H$ ships"

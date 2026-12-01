@@ -713,7 +713,6 @@ handlersSpecialComplex = Tr.fromList
         ,("country_event"                , triggerEvent True MsgCountryEvent)
         ,("declare_war_on"               , declareWarOn)
         ,("free_building_slots"          , freeBuildingSlots)
-        ,("has_army_size"                , hasArmySize)
         ,("has_opinion"                  , hasOpinion MsgHasOpinion)
         ,("has_country_leader"           , hasCountryLeader)
         ,("is_power_balance_in_range"    , powerBalanceRange)

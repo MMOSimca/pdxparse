@@ -1024,6 +1024,14 @@ gameTextTable = HM.fromList
             leastMost
                 (ofType (sentence "TRIGGER_HAS_NAVY_SIZE_OF_TYPE_AT_LEAST" [sizeOf, kind]) (sentence "TRIGGER_HAS_NAVY_SIZE_AT_LEAST" [sizeOf]))
                 (ofType (sentence "TRIGGER_HAS_NAVY_SIZE_OF_TYPE_AT_MOST" [sizeOf, kind]) (sentence "TRIGGER_HAS_NAVY_SIZE_AT_MOST" [sizeOf])))
+      -- An army's size is its strength in divisions at full strength, which
+      -- could in theory fall between two whole numbers and has never been
+      -- compared with anything but a whole number in practice. It is worded as
+      -- a count all the same.
+    , ("has_army_size", readAs (ReadBlock Nothing [sized, Field "type" FieldName]) $
+            leastMost
+                (ofType (sentence "TRIGGER_HAS_ARMY_SIZE_OF_TYPE_AT_LEAST" [sizeOf, kind]) (sentence "TRIGGER_HAS_ARMY_SIZE_AT_LEAST" [sizeOf]))
+                (ofType (sentence "TRIGGER_HAS_ARMY_SIZE_OF_TYPE_AT_MOST" [sizeOf, kind]) (sentence "TRIGGER_HAS_ARMY_SIZE_AT_MOST" [sizeOf])))
     , ("has_deployed_air_force_size", readAs (ReadBlock Nothing [sized, Field "type" FieldName]) $
             leastMost
                 (ofType (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_OF_TYPE_AT_LEAST" [sizeOf, kind]) (sentence "TRIGGER_HAS_DEPLOYED_AIR_FORCE_SIZE_AT_LEAST" [sizeOf]))

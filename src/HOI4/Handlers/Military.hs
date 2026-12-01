@@ -7,7 +7,6 @@ templates, ships, aces, and what moves or damages units.
 -}
 module HOI4.Handlers.Military (
         gainXp
-    ,   hasArmySize
     ,   countryLockAllDivisionTemplate
     ,   changeDivisionTemplate
     ,   damageUnits
@@ -59,20 +58,6 @@ import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preStatement, statedFr
 gainXp :: Monad m => StatementHandler m
 gainXp [pdx| %_ = !amt |] = msgToPP $ MsgGainXp amt
 gainXp stmt = preStatement stmt
-
-hasArmySize :: forall m. Monad m => StatementHandler m
-hasArmySize stmt@[pdx| %_ = @scr |] = do
-    let (_size, _) = extractStmt (matchLhsText "size") scr
-        (_type, _) = extractStmt (matchLhsText "type") scr
-    (comp, amt) <- case _size of
-        Just [pdx| %_ < !num |] -> return ("less than", num)
-        Just [pdx| %_ > !num |] -> return ("more than", num)
-        _ -> return ("<!-- Check Script -->", 0)
-    typed <- case _type of
-        Just [pdx| %_ = $txt |] -> if txt == "anti_tank" then return " anti-tank" else return $ " " <> txt
-        _ -> return " "
-    msgToPP $ MsgHasArmySize comp amt typed
-hasArmySize stmt = preStatement stmt
 
 --------------------------------------------------------
 -- handlers for the country-wide division template locks --
