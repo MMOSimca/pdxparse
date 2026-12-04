@@ -101,8 +101,9 @@ cfg.shared = {
     news = 'News',
 }
 
--- Event files. `tag` picks the adjective; `base_game = true` marks the older of
--- two files for one country, whose page ends in " (base game)".
+-- Event files. `tag` picks the adjective; `base_game = true` marks every file
+-- of a country but its newest, which share the page that ends in
+-- " (base game)".
 cfg.events = {
     ['aat_denmark'] = { tag = 'den' },
     ['aat_finland'] = { tag = 'fin' },
@@ -178,11 +179,10 @@ cfg.events = {
     ['toa_brazil'] = { tag = 'bra' },
     ['toa_chile'] = { tag = 'chl' },
     ['ttbe_romania'] = { tag = 'rom' },
-    ['turkey'] = { tag = 'tur', base_game = true },
+    ['turkey'] = { tag = 'tur' },  -- one event, kept with the rest
     ['usa'] = { tag = 'usa', base_game = true },
     ['wtt_britain'] = { tag = 'eng', base_game = true },
     ['wtt_china'] = { tag = 'chi', base_game = true },
-    ['wtt_denmark'] = { tag = 'den', base_game = true },
     ['wtt_germany'] = { tag = 'ger', base_game = true },
     ['wtt_japan'] = { tag = 'jap', base_game = true },
     ['wtt_newsevents'] = { shared = 'news' },
@@ -226,12 +226,14 @@ cfg.events = {
     ['stability_events'] = { page = 'Low Stability events' },
     ['warjustification'] = { page = 'War justification events' },
     ['wtt_border_conflict_events'] = { page = 'Border conflict events' },
+    -- Single events the wiki keeps together.
+    ['capitulationevents'] = { page = 'General events' },
+    ['lowcountries'] = { page = 'General events' },
+    ['wtt_denmark'] = { page = 'General events' },
     -- Everything else that any country can get.
-    ['capitulationevents'] = { shared = 'generic' },
     ['generic'] = { shared = 'generic' },
     ['goe_generic_events'] = { shared = 'generic' },
     ['got_generic_events'] = { shared = 'generic' },
-    ['lowcountries'] = { shared = 'generic' },
     ['sea_generic_events'] = { shared = 'generic' },
     ['special_project_events'] = { shared = 'generic' },
     -- Test and debug files, which no page lists.
