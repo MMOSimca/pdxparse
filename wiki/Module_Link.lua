@@ -25,55 +25,54 @@ local errors = {
     unrecognized = 'Unrecognized file "%s" for [[Template:%s]]',
 }
 
--- The page a routing entry comes to: a country's adjective or a shared name,
--- then what kind of thing is listed there.
-local function page_of(entry, kind, splits_by_expansion)
-    local name
-    if entry.page then
-        return entry.page
-    elseif entry.shared then
-        name = cfg.shared[entry.shared]
-    else
-        name = cfg.adjectives[entry.tag]
+-- The page that lists an id of a file: one of the file's parts where its
+-- contents are spread over several pages, or else the file's own page.
+local function page_of(entry, id)
+    if entry.parts then
+        local namespace, number = id:match('^(.-)%.(%d+)$')
+        namespace = (namespace or id):lower()
+        number = tonumber(number)
+        for _, part in ipairs(entry.parts) do
+            if part.namespaces then
+                if part.namespaces[namespace] then
+                    return part.page
+                end
+            elseif part.upto then
+                if number and number <= part.upto then
+                    return part.page
+                end
+            else
+                return part.page
+            end
+        end
     end
-    if not name then
-        return nil
-    end
-    local page = name .. ' ' .. kind
-    if splits_by_expansion and entry.base_game then
-        page = page .. ' (base game)'
-    end
-    return page
+    return entry.page
 end
 
-local function link(frame, template, routes, kind, splits_by_expansion)
+local function link(frame, template, routes)
     local args = frame:getParent().args
     local file = mw.text.trim(args[1] or '')
     local id = mw.text.trim(args[2] or '')
     local text = args[3] or id
 
     local entry = routes[file:lower()]
-    local page = entry and page_of(entry, kind, splits_by_expansion)
-    if not page then
+    if not entry then
         -- The words still stand; the page is filed where someone will see it.
         return text .. string.format(errors.wrapper, string.format(errors.unrecognized, file, template))
     end
-    return string.format('[[%s#%s|%s]]', page, id, text)
+    return string.format('[[%s#%s|%s]]', page_of(entry, id), id, text)
 end
 
 local p = {}
 
--- Template:EventLink. One country's events are split by expansion, as its
--- focus trees are: the newest on "<Adjective> events", the older on
--- "<Adjective> events (base game)".
+-- Template:EventLink
 function p.event_link(frame)
-    return link(frame, 'EventLink', cfg.events, 'events', true)
+    return link(frame, 'EventLink', cfg.events)
 end
 
--- Template:DecisionLink. One country's decisions and missions are all on
--- "<Adjective> decisions".
+-- Template:DecisionLink
 function p.decision_link(frame)
-    return link(frame, 'DecisionLink', cfg.decisions, 'decisions', false)
+    return link(frame, 'DecisionLink', cfg.decisions)
 end
 
 return p

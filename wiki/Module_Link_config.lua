@@ -4,327 +4,262 @@
 --
 -- pdxparse writes {{EventLink|<file>|<id>|<text>}} and
 -- {{DecisionLink|<file>|<id>|<text>}}, where <file> is the name of the game
--- file the event or decision is written in, without its extension. This
--- module says which page each file's contents are listed on, so a new
--- expansion is a matter of adding its files here.
+-- file the event or decision is written in, lower case here, without its
+-- extension. This module says which page each file's contents are listed on,
+-- so a new expansion is a matter of adding its files here.
 --
--- An entry is one of:
---   { tag = 'jap' }                   the country's page: "Japanese events"
---   { tag = 'jap', base_game = true } its older page: "Japanese events (base game)"
---   { shared = 'generic' }            a page named in cfg.shared
---   { page = 'Nuke events' }          a page named outright
+-- An entry names the page. Where a file's contents are spread over several
+-- pages, `parts` picks one by the id: a part with `upto` takes the ids whose
+-- number is no higher, a part with `namespaces` (lower case) takes the ids in
+-- those namespaces, a part with neither takes what is left, and with no such
+-- part the entry's own page does.
 --
--- DRAFT. A page marked "new" below does not exist on the wiki yet; the others
--- named outright were there on 2026-12-03.
+-- DRAFT. A page marked "new" was not on the wiki on 2026-12-04; it is named the
+-- way the pages beside it are.
 --
 -------------------------------------------------------------------------------
 
 local cfg = {}
 
--- What a country's pages are named for.
-cfg.adjectives = {
-    afg = 'Afghan',
-    arg = 'Argentinean',
-    ast = 'Australian',
-    aus = 'Austrian',
-    bel = 'Belgian',
-    bol = 'Bolivian',
-    bra = 'Brazilian',
-    bul = 'Bulgarian',
-    can = 'Canadian',
-    chi = 'Chinese',
-    chl = 'Chilean',
-    cog = 'Belgian Congolese',
-    cze = 'Czechoslovakian',
-    den = 'Danish',
-    eng = 'British',
-    est = 'Estonian',
-    eth = 'Ethiopian',
-    fin = 'Finnish',
-    fra = 'French',
-    fre = 'Free French',
-    ger = 'German',
-    gre = 'Greek',
-    hol = 'Dutch',
-    hun = 'Hungarian',
-    ice = 'Icelandic',
-    ins = 'Dutch East Indies',
-    irq = 'Iraqi',
-    ita = 'Italian',
-    jap = 'Japanese',
-    kor = 'Korean',
-    lat = 'Latvian',
-    lit = 'Lithuanian',
-    mal = 'Malayan',
-    man = 'Manchu',
-    men = 'Mengkukuo',
-    mex = 'Mexican',
-    mon = 'Mongolian',
-    nor = 'Norwegian',
-    nzl = 'New Zealand',
-    oma = 'Omani',
-    par = 'Paraguayan',
-    per = 'Iranian',
-    phi = 'Philippine',
-    pol = 'Polish',
-    por = 'Portuguese',
-    prc = 'Communist Chinese',
-    pru = 'Peruvian',
-    psr = 'Second Philippine Republic',
-    raj = 'British Raj',
-    rkh = 'Böhmen-Mähren',
-    rng = 'Reorganized National Government',
-    rom = 'Romanian',
-    saf = 'South African',
-    sau = 'Saudi Arabian',
-    sia = 'Siamese',
-    slo = 'Slovak',
-    sov = 'Soviet',
-    spa = 'Nationalist Spanish',
-    spr = 'Republican Spanish',
-    swe = 'Swedish',
-    swi = 'Swiss',
-    tib = 'Tibetan',
-    tur = 'Turkish',
-    urg = 'Uruguayan',
-    usa = 'American',
-    ven = 'Venezuelan',
-    vic = 'Vichy French',
-    wls = 'Welsh',
-    yug = 'Yugoslavian',
-}
-
--- Pages that belong to no one country.
-cfg.shared = {
-    baltic = 'Baltic',
-    generic = 'Generic',
-    news = 'News',
-}
-
--- Event files. `tag` picks the adjective; `base_game = true` marks every file
--- of a country but its newest, which share the page that ends in
--- " (base game)".
 cfg.events = {
-    ['aat_denmark'] = { tag = 'den' },
-    ['aat_finland'] = { tag = 'fin' },
-    ['aat_iceland'] = { tag = 'ice' },
-    ['aat_newsevents'] = { shared = 'news' },
-    ['aat_norway'] = { tag = 'nor' },
-    ['aat_sweden'] = { tag = 'swe' },
-    ['bba_ethiopia'] = { tag = 'eth' },
-    ['bba_italy'] = { tag = 'ita' },
-    ['bba_newsevents'] = { shared = 'news' },
-    ['bba_switzerland'] = { tag = 'swi' },
-    ['bftb_bulgaria'] = { tag = 'bul' },
-    ['bftb_greece'] = { tag = 'gre' },
-    ['bftb_newsevents'] = { shared = 'news' },
-    ['bftb_turkey'] = { tag = 'tur' },
-    ['britain'] = { tag = 'eng', base_game = true },
-    ['bulgaria'] = { tag = 'bul', base_game = true },
-    ['china'] = { tag = 'chi', base_game = true },
-    ['dod_czechoslovakia'] = { tag = 'cze', base_game = true },
-    ['dod_hungary'] = { tag = 'hun', base_game = true },
-    ['dod_newsevents'] = { shared = 'news' },
-    ['dod_romania'] = { tag = 'rom', base_game = true },
-    ['dod_yugoslavia'] = { tag = 'yug' },
-    ['ethiopia'] = { tag = 'eth', base_game = true },
-    ['finland'] = { tag = 'fin', base_game = true },
-    ['france'] = { tag = 'fra', base_game = true },
-    ['goe_afghanistan'] = { tag = 'afg' },
-    ['goe_iraq'] = { tag = 'irq' },
-    ['goe_persia'] = { tag = 'per' },
-    ['goe_raj'] = { tag = 'raj' },
-    ['germany'] = { tag = 'ger', base_game = true },
-    ['greece'] = { tag = 'gre', base_game = true },
-    ['hungary'] = { tag = 'hun', base_game = true },
-    ['italy'] = { tag = 'ita', base_game = true },
-    ['japan'] = { tag = 'jap', base_game = true },
-    ['lar_newsevents'] = { shared = 'news' },
-    ['lar_spain'] = { tag = 'spr' },
-    ['lar_france'] = { tag = 'fra' },
-    ['lar_portugal'] = { tag = 'por' },
-    ['mtg_britain'] = { tag = 'eng' },
-    ['mtg_germany'] = { tag = 'ger', base_game = true },
-    ['mtg_netherlands'] = { tag = 'hol' },
-    ['mtg_newsevents'] = { shared = 'news' },
-    ['mtg_usa'] = { tag = 'usa' },
-    ['mun_czechoslovakia'] = { tag = 'cze' },
-    ['mexico'] = { tag = 'mex' },
-    ['nsb_estonia'] = { tag = 'est' },
-    ['nsb_latvia'] = { tag = 'lat' },
-    ['nsb_lithuania'] = { tag = 'lit' },
-    ['nsb_newsevents'] = { shared = 'news' },
-    ['nsb_poland'] = { tag = 'pol' },
-    ['nsb_soviet'] = { tag = 'sov' },
-    ['newsevents'] = { shared = 'news' },
-    ['paraguay'] = { tag = 'par' },
-    ['poland'] = { tag = 'pol', base_game = true },
-    ['romania'] = { tag = 'rom', base_game = true },
-    ['sea_communist_china'] = { tag = 'prc' },
-    ['sea_japan'] = { tag = 'jap' },
-    ['sea_nat_china'] = { tag = 'chi' },
-    ['sea_philippines'] = { tag = 'phi' },
-    ['sovietunion'] = { tag = 'sov', base_game = true },
-    ['spain'] = { tag = 'spr', base_game = true },
-    ['taog_australia'] = { tag = 'ast' },
-    ['taog_indonesia'] = { tag = 'ins' },
-    ['taog_newsevents'] = { shared = 'news' },
-    ['taog_siam'] = { tag = 'sia' },
-    ['tfv_australia'] = { tag = 'ast', base_game = true },
-    ['tfv_canada'] = { tag = 'can' },
-    ['tfv_new_zealand'] = { tag = 'nzl' },
-    ['tfv_raj'] = { tag = 'raj', base_game = true },
-    ['tfv_south_africa'] = { tag = 'saf' },
-    ['toa_argentina'] = { tag = 'arg' },
-    ['toa_brazil'] = { tag = 'bra' },
-    ['toa_chile'] = { tag = 'chl' },
-    ['ttbe_romania'] = { tag = 'rom' },
-    ['turkey'] = { tag = 'tur' },  -- one event, kept with the rest
-    ['usa'] = { tag = 'usa', base_game = true },
-    ['wtt_britain'] = { tag = 'eng', base_game = true },
-    ['wtt_china'] = { tag = 'chi', base_game = true },
-    ['wtt_germany'] = { tag = 'ger', base_game = true },
-    ['wtt_japan'] = { tag = 'jap', base_game = true },
-    ['wtt_newsevents'] = { shared = 'news' },
-    ['wtt_soviet'] = { tag = 'sov', base_game = true },
-    ['wuw_austria'] = { tag = 'aus' },
-    ['wuw_belgium'] = { tag = 'bel' },
-    ['wuw_congo'] = { tag = 'cog' },
-    ['wuw_germany'] = { tag = 'ger' },
-    ['wuw_hungary'] = { tag = 'hun' },
-    ['yugoslavia'] = { tag = 'yug', base_game = true },
-    -- Countries the first pass missed.
-    ['mun_slovakia'] = { tag = 'slo' },  -- new
-    ['tsr_manchukuo'] = { tag = 'man' },
-    ['wtt_manchukou'] = { tag = 'man', base_game = true },
-    ['wtt_prc'] = { tag = 'prc', base_game = true },
+    -- Countries. The first file a country got is on "<Adjective> events"; a later
+    -- one adds the short name of the expansion it came with.
+    ['goe_afghanistan'] = { page = 'Afghan events' },
+    ['usa'] = { page = 'American events' },
+    ['mtg_usa'] = { page = 'American events MtG' },
+    ['toa_argentina'] = { page = 'Argentinean events' },
+    ['tfv_australia'] = { page = 'Australian events' },
+    ['taog_australia'] = { page = 'Australian events TAoG' },  -- new
+    ['wuw_austria'] = { page = 'Austrian events' },  -- new
+    ['wuw_belgium'] = { page = 'Belgian events' },  -- new
+    ['wuw_congo'] = { page = 'Belgian Congolese events' },  -- new
+    ['toa_brazil'] = { page = 'Brazilian events' },
+    ['britain'] = { page = 'British events' },
+    ['wtt_britain'] = { page = 'British events WtT' },
+    ['mtg_britain'] = { page = 'British events MtG' },
+    ['tfv_raj'] = { page = 'British Raj events' },
+    ['goe_raj'] = { page = 'British Raj events GoE' },  -- new
+    ['bulgaria'] = { page = 'Bulgarian events' },
+    ['bftb_bulgaria'] = { page = 'Bulgarian events BftB' },
+    ['tfv_canada'] = { page = 'Canadian events' },
+    ['toa_chile'] = { page = 'Chilean events' },  -- new
+    ['china'] = { page = 'Chinese events' },
+    ['wtt_china'] = { page = 'Chinese events WtT' },
+    ['sea_nat_china'] = { page = 'Chinese events NCNS' },  -- new
+    ['wtt_prc'] = { page = 'Communist Chinese events' },  -- new
+    ['sea_communist_china'] = { page = 'Communist Chinese events NCNS' },  -- new
+    ['dod_czechoslovakia'] = { page = 'Czechoslovakian events' },
+    ['mun_czechoslovakia'] = { page = 'Czechoslovakian events PfOT' },
+    ['aat_denmark'] = { page = 'Danish events' },  -- new
+    ['taog_indonesia'] = { page = 'Dutch East Indies events' },  -- new
+    ['nsb_estonia'] = { page = 'Estonian events' },
+    ['ethiopia'] = { page = 'Ethiopian events' },
+    ['bba_ethiopia'] = { page = 'Ethiopian events BBA' },  -- new
+    ['finland'] = { page = 'Finnish events' },
+    ['aat_finland'] = { page = 'Finnish events AAT' },
+    ['france'] = { page = 'French events' },
+    ['lar_france'] = { page = 'French events LaR' },
+    ['germany'] = { page = 'German events' },
+    ['wtt_germany'] = { page = 'German events WtT' },
+    ['mtg_germany'] = { page = 'German events MtG' },
+    ['wuw_germany'] = { page = 'German events GD' },
+    ['greece'] = { page = 'Greek events' },
+    ['bftb_greece'] = { page = 'Greek events BftB' },  -- new
+    ['hungary'] = { page = 'Hungarian events' },
+    ['dod_hungary'] = { page = 'Hungarian events DoD 1', parts = {
+        { upto = 100, page = 'Hungarian events DoD 1' },
+        { page = 'Hungarian events DoD 2' },
+    } },
+    ['wuw_hungary'] = { page = 'Hungarian events GD' },  -- new
+    ['aat_iceland'] = { page = 'Icelandic events AAT' },
+    ['goe_persia'] = { page = 'Iranian events' },  -- new
+    ['goe_iraq'] = { page = 'Iraqi events' },  -- new
+    ['italy'] = { page = 'Italian events' },
+    ['bba_italy'] = { page = 'Italian events BBA' },
+    ['japan'] = { page = 'Japanese events' },
+    ['wtt_japan'] = { page = 'Japanese events WtT' },
+    ['sea_japan'] = { page = 'Japanese events NCNS' },  -- new
+    ['nsb_latvia'] = { page = 'Latvian events' },  -- new
+    ['nsb_lithuania'] = { page = 'Lithuanian events' },
+    ['wtt_manchukou'] = { page = 'Manchukou events' },
+    ['tsr_manchukuo'] = { page = 'Manchukou events NCNS' },  -- new
+    ['mexico'] = { page = 'Mexican events' },
+    ['mtg_netherlands'] = { page = 'Netherlands events' },
+    ['tfv_new_zealand'] = { page = 'New Zealand events' },
+    ['aat_norway'] = { page = 'Norwegian events' },  -- new
+    ['sea_philippines'] = { page = 'Philippine events' },  -- new
+    ['poland'] = { page = 'Polish events' },
+    ['nsb_poland'] = { page = 'Polish events NSB' },
+    ['lar_portugal'] = { page = 'Portuguese events' },
+    ['romania'] = { page = 'Romanian events' },
+    ['dod_romania'] = { page = 'Romanian events DoD' },
+    ['ttbe_romania'] = { page = 'Romanian events TTBE' },  -- new
+    ['taog_siam'] = { page = 'Siamese events' },  -- new
+    ['mun_slovakia'] = { page = 'Slovak events' },  -- new
+    ['tfv_south_africa'] = { page = 'South African events' },
+    ['sovietunion'] = { page = 'Soviet events' },
+    ['wtt_soviet'] = { page = 'Soviet events WtT' },
+    ['nsb_soviet'] = { page = 'Soviet events NSB', parts = {
+        { page = 'Soviet events NSB 2', namespaces = {
+            nsb_soviet_civil_war_common = true,
+            nsb_soviet_communist_civil_war = true,
+            nsb_soviet_fascist_civil_war = true,
+            nsb_soviet_fascist_tsarist = true,
+            nsb_soviet_for_the_common_good = true,
+            nsb_soviet_nationalist = true,
+            nsb_soviet_permanent_revolution = true,
+        } },
+    } },
+    ['spain'] = { page = 'Spanish events' },
+    ['lar_spain'] = { page = 'Spanish events LaR' },
+    ['aat_sweden'] = { page = 'Swedish events' },  -- new
+    ['bba_switzerland'] = { page = 'Swiss events' },
+    ['turkey'] = { page = 'Turkish events' },
+    ['bftb_turkey'] = { page = 'Turkish events' },
+    ['dod_yugoslavia'] = { page = 'Yugoslavian events DoD' },
+    ['yugoslavia'] = { page = 'Yugoslavian events' },
+    -- News.
+    ['newsevents'] = { page = 'News events 4', parts = {
+        { upto = 100, page = 'News events 1' },
+        { upto = 200, page = 'News events 2' },
+        { upto = 300, page = 'News events 3' },
+    } },
+    ['dod_newsevents'] = { page = 'News events DoD' },
+    ['wtt_newsevents'] = { page = 'News events WtT' },
+    ['mtg_newsevents'] = { page = 'News events MtG' },
+    ['lar_newsevents'] = { page = 'News events LaR' },
+    ['bftb_newsevents'] = { page = 'News events BftB' },
+    ['nsb_newsevents'] = { page = 'News events NSB' },  -- new
+    ['bba_newsevents'] = { page = 'News events BBA' },  -- new
+    ['aat_newsevents'] = { page = 'News events AAT' },  -- new
+    ['taog_newsevents'] = { page = 'News events TAoG' },  -- new
     -- Shared by a group of countries.
-    ['aat_nordic'] = { page = 'Nordic events' },
     ['abda_events'] = { page = 'ABDA events' },  -- new
     ['bba_africanunion_events'] = { page = 'African union events' },
-    ['bba_italoethiopianwar'] = { page = 'Italo-Ethiopian War events' },  -- new
-    ['baltic'] = { shared = 'baltic', base_game = true },
-    ['nsb_baltic'] = { shared = 'baltic' },
+    ['baltic'] = { page = 'Baltic events' },
+    ['nsb_baltic'] = { page = 'Baltic events NSB' },
     ['sea_warlords'] = { page = 'Chinese warlord events' },  -- new
-    ['toa_guay'] = { page = 'Guay events' },
-    ['toa_generic_events'] = { page = 'South American events' },  -- new
-    ['treaty_orgs'] = { page = 'NATO events' },
     ['wtt_china_political_power_struggle'] = { page = 'Chinese political power struggle events' },
+    ['paraguay'] = { page = 'Guay events' },
+    ['toa_guay'] = { page = 'Guay events' },
+    ['bba_italoethiopianwar'] = { page = 'Italo-Ethiopian War events' },  -- new
+    ['treaty_orgs'] = { page = 'NATO events' },
+    ['aat_nordic'] = { page = 'Nordic events' },
     -- One mechanic each.
-    ['aat_generic_events'] = { page = 'Generic events AAT' },
     ['acepilots'] = { page = 'Ace pilots events' },
+    ['lar_agent_events'] = { page = 'Agent events' },
+    ['wtt_border_conflict_events'] = { page = 'Border conflict events' },
     ['decisions_events'] = { page = 'Decision events' },
     ['electionevents'] = { page = 'Election events' },
-    ['lar_agent_events'] = { page = 'Agent events' },
     ['lar_espionage_operations'] = { page = 'Espionage operation events' },
-    ['lar_occupation'] = { page = 'Occupation events' },
     ['mtg_generic'] = { page = 'Exiled government events' },
+    ['stability_events'] = { page = 'Low Stability events' },
     ['mtg_naval_treaty_events'] = { page = 'Naval treaty events' },
     ['nukeevents'] = { page = 'Nuke events' },
+    ['lar_occupation'] = { page = 'Occupation events' },
     ['politicalevents'] = { page = 'Political events' },
     ['ss_recruitment_event'] = { page = 'SS recruitment events' },
-    ['stability_events'] = { page = 'Low Stability events' },
     ['warjustification'] = { page = 'War justification events' },
-    ['wtt_border_conflict_events'] = { page = 'Border conflict events' },
     -- Single events the wiki keeps together.
     ['capitulationevents'] = { page = 'General events' },
     ['lowcountries'] = { page = 'General events' },
     ['wtt_denmark'] = { page = 'General events' },
-    -- Everything else that any country can get.
-    ['generic'] = { shared = 'generic' },
-    ['goe_generic_events'] = { shared = 'generic' },
-    ['got_generic_events'] = { shared = 'generic' },
-    ['sea_generic_events'] = { shared = 'generic' },
-    ['special_project_events'] = { shared = 'generic' },
+    -- Any country's.
+    ['generic'] = { page = 'Generic events' },
+    ['aat_generic_events'] = { page = 'Generic events AAT' },
+    ['goe_generic_events'] = { page = 'Generic events GoE' },  -- new
+    ['got_generic_events'] = { page = 'Generic events' },
+    ['sea_generic_events'] = { page = 'Generic events NCNS' },  -- new
+    ['special_project_events'] = { page = 'Generic events' },
+    ['toa_generic_events'] = { page = 'Generic events ToA' },  -- new
     -- Test and debug files, which no page lists.
-    ['debug_events'] = { shared = 'generic' },
-    ['lar_testevents'] = { shared = 'generic' },
-    ['testevents'] = { shared = 'generic' },
+    ['debug_events'] = { page = 'Generic events' },
+    ['lar_testevents'] = { page = 'Generic events' },
+    ['testevents'] = { page = 'Generic events' },
 }
 
--- Decision files. A country's decisions are all listed on one page, whatever
--- expansion they came with.
 cfg.decisions = {
-    ['afg'] = { tag = 'afg' },
-    ['arg'] = { tag = 'arg' },
-    ['ast'] = { tag = 'ast' },
-    ['aus'] = { tag = 'aus' },
-    ['bel'] = { tag = 'bel' },
-    ['bra'] = { tag = 'bra' },
-    ['bul'] = { tag = 'bul' },
-    ['chi_decisions'] = { tag = 'chi' },
-    ['chi_warlord_decisions'] = { tag = 'chi' },
-    ['chl'] = { tag = 'chl' },
-    ['cog'] = { tag = 'cog' },
-    ['cze'] = { tag = 'cze' },
-    ['den'] = { tag = 'den' },
-    ['eng'] = { tag = 'eng' },
-    ['est'] = { tag = 'est' },
-    ['eth'] = { tag = 'eth' },
-    ['fin'] = { tag = 'fin' },
-    ['fra'] = { tag = 'fra' },
-    ['ger'] = { tag = 'ger' },
-    ['gre'] = { tag = 'gre' },
-    ['hol'] = { tag = 'hol' },
-    ['hun'] = { tag = 'hun' },
-    ['ice'] = { tag = 'ice' },
-    ['ins'] = { tag = 'ins' },
-    ['irq'] = { tag = 'irq' },
-    ['ita'] = { tag = 'ita' },
-    ['jap'] = { tag = 'jap' },
-    ['lat'] = { tag = 'lat' },
-    ['lit'] = { tag = 'lit' },
-    ['man_decisions'] = { tag = 'man' },
-    ['mex'] = { tag = 'mex' },
-    ['nor'] = { tag = 'nor' },
-    ['nzl'] = { tag = 'nzl' },
-    ['per'] = { tag = 'per' },
-    ['phi'] = { tag = 'phi' },
-    ['pol'] = { tag = 'pol' },
-    ['por'] = { tag = 'por' },
-    ['prc'] = { tag = 'prc' },
-    ['raj'] = { tag = 'raj' },
-    ['raj_goe'] = { tag = 'raj' },
-    ['rom'] = { tag = 'rom' },
-    ['saf'] = { tag = 'saf' },
-    ['sia'] = { tag = 'sia' },
-    ['sov'] = { tag = 'sov' },
-    ['spr'] = { tag = 'spr' },
-    ['swe'] = { tag = 'swe' },
-    ['swi'] = { tag = 'swi' },
-    ['tur'] = { tag = 'tur' },
-    ['usa'] = { tag = 'usa' },
-    ['yug'] = { tag = 'yug' },
-    -- Countries the first pass missed. One country's decisions stay on its page
-    -- whatever the file is called.
-    ['anti_japan_infiltration'] = { tag = 'prc' },
-    ['bol'] = { tag = 'bol' },
-    ['dod_hungary'] = { tag = 'hun' },
-    ['kor'] = { tag = 'kor' },  -- new
-    ['mal'] = { tag = 'mal' },  -- new
-    ['men'] = { tag = 'men' },  -- new
-    ['mon'] = { tag = 'mon' },  -- new
-    ['mtg_congress'] = { tag = 'usa' },
-    ['oma'] = { tag = 'oma' },
-    ['pru'] = { tag = 'pru' },
-    ['psr'] = { tag = 'psr' },  -- new
-    ['rkh'] = { tag = 'rkh' },
-    ['rng'] = { tag = 'rng' },  -- new
-    ['sau'] = { tag = 'sau' },  -- new
-    ['slo'] = { tag = 'slo' },  -- new
-    ['ss'] = { tag = 'ger' },
-    ['tib'] = { tag = 'tib' },  -- new
-    ['ven'] = { tag = 'ven' },
-    ['wls'] = { tag = 'wls' },
+    -- Countries: all of one country's decisions are on "<Adjective> decisions".
+    ['afg'] = { page = 'Afghan decisions' },  -- new
+    ['arg'] = { page = 'Argentinean decisions' },  -- new
+    ['ast'] = { page = 'Australian decisions' },  -- new
+    ['aus'] = { page = 'Austrian decisions' },  -- new
+    ['bel'] = { page = 'Belgian decisions' },  -- new
+    ['bol'] = { page = 'Bolivian decisions' },
+    ['bra'] = { page = 'Brazilian decisions' },  -- new
+    ['bul'] = { page = 'Bulgarian decisions' },  -- new
+    ['chl'] = { page = 'Chilean decisions' },
+    ['cog'] = { page = 'Belgian Congolese decisions' },  -- new
+    ['cze'] = { page = 'Czechoslovakian decisions' },
+    ['den'] = { page = 'Danish decisions' },  -- new
+    ['eng'] = { page = 'British decisions' },  -- new
+    ['est'] = { page = 'Estonian decisions' },  -- new
+    ['eth'] = { page = 'Ethiopian decisions' },  -- new
+    ['fin'] = { page = 'Finnish decisions' },  -- new
+    ['fra'] = { page = 'French decisions' },  -- new
+    ['ger'] = { page = 'German decisions' },
+    ['gre'] = { page = 'Greek decisions' },  -- new
+    ['hol'] = { page = 'Netherlands decisions' },  -- new
+    ['hun'] = { page = 'Hungarian decisions' },  -- new
+    ['ice'] = { page = 'Icelandic decisions' },  -- new
+    ['ins'] = { page = 'Dutch East Indies decisions' },  -- new
+    ['irq'] = { page = 'Iraqi decisions' },
+    ['ita'] = { page = 'Italian decisions' },
+    ['jap'] = { page = 'Japanese decisions' },  -- new
+    ['kor'] = { page = 'Korean decisions' },  -- new
+    ['lat'] = { page = 'Latvian decisions' },  -- new
+    ['lit'] = { page = 'Lithuanian decisions' },  -- new
+    ['mal'] = { page = 'Malayan decisions' },  -- new
+    ['men'] = { page = 'Mengkukuo decisions' },  -- new
+    ['mex'] = { page = 'Mexican decisions' },  -- new
+    ['mon'] = { page = 'Mongolian decisions' },  -- new
+    ['nor'] = { page = 'Norwegian decisions' },  -- new
+    ['nzl'] = { page = 'New Zealand decisions' },  -- new
+    ['oma'] = { page = 'Omani decisions' },
+    ['per'] = { page = 'Iranian decisions' },  -- new
+    ['phi'] = { page = 'Philippine decisions' },  -- new
+    ['pol'] = { page = 'Polish decisions' },  -- new
+    ['por'] = { page = 'Portuguese decisions' },  -- new
+    ['prc'] = { page = 'Communist Chinese decisions' },  -- new
+    ['pru'] = { page = 'Peruvian decisions' },
+    ['psr'] = { page = 'Second Philippine Republic decisions' },  -- new
+    ['raj'] = { page = 'British Raj decisions' },  -- new
+    ['rkh'] = { page = 'Böhmen-Mähren decisions' },
+    ['rng'] = { page = 'Reorganized National Government decisions' },  -- new
+    ['rom'] = { page = 'Romanian decisions' },  -- new
+    ['saf'] = { page = 'South African decisions' },  -- new
+    ['sau'] = { page = 'Saudi Arabian decisions' },  -- new
+    ['sia'] = { page = 'Siamese decisions' },  -- new
+    ['slo'] = { page = 'Slovak decisions' },  -- new
+    ['sov'] = { page = 'Soviet decisions' },
+    ['spr'] = { page = 'Spanish decisions' },  -- new
+    ['swe'] = { page = 'Swedish decisions' },  -- new
+    ['swi'] = { page = 'Swiss decisions' },  -- new
+    ['tib'] = { page = 'Tibetan decisions' },  -- new
+    ['tur'] = { page = 'Turkish decisions' },
+    ['usa'] = { page = 'American decisions' },  -- new
+    ['ven'] = { page = 'Venezuelan decisions' },
+    ['wls'] = { page = 'Welsh decisions' },
+    ['yug'] = { page = 'Yugoslavian decisions' },
+    -- A country's decisions under another file name.
+    ['anti_japan_infiltration'] = { page = 'Communist Chinese decisions' },  -- new
+    ['chi_decisions'] = { page = 'Chinese decisions' },  -- new
+    ['chi_warlord_decisions'] = { page = 'Chinese decisions' },  -- new
+    ['dod_hungary'] = { page = 'Hungarian decisions' },  -- new
+    ['man_decisions'] = { page = 'Manchukou decisions' },  -- new
+    ['raj_goe'] = { page = 'British Raj decisions' },  -- new
+    ['ss'] = { page = 'German decisions' },
     -- Shared by a group of countries.
     ['african_union_decisions'] = { page = 'African union decisions' },  -- new
     ['baltic'] = { page = 'Baltic decisions' },  -- new
+    ['wtt_politcal_power_struggle_decisions'] = { page = 'Chinese political power struggle decisions' },  -- new
     ['guay_decisions'] = { page = 'Guay decisions' },  -- new
     ['nato'] = { page = 'NATO decisions' },  -- new
     ['nordic'] = { page = 'Nordic decisions' },  -- new
     ['toa_shared_decisions'] = { page = 'Trial of Allegiance shared decisions' },
-    ['wtt_politcal_power_struggle_decisions'] = { page = 'Chinese political power struggle decisions' },  -- new
     -- One mechanic each.
+    ['wtt_border_conflicts'] = { page = 'Border conflict decisions' },  -- new
+    ['mtg_congress'] = { page = 'Congress decisions' },
     ['_exiled_governments_decisions'] = { page = 'Exiled government decisions' },
     ['foreign_influence'] = { page = 'Foreign influence decisions' },
     ['formable_nation_decisions'] = { page = 'Formable nation decisions' },  -- new
@@ -332,14 +267,13 @@ cfg.decisions = {
     ['mtg_naval_treaty'] = { page = 'Naval treaty decisions' },  -- new
     ['political_decisions'] = { page = 'Political decisions' },
     ['resource_prospecting'] = { page = 'Resource prospecting decisions' },
-    ['wtt_border_conflicts'] = { page = 'Border conflict decisions' },  -- new
-    -- Everything else that any country can take.
-    ['_generic_decisions'] = { shared = 'generic' },
-    ['aat_mio_decisions'] = { shared = 'generic' },
-    ['lar_agent_recruitment_decisions'] = { shared = 'generic' },
-    ['stability_war_support'] = { shared = 'generic' },
+    -- Any country's.
+    ['_generic_decisions'] = { page = 'Generic decisions' },
+    ['aat_mio_decisions'] = { page = 'Generic decisions' },
+    ['lar_agent_recruitment_decisions'] = { page = 'Generic decisions' },
+    ['stability_war_support'] = { page = 'Generic decisions' },
     -- The debug file, which no page lists.
-    ['_debug_decisions'] = { shared = 'generic' },
+    ['_debug_decisions'] = { page = 'Generic decisions' },
 }
 
 return cfg
