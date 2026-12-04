@@ -107,15 +107,14 @@ triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = @scr |]
             let evtType_t = evtType_msgt
                     <> (if e_for_controller evt then " (for its controller)" else "")
             case e_id evt of
-                Just msgid ->
-                    let loc = fromMaybe msgid (e_title_loc evt)
-                        time = (fromMaybe 0 (e_days evt) + fromMaybe 0 (e_months evt) * 30) * 24 + fromMaybe 0 (e_hours evt)
+                Just msgid -> do
+                    loc <- eventLink msgid (fromMaybe msgid (e_title_loc evt))
+                    let time = (fromMaybe 0 (e_days evt) + fromMaybe 0 (e_months evt) * 30) * 24 + fromMaybe 0 (e_hours evt)
                         timernd = time + fromMaybe 0 (e_random_days evt) * 24 + fromMaybe 0 (e_random evt) + fromMaybe 0 (e_hours evt)
                         tottimer = formatHours time <> if timernd /= time then " to " <> formatHours timernd else ""
-                    in if time > 0 then
-                        return $ MsgTriggerEventTime evtType_t msgid loc tottimer
-                    else
-                        return $ MsgTriggerEvent evtType_t msgid loc
+                    return $ if time > 0
+                        then MsgTriggerEventTime evtType_t msgid loc tottimer
+                        else MsgTriggerEvent evtType_t msgid loc
                 _ -> return $ preMessage stmt
 triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = ?!rid |]
     = msgToPP =<< pp_trigger_event =<< addLine newTriggerEvent rid
@@ -132,7 +131,7 @@ triggerEvent rootIsRecipient evtType stmt@[pdx| %_ = ?!rid |]
             evtType_t <- messageText evtType
             case e_id evt of
                 Just msgid -> do
-                    let loc = fromMaybe msgid (e_title_loc evt)
+                    loc <- eventLink msgid (fromMaybe msgid (e_title_loc evt))
                     return $ MsgTriggerEvent evtType_t msgid loc
                 _ -> return $ preMessage stmt
 triggerEvent _ _ stmt = preStatement stmt
@@ -312,16 +311,16 @@ addHistoryEntry stmt = preStatement stmt
 locandid :: Monad m =>
     (Text -> Text -> ScriptMessage) -> StatementHandler m
 locandid msg [pdx| %_ = ?key |] = do
-    loc <- decisionName key
+    loc <- decisionLink key =<< decisionName key
     msgToPP $ msg loc key
 locandid _ stmt = preStatement stmt
 
 -- | As 'locandid', for a statement the game-text table words: the name goes
--- into the game's wording with the key behind it for whoever edits the page.
+-- into the game's wording as a link to the decision.
 tabledLocAndId :: Monad m => StatementHandler m
 tabledLocAndId stmt@[pdx| %_ = ?key |] = do
-    loc <- decisionName key
-    let shown = Doc.doc2text (iquotes loc) <> "<!--" <> key <> "-->"
+    loc <- decisionLink key =<< decisionName key
+    let shown = Doc.doc2text (iquotes loc)
     ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
 tabledLocAndId stmt = preStatement stmt
 

@@ -1800,18 +1800,13 @@ instance RenderMessage Script ScriptMessage where
                 [ _evttype
                 , " "
                 , toMessage (iquotes _name)
-                , " <!-- "
-                , _evtid
-                , " -->"
                 ]
         MsgTriggerEventTime {scriptMessageEvttype = _evttype, scriptMessageEvtid = _evtid, scriptMessageName = _name, scriptMessageTime = _time}
             -> mconcat
                 [ _evttype
                 , " "
                 , toMessage (iquotes _name)
-                , " <!-- "
-                , _evtid
-                , " --> in "
+                , " in "
                 , _time
                 ]
         MsgDeclareWarOn {scriptMessageWhom = _whom, scriptMessageWhat = _war, scriptMessageStates = _states}
@@ -2642,34 +2637,24 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Activate Mission: "
                 , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "-->"
                 ]
         MsgHasActiveMission { scriptMessageLoc = _loc, scriptMessageKey = _key }
             -> mconcat
                 [ toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "-->"
                 , " mission is active"
                 ]
         MsgActivateTargetedDecision { scriptMessageWho = _who, scriptMessageLoc = _loc, scriptMessageAtomKey = _key }
             -> mconcat
                 [ "Activate Decision "
                 , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "--> on "
+                , " on "
                 , _who
                 ]
         MsgRemoveTargetedDecision { scriptMessageWho = _who, scriptMessageLoc = _loc, scriptMessageAtomKey = _key }
             -> mconcat
                 [ "Remove Decision "
                 , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "--> on "
+                , " on "
                 , _who
                 ]
         MsgAddDaysRemove { scriptMessageLoc = _loc, scriptMessageKey = _key, scriptMessageAmt = _amt }
@@ -2677,9 +2662,8 @@ instance RenderMessage Script ScriptMessage where
                 [ increaseOrDecrease _amt
                 , " the duration of the "
                 , toMessage (iquotes _loc)
-                , "decision <!--"
-                , _key
-                , "--> by "
+                , " decision"
+                , " by "
                 , toMessage (bold (plainNum _amt))
                 , " days"
                 ]
@@ -2687,9 +2671,8 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Increase or decrease the duration of the "
                 , toMessage (iquotes _loc)
-                , "decision <!--"
-                , _key
-                , "--> by "
+                , " decision"
+                , " by "
                 , typewriterText _amtT
                 , " days"
                 ]
@@ -2698,9 +2681,7 @@ instance RenderMessage Script ScriptMessage where
                 [ increaseOrDecrease _amt
                 , " the duration of the mission "
                 , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "--> by "
+                , " by "
                 , toMessage (bold (plainNum _amt))
                 , " days"
                 ]
@@ -2708,9 +2689,7 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Increase or decrease the duration of the mission "
                 , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "--> by "
+                , " by "
                 , typewriterText _amtT
                 , " days"
                 ]
@@ -3296,7 +3275,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Unlock the "
                 , boldText _what
-                , "<!--", _key, "-->"
                 , " decision"
                 ]
         -- The effect box that follows carries the modifier's name and image, so
@@ -3666,9 +3644,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Take Decision "
                 , toMessage (iquotes _loc)
-                , "<!--"
-                , _key
-                , "-->"
                 , " off cooldown"
                 ]
         MsgFactionManifestFulfillmentVar {scriptMessageAmtText = _amtT, scriptMessageCompare = _comp}

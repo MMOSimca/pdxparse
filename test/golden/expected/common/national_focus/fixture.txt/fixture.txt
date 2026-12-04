@@ -39,7 +39,7 @@ German Reich:
 * One random owned and controlled state that is a core of our country<!-- ROOT -->:
 :* Add {{green|1}} {{icon|building slot|1}}
 :* Add {{green|1}} {{icon|cic|1}}
-* Unlock the '''Build the Bridge'''<!--fixture_build_bridge--> decision
+* Unlock the '''{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}''' decision
 |- id = "Border Guard"
 | {{iconbox|image=goal_unknown.png 
 | Border Guard<!-- fixture_focus_army -->
@@ -57,7 +57,7 @@ German Reich:
 German Reich:
 * {{icon|Army Exp|1}}: {{green|+25}}
 * Gain Base {{icon|War Support|1}}: {{green|+5.00%}}
-* Gets event ''“A Reply Arrives”'' <!-- fixture.2 --> in 6 hours to 12 hours
+* Gets event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' in 6 hours to 12 hours
 Effects on selecting the focus:
 * Set country flag <tt>fixture_<wbr>army_<wbr>chosen</tt>
 |}

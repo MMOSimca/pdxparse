@@ -54,7 +54,7 @@ import HOI4.Handlers -- everything
 import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), TraitSort (..), Wording (Compare, Counted), deniable, gameTextTable)
 import HOI4.Localization (buildingIcon, flagText, iconText, isTag, getStateLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
-                         , advisorName, mioName, getEventTitle)
+                         , advisorName, mioName, getEventTitle, eventLink)
 import HOI4.Types -- everything
 
 -- no particular order from here... TODO: organize this!
@@ -1154,5 +1154,5 @@ ppEventLoc id = do
     loc <- withRootIdent Nothing $ withFromIdent (ScopeValTag <$> mfirer) $
         getEventTitle id -- Note: Hidden events often have empty titles, see e.g. fetishist_flavor.400
     case loc of
-        (Just t) | T.length (T.strip t) /= 0 -> return $ "<!-- " <> id <> " -->" <> iquotes't t -- TODO: Add link if possible
+        (Just t) | T.length (T.strip t) /= 0 -> iquotes't <$> eventLink id t
         _ -> return $ typewriterText id

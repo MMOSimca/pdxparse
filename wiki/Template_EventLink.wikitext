@@ -1,0 +1,3 @@
+{{#invoke:Link|event_link}}<noinclude>
+{{Documentation}}
+</noinclude>

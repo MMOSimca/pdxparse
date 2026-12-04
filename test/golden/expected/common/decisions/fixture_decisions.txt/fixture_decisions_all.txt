@@ -22,12 +22,12 @@ This is a list of [[decisions]] (from {{path|common/decisions/fixture_decisions.
 * At peace
 * More than '''30%''' {{icon|stability|1}}
 | activated_by = 
-The event <!-- fixture.1 -->''“The Border Question”'' option ''“Send the engineers.”''
+The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option ''“Send the engineers.”''
 | select_effect = 
 * Gain Base {{icon|Stability|1}}: {{red|−1.00%}}
 | remove_effect = 
 * {{state|1}}: Add {{green|2}} {{icon|building slot|1}}
-* Gets event ''“Harvest Report”'' <!-- fixture.3 -->
+* Gets event ''“{{EventLink|Fixture|fixture.3|Harvest Report}}”''
 * Gets the National Spirit [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”''
 {{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
 |modifiers=
@@ -56,7 +56,7 @@ The event <!-- fixture.1 -->''“The Border Question”'' option ''“Send the e
 | available = 
 * {{state|3}}: Controlled by our country<!-- ROOT -->
 | activated_by = 
-The event <!-- fixture.2 -->''“A Reply Arrives”'' option ''“So be it.”''
+The event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' option ''“So be it.”''
 | select_effect = 
 * Modify the Dynamic Modifier by:
 {{effectbox|Marsh Drainage <!-- fixture_dynamic -->|file=idea_generic_production_bonus|

@@ -1,0 +1,3 @@
+{{#invoke:Link|decision_link}}<noinclude>
+{{Documentation}}
+</noinclude>

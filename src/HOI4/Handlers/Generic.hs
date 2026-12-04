@@ -257,8 +257,8 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
         names <- mapM getGameL10n [ key | StatementBare (GenericLhs key []) <- items ]
         return (Just (LocText (T.intercalate ", " names)))
     (FieldEvent, [pdx| %_ = ?eid |]) -> do
-        title <- fromMaybe eid <$> getEventTitle eid
-        return (Just (LocWiki ("''\x201C" <> title <> "\x201D'' <!-- " <> eid <> " -->")))
+        title <- eventLink eid . fromMaybe eid =<< getEventTitle eid
+        return (Just (LocWiki ("''\x201C" <> title <> "\x201D''")))
     (FieldYesNo, [pdx| %_ = ?yn |])
         | T.toLower yn `elem` ["yes", "no"] -> return (Just (LocText (T.toLower yn)))
     (FieldRegion, [pdx| %_ = !regionid |]) -> Just . LocWiki <$> getRegionLoc regionid
@@ -817,10 +817,10 @@ textValueKey whatlabel vallabel valmsg varmsg stmt@[pdx| %_ = @scr |]
         pp_tv :: TextValue -> PPT m ScriptMessage
         pp_tv tv = case (tv_what tv, tv_value tv, tv_var tv) of
             (Just what, Just value,_) -> do
-                what_loc <- getGameL10n what
+                what_loc <- decisionLink what =<< getGameL10n what
                 return $ valmsg what_loc what value
             (Just what, _, Just var) -> do
-                what_loc <- getGameL10n what
+                what_loc <- decisionLink what =<< getGameL10n what
                 return $ varmsg what_loc what var
             _ -> return $ preMessage stmt
 textValueKey _ _ _ _ stmt = preStatement stmt
@@ -1035,7 +1035,8 @@ textAtomKey whatlabel atomlabel msg loc stmt@[pdx| %_ = @scr |]
         pp_ta ta = case (ta_what ta, ta_atom ta) of
             (Just what, Just atom) -> do
                 mwhat_loc <- loc what
-                atom_loc <- getGameL10n atom
+                -- Where the atom is a decision, its name is a link to it.
+                atom_loc <- decisionLink atom =<< getGameL10n atom
                 let what_loc = fromMaybe (typewriterText what) mwhat_loc
                 return $ msg what_loc atom_loc what atom
             _ -> return $ preMessage stmt

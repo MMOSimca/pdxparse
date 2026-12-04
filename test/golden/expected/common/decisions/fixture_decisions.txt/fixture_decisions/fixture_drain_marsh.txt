@@ -12,7 +12,7 @@
 | available = 
 * {{state|3}}: Controlled by our country<!-- ROOT -->
 | activated_by = 
-The event <!-- fixture.2 -->''“A Reply Arrives”'' option ''“So be it.”''
+The event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' option ''“So be it.”''
 | select_effect = 
 * Modify the Dynamic Modifier by:
 {{effectbox|Marsh Drainage <!-- fixture_dynamic -->|file=idea_generic_production_bonus|

@@ -16,6 +16,7 @@ module HOI4.Localization (
     ,   getGameL10nArgs
     ,   getGameL10nDefault
     ,   getEventTitle
+    ,   eventLink, decisionLink
     ,   getGameL10nIfPresent
     ,   getGameL10nFor
     ,   getGameL10nIfPresentFor
@@ -67,6 +68,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import System.FilePath (takeBaseName, takeDirectory)
 import qualified Data.Text.Read as T
 import qualified Data.Trie as Tr
 import Data.Trie (Trie)
@@ -110,6 +112,38 @@ getEventTitle eid = do
     case hoi4evt_title <$> mevt of
         Just [HOI4EvtTitleSimple key] -> getGameL10nIfPresent key
         _ -> return Nothing
+
+-- | An event's title as a link to where the wiki writes that event up. Which
+-- page that is, is the wiki's to say: the link is a call of its @EventLink@
+-- template, given the file the event is written in -- one file's events stand
+-- on one page -- the event's id, which the page anchors it by, and the words
+-- to show. An event no file defines has no page, and is left as the words.
+eventLink :: Monad m => Text -> Text -> PPT m Text
+eventLink eid shown = do
+    mevt <- HM.lookup eid <$> getEvents
+    return $ maybe shown (\evt -> wikiLink "EventLink" (hoi4evt_path evt) eid shown) mevt
+
+-- | As 'eventLink', for a decision or a mission, through the wiki's
+-- @DecisionLink@ template. A decision's path ends in its category, under the
+-- file it is written in.
+decisionLink :: Monad m => Text -> Text -> PPT m Text
+decisionLink did shown = do
+    mdec <- HM.lookup did <$> getDecisions
+    return $ maybe shown (\dec -> wikiLink "DecisionLink" (takeDirectory (dec_path dec)) did shown) mdec
+
+-- A call of one of the wiki's link templates. The words shown are an argument
+-- of the call and the text of a link: what would end either early is written
+-- so that it does not.
+wikiLink :: Text -> FilePath -> Text -> Text -> Text
+wikiLink tpl path ident shown = mconcat
+    [ "{{", tpl, "|", T.pack (takeBaseName path), "|", ident, "|", escaped, "}}" ]
+    where
+        escaped = T.concatMap escape shown
+        escape '|' = "{{!}}"
+        escape '=' = "{{=}}"
+        escape '[' = "&#91;"
+        escape ']' = "&#93;"
+        escape c = T.singleton c
 
 -- | As 'getGameL10n', reading @ROOT@ in what it finds as the country given. See
 -- 'fillLocScopesFor'.

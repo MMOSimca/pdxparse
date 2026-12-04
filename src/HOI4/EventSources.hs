@@ -101,35 +101,23 @@ ppSource (HOI4SrcAfter eventId) = do
         , " event"
         ]
 ppSource (HOI4SrcDecComplete id loc) = do
-    locF <- decNameLoc id loc
+    locF <- decisionLink id =<< decNameLoc id loc
     return $ Doc.strictText $ mconcat ["Taking the decision "
-        , "<!-- "
-        , id
-        , " -->"
         , iquotes't locF
         ]
 ppSource (HOI4SrcDecRemove id loc) = do
-    locF <- decNameLoc id loc
+    locF <- decisionLink id =<< decNameLoc id loc
     return $ Doc.strictText $ mconcat ["Finishing the decision "
-        , "<!-- "
-        , id
-        , " -->"
         , iquotes't locF
         ]
 ppSource (HOI4SrcDecCancel id loc) = do
-    locF <- decNameLoc id loc
+    locF <- decisionLink id =<< decNameLoc id loc
     return $ Doc.strictText $ mconcat ["Triggering the cancel trigger on the decision "
-        , "<!-- "
-        , id
-        , " -->"
         , iquotes't locF
         ]
 ppSource (HOI4SrcDecTimeout id loc) = do
-    locF <- decNameLoc id loc
+    locF <- decisionLink id =<< decNameLoc id loc
     return $ Doc.strictText $ mconcat ["Running out the timer on the decision "
-        , "<!-- "
-        , id
-        , " -->"
         , iquotes't locF
         ]
 ppSource (HOI4SrcOnAction act weight) = do
