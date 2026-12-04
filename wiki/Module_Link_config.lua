@@ -8,8 +8,14 @@
 -- module says which page each file's contents are listed on, so a new
 -- expansion is a matter of adding its files here.
 --
--- DRAFT: the entries below were seeded from the game's file names by
--- pdxparse's survey script. Every "generic" below a TODO is a guess.
+-- An entry is one of:
+--   { tag = 'jap' }                   the country's page: "Japanese events"
+--   { tag = 'jap', base_game = true } its older page: "Japanese events (base game)"
+--   { shared = 'generic' }            a page named in cfg.shared
+--   { page = 'Nuke events' }          a page named outright
+--
+-- DRAFT. A page marked "new" below does not exist on the wiki yet; the others
+-- named outright were there on 2026-12-03.
 --
 -------------------------------------------------------------------------------
 
@@ -22,6 +28,7 @@ cfg.adjectives = {
     ast = 'Australian',
     aus = 'Austrian',
     bel = 'Belgian',
+    bol = 'Bolivian',
     bra = 'Brazilian',
     bul = 'Bulgarian',
     can = 'Canadian',
@@ -45,36 +52,51 @@ cfg.adjectives = {
     irq = 'Iraqi',
     ita = 'Italian',
     jap = 'Japanese',
+    kor = 'Korean',
     lat = 'Latvian',
     lit = 'Lithuanian',
+    mal = 'Malayan',
     man = 'Manchu',
+    men = 'Mengkukuo',
     mex = 'Mexican',
+    mon = 'Mongolian',
     nor = 'Norwegian',
     nzl = 'New Zealand',
+    oma = 'Omani',
     par = 'Paraguayan',
     per = 'Iranian',
     phi = 'Philippine',
     pol = 'Polish',
     por = 'Portuguese',
     prc = 'Communist Chinese',
+    pru = 'Peruvian',
+    psr = 'Second Philippine Republic',
     raj = 'British Raj',
+    rkh = 'Böhmen-Mähren',
+    rng = 'Reorganized National Government',
     rom = 'Romanian',
     saf = 'South African',
+    sau = 'Saudi Arabian',
     sia = 'Siamese',
+    slo = 'Slovak',
     sov = 'Soviet',
     spa = 'Nationalist Spanish',
     spr = 'Republican Spanish',
     swe = 'Swedish',
     swi = 'Swiss',
+    tib = 'Tibetan',
     tur = 'Turkish',
     urg = 'Uruguayan',
     usa = 'American',
+    ven = 'Venezuelan',
     vic = 'Vichy French',
+    wls = 'Welsh',
     yug = 'Yugoslavian',
 }
 
 -- Pages that belong to no one country.
 cfg.shared = {
+    baltic = 'Baltic',
     generic = 'Generic',
     news = 'News',
 }
@@ -171,47 +193,51 @@ cfg.events = {
     ['wuw_germany'] = { tag = 'ger' },
     ['wuw_hungary'] = { tag = 'hun' },
     ['yugoslavia'] = { tag = 'yug', base_game = true },
-    -- TODO: files the survey could not place.
-    ['aat_generic_events'] = { shared = 'generic' },
-    ['aat_nordic'] = { shared = 'generic' },
-    ['abda_events'] = { shared = 'generic' },
-    ['acepilots'] = { shared = 'generic' },
-    ['bba_africanunion_events'] = { shared = 'generic' },
-    ['bba_italoethiopianwar'] = { shared = 'generic' },
-    ['baltic'] = { shared = 'generic' },
+    -- Countries the first pass missed.
+    ['mun_slovakia'] = { tag = 'slo' },  -- new
+    ['tsr_manchukuo'] = { tag = 'man' },
+    ['wtt_manchukou'] = { tag = 'man', base_game = true },
+    ['wtt_prc'] = { tag = 'prc', base_game = true },
+    -- Shared by a group of countries.
+    ['aat_nordic'] = { page = 'Nordic events' },
+    ['abda_events'] = { page = 'ABDA events' },  -- new
+    ['bba_africanunion_events'] = { page = 'African union events' },
+    ['bba_italoethiopianwar'] = { page = 'Italo-Ethiopian War events' },  -- new
+    ['baltic'] = { shared = 'baltic', base_game = true },
+    ['nsb_baltic'] = { shared = 'baltic' },
+    ['sea_warlords'] = { page = 'Chinese warlord events' },  -- new
+    ['toa_guay'] = { page = 'Guay events' },
+    ['toa_generic_events'] = { page = 'South American events' },  -- new
+    ['treaty_orgs'] = { page = 'NATO events' },
+    ['wtt_china_political_power_struggle'] = { page = 'Chinese political power struggle events' },
+    -- One mechanic each.
+    ['aat_generic_events'] = { page = 'Generic events AAT' },
+    ['acepilots'] = { page = 'Ace pilots events' },
+    ['decisions_events'] = { page = 'Decision events' },
+    ['electionevents'] = { page = 'Election events' },
+    ['lar_agent_events'] = { page = 'Agent events' },
+    ['lar_espionage_operations'] = { page = 'Espionage operation events' },
+    ['lar_occupation'] = { page = 'Occupation events' },
+    ['mtg_generic'] = { page = 'Exiled government events' },
+    ['mtg_naval_treaty_events'] = { page = 'Naval treaty events' },
+    ['nukeevents'] = { page = 'Nuke events' },
+    ['politicalevents'] = { page = 'Political events' },
+    ['ss_recruitment_event'] = { page = 'SS recruitment events' },
+    ['stability_events'] = { page = 'Low Stability events' },
+    ['warjustification'] = { page = 'War justification events' },
+    ['wtt_border_conflict_events'] = { page = 'Border conflict events' },
+    -- Everything else that any country can get.
     ['capitulationevents'] = { shared = 'generic' },
-    ['decisions_events'] = { shared = 'generic' },
-    ['electionevents'] = { shared = 'generic' },
+    ['generic'] = { shared = 'generic' },
     ['goe_generic_events'] = { shared = 'generic' },
     ['got_generic_events'] = { shared = 'generic' },
-    ['generic'] = { shared = 'generic' },
-    ['lar_testevents'] = { shared = 'generic' },
-    ['lar_occupation'] = { shared = 'generic' },
-    ['lar_agent_events'] = { shared = 'generic' },
-    ['lar_espionage_operations'] = { shared = 'generic' },
     ['lowcountries'] = { shared = 'generic' },
-    ['mtg_generic'] = { shared = 'generic' },
-    ['mtg_naval_treaty_events'] = { shared = 'generic' },
-    ['mun_slovakia'] = { shared = 'generic' },
-    ['nsb_baltic'] = { shared = 'generic' },
-    ['nukeevents'] = { shared = 'generic' },
-    ['politicalevents'] = { shared = 'generic' },
-    ['sea_warlords'] = { shared = 'generic' },
     ['sea_generic_events'] = { shared = 'generic' },
     ['special_project_events'] = { shared = 'generic' },
-    ['toa_guay'] = { shared = 'generic' },
-    ['toa_generic_events'] = { shared = 'generic' },
-    ['tsr_manchukuo'] = { shared = 'generic' },
-    ['testevents'] = { shared = 'generic' },
-    ['wtt_manchukou'] = { shared = 'generic' },
-    ['wtt_prc'] = { shared = 'generic' },
-    ['wtt_border_conflict_events'] = { shared = 'generic' },
-    ['wtt_china_political_power_struggle'] = { shared = 'generic' },
-    ['warjustification'] = { shared = 'generic' },
+    -- Test and debug files, which no page lists.
     ['debug_events'] = { shared = 'generic' },
-    ['ss_recruitment_event'] = { shared = 'generic' },
-    ['stability_events'] = { shared = 'generic' },
-    ['treaty_orgs'] = { shared = 'generic' },
+    ['lar_testevents'] = { shared = 'generic' },
+    ['testevents'] = { shared = 'generic' },
 }
 
 -- Decision files. A country's decisions are all listed on one page, whatever
@@ -267,46 +293,51 @@ cfg.decisions = {
     ['tur'] = { tag = 'tur' },
     ['usa'] = { tag = 'usa' },
     ['yug'] = { tag = 'yug' },
-    -- TODO: files the survey could not place.
-    ['african_union_decisions'] = { shared = 'generic' },
-    ['baltic'] = { shared = 'generic' },
-    ['bol'] = { shared = 'generic' },
-    ['dod_hungary'] = { shared = 'generic' },
-    ['guay_decisions'] = { shared = 'generic' },
-    ['kor'] = { shared = 'generic' },
-    ['mal'] = { shared = 'generic' },
-    ['men'] = { shared = 'generic' },
-    ['mon'] = { shared = 'generic' },
-    ['mtg_congress'] = { shared = 'generic' },
-    ['mtg_naval_treaty'] = { shared = 'generic' },
-    ['nato'] = { shared = 'generic' },
-    ['nordic'] = { shared = 'generic' },
-    ['oma'] = { shared = 'generic' },
-    ['pru'] = { shared = 'generic' },
-    ['psr'] = { shared = 'generic' },
-    ['rkh'] = { shared = 'generic' },
-    ['rng'] = { shared = 'generic' },
-    ['sau'] = { shared = 'generic' },
-    ['slo'] = { shared = 'generic' },
-    ['ss'] = { shared = 'generic' },
-    ['tib'] = { shared = 'generic' },
-    ['toa_formable_nation_decisions'] = { shared = 'generic' },
-    ['toa_shared_decisions'] = { shared = 'generic' },
-    ['ven'] = { shared = 'generic' },
-    ['wls'] = { shared = 'generic' },
-    ['wtt_border_conflicts'] = { shared = 'generic' },
-    ['wtt_politcal_power_struggle_decisions'] = { shared = 'generic' },
-    ['_debug_decisions'] = { shared = 'generic' },
-    ['_exiled_governments_decisions'] = { shared = 'generic' },
+    -- Countries the first pass missed. One country's decisions stay on its page
+    -- whatever the file is called.
+    ['anti_japan_infiltration'] = { tag = 'prc' },
+    ['bol'] = { tag = 'bol' },
+    ['dod_hungary'] = { tag = 'hun' },
+    ['kor'] = { tag = 'kor' },  -- new
+    ['mal'] = { tag = 'mal' },  -- new
+    ['men'] = { tag = 'men' },  -- new
+    ['mon'] = { tag = 'mon' },  -- new
+    ['mtg_congress'] = { tag = 'usa' },
+    ['oma'] = { tag = 'oma' },
+    ['pru'] = { tag = 'pru' },
+    ['psr'] = { tag = 'psr' },  -- new
+    ['rkh'] = { tag = 'rkh' },
+    ['rng'] = { tag = 'rng' },  -- new
+    ['sau'] = { tag = 'sau' },  -- new
+    ['slo'] = { tag = 'slo' },  -- new
+    ['ss'] = { tag = 'ger' },
+    ['tib'] = { tag = 'tib' },  -- new
+    ['ven'] = { tag = 'ven' },
+    ['wls'] = { tag = 'wls' },
+    -- Shared by a group of countries.
+    ['african_union_decisions'] = { page = 'African union decisions' },  -- new
+    ['baltic'] = { page = 'Baltic decisions' },  -- new
+    ['guay_decisions'] = { page = 'Guay decisions' },  -- new
+    ['nato'] = { page = 'NATO decisions' },  -- new
+    ['nordic'] = { page = 'Nordic decisions' },  -- new
+    ['toa_shared_decisions'] = { page = 'Trial of Allegiance shared decisions' },
+    ['wtt_politcal_power_struggle_decisions'] = { page = 'Chinese political power struggle decisions' },  -- new
+    -- One mechanic each.
+    ['_exiled_governments_decisions'] = { page = 'Exiled government decisions' },
+    ['foreign_influence'] = { page = 'Foreign influence decisions' },
+    ['formable_nation_decisions'] = { page = 'Formable nation decisions' },  -- new
+    ['toa_formable_nation_decisions'] = { page = 'Formable nation decisions' },  -- new
+    ['mtg_naval_treaty'] = { page = 'Naval treaty decisions' },  -- new
+    ['political_decisions'] = { page = 'Political decisions' },
+    ['resource_prospecting'] = { page = 'Resource prospecting decisions' },
+    ['wtt_border_conflicts'] = { page = 'Border conflict decisions' },  -- new
+    -- Everything else that any country can take.
     ['_generic_decisions'] = { shared = 'generic' },
     ['aat_mio_decisions'] = { shared = 'generic' },
-    ['anti_japan_infiltration'] = { shared = 'generic' },
-    ['foreign_influence'] = { shared = 'generic' },
-    ['formable_nation_decisions'] = { shared = 'generic' },
     ['lar_agent_recruitment_decisions'] = { shared = 'generic' },
-    ['political_decisions'] = { shared = 'generic' },
-    ['resource_prospecting'] = { shared = 'generic' },
     ['stability_war_support'] = { shared = 'generic' },
+    -- The debug file, which no page lists.
+    ['_debug_decisions'] = { shared = 'generic' },
 }
 
 return cfg
