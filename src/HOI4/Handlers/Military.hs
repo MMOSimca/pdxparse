@@ -32,7 +32,7 @@ import Control.Monad (foldM)
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (boldText, typewriterText, plainNum, plainPc, reducedNum)
+import MessageTools (boldText, plainNum, plainPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import StatementUtils -- everything
