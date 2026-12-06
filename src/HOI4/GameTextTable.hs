@@ -43,7 +43,7 @@ module HOI4.GameTextTable (
 
 import Control.Monad (foldM)
 import Data.List (nub)
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, isJust)
 
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
@@ -94,6 +94,11 @@ data Slot
         -- stand there.
     | SlotScopeProject
         -- ^ The special project the statement stands in, by name.
+    | SlotFrom
+        -- ^ The place something the statement names runs from, a state or a
+        -- province, as the wiki writes it: one end of a railway.
+    | SlotTo
+        -- ^ The place it runs to: the other end.
     deriving (Eq, Show)
 
 -- | One localization key, and how to fill it in.
@@ -331,6 +336,14 @@ data FieldKind
         -- is filled as a 'FieldFlag''s is.
     | FieldUnsaid
         -- ^ Something the line has no need to say.
+    | FieldIcon
+        -- ^ A name of script's own the wiki draws as the icon of that name: a
+        -- resource.
+    | FieldNameIcon
+        -- ^ A key with a localized name, written as the icon the wiki draws
+        -- by that name: a level of autonomy.
+    | FieldDecision
+        -- ^ A decision, written as its name in quotes, linked to the decision.
 
 -- | Whose trait a trait is, which is where what it grants is looked up.
 data TraitSort
@@ -1544,8 +1557,235 @@ gameTextTable = HM.fromList
                 (Just (ByKnown (SlotField "from")
                     (Fixed (sentence "TRIGGER_HAS_NOT_LICENSE_FROM" [("EQUIPMENT", SlotField "equipment.type"), ("COUNTRY", SlotField "from")]))
                     (Fixed (ours "Does ''not'' have a license for ''$NAME$''" [("NAME", SlotField "equipment.type")])))))
+      -- Missions and decisions, named the way has_decision names them.
+    , ("has_active_mission", entry $ namedBy "MISSION" "TRIGGER_HAS_ACTIVE_MISSION" "TRIGGER_HAS_NOT_ACTIVE_MISSION")
+    , ("activate_mission", entry $ effect "EFFECT_ACTIVATES_MISSION" named)
+      -- The game's line for a decision on another country leaves out which.
+    , ("activate_targeted_decision", targetedDecision "EFFECT_ACTIVATE_TARGETED_DECISION" "Activate")
+    , ("remove_targeted_decision", targetedDecision "EFFECT_REMOVE_TARGETED_DECISION" "Remove")
+      -- The game names the character in front of a flag of theirs, who is
+      -- whoever the statement stands in and is named by the line above it.
+    , ("has_character_flag", entry $ Prefix
+            (Just (Fixed (override "TRIGGER_CHARACTER_FLAG_SET" [] Corrected { gameSays = "$CHARACTER|H$:", weSay = "" })))
+            (Just (Fixed (override "TRIGGER_CHARACTER_FLAG_NOT_SET" [] Corrected { gameSays = "$CHARACTER|H$: Not:", weSay = "Not:" }))))
+      -- Whether the focuses done stay done the game's line does not say.
+    , ("load_focus_tree", readAs (ReadBlock (Just "tree") [Field "tree" FieldScriptName, Field "keep_completed" FieldYesNo]) $
+            Plain (ByWord (SlotField "keep_completed")
+                [ ("yes", Fixed (focusTree ", keeping the focuses already completed"))
+                , ("no", Fixed (focusTree ", without keeping the focuses already completed")) ]
+                (Fixed (sentence "EFFECT_LOAD_FOCUS_TREE" [("TREE_NAME", SlotField "tree")]))))
+      -- A ship is built to the design of the country that creates it unless
+      -- script names another. How many, which variant and what name the
+      -- game's line does not say, so each has a line of its own under it.
+    , ("create_ship", readAs (ReadBlock Nothing
+                [ Field "type" FieldName, Field "equipment_variant" FieldText, Field "name" FieldText
+                , Field "amount" FieldNumber, Field "creator" FieldCountry, unsaid "exclude_refitting" ]) $
+            Listed (ByKnown (SlotField "creator")
+                    (Fixed (sentence "EFFECT_CREATE_SHIP" [("VARIANT", SlotField "type"), ("COUNTRY", SlotField "creator")]))
+                    (ByKnown SlotScopeCountry
+                        (Fixed (sentence "EFFECT_CREATE_SHIP" [("VARIANT", SlotField "type"), ("COUNTRY", SlotScopeCountry)]))
+                        (Fixed (override "EFFECT_CREATE_SHIP" [("VARIANT", SlotField "type")] Corrected
+                            { gameSays = "Create a $VARIANT|H$ ship from $COUNTRY|H$", weSay = "Create a $VARIANT|H$ ship" }))))
+                [ (SlotField "amount", Fixed (ours "Number of ships: $AMOUNT|H$" [("AMOUNT", SlotField "amount")]))
+                , (SlotField "equipment_variant", Fixed (ours "Variant: ''$NAME$''" [("NAME", SlotField "equipment_variant")]))
+                , (SlotField "name", Fixed (ours "Named ''$NAME$''" [("NAME", SlotField "name")])) ])
+      -- The level of autonomy is drawn as its icon, which the game's colour
+      -- would draw in bold; the share of autonomy it starts at the game's
+      -- line does not give.
+    , ("release_autonomy", readAs (ReadBlock Nothing
+                [ Field "target" FieldCountry, Field "autonomy_state" FieldNameIcon
+                , Field "autonomous_state" (FieldAs "autonomy_state" FieldNameIcon), Field "freedom_level" FieldNumber
+                , unsaid "end_wars", unsaid "end_civil_wars", unsaid "release_non_owned_controlled"
+                , unsaid "force_change_controller_for_non_ally_controlled" ]) $
+            Plain (ByKnown (SlotField "freedom_level")
+                (ByNumber (SlotField "freedom_level") [(0, released "Release $COUNTRY|Y$ as $NAME$.")]
+                    (released "Release $COUNTRY|Y$ as $NAME$ with $LEVEL|%0H$ {{icon|autonomy|1}} autonomy."))
+                (Fixed (released "Release $COUNTRY|Y$ as $NAME$."))))
+      -- Units disbanded give their men and equipment back, which units
+      -- removed do not; the game's line says only the second. It has no
+      -- words for units taken from one state only, or for one division.
+    , ("delete_unit", readAs (ReadBlock Nothing deletion) deleteUnits)
+    , ("delete_units", readAs (ReadBlock Nothing deletion) deleteUnits)
+    , ("delete_unit_template_and_units", readAs (ReadBlock Nothing [Field "division_template" FieldText, Field "disband" FieldFlag]) $
+            Plain (ByKnown (SlotField "disband")
+                (Fixed (override "EFFECT_DELETE_UNIT_TEMPLATE_AND_UNITS" template Corrected
+                    { gameSays = "Delete $NAME|H$ template and remove all units created from this template."
+                    , weSay = "Delete $NAME|H$ template and disband all units created from this template." }))
+                (Fixed (sentence "EFFECT_DELETE_UNIT_TEMPLATE_AND_UNITS" template))))
+      -- The game puts the amount and the resource into its line together, as
+      -- one value; here they go in apart, with the resource as its icon and
+      -- not in bold. A loss is said by its own words, of the number without
+      -- its sign.
+    , ("add_resource", readAs (ReadBlock Nothing
+                [ Field "type" FieldIcon, Field "amount" FieldNumber, Field "state" FieldState, Field "days" FieldNumber
+                , unsaid "show_state_in_tooltip" ]) $
+            Plain (ByKnown (SlotField "state")
+                (ByKnown (SlotField "days") (resourceChange True True) (resourceChange True False))
+                (ByKnown (SlotField "days") (resourceChange False True) (resourceChange False False))))
+      -- The game names the country the statement stands in, and says nothing
+      -- of a stock that counts only what is extracted or only what is
+      -- imported. The resource is drawn as its icon, not in bold.
+    , ("has_resources_in_country", readAs (ReadBlock Nothing
+                [ Field "resource" FieldIcon, Field "amount" FieldCompared
+                , Field "extracted" FieldFlag, Field "only_imported" FieldFlag, unsaid "buildings" ]) $
+            Counted (SlotField "amount")
+                (Just (resourcesIn "TRIGGER_MORE_THAN_RESOURCES_IN_COUNTRY" "More than"))
+                (Just (resourcesIn "TRIGGER_LESS_THAN_RESOURCES_IN_COUNTRY" "Less than"))
+                (Just (resourcesIn "TRIGGER_AT_LEAST_RESOURCES_IN_COUNTRY" "At least"))
+                (Just (resourcesIn "TRIGGER_AT_MOST_RESOURCES_IN_COUNTRY" "At most"))
+                (Just (resourcesIn "" "Exactly")))
+      -- The country is the receiver, or failing that the country the
+      -- statement stands in; the game's line names no state, which script
+      -- may.
+    , ("has_resources_rights", readAs (ReadBlock Nothing
+                [Field "receiver" FieldCountry, Field "state" FieldState, Field "resources" FieldNames]) $
+            Polar (Just (resourceRights True)) (Just (resourceRights False)))
+      -- A relation modifier, named by a handler in "HOI4.Common", which
+      -- writes what it grants under the line where the game puts it after.
+    , ("has_relation_modifier", entry $ polar
+            (sentence "TRIGGER_HAS_RELATION_MODIFIER" [("MODIFIER", SlotName), ("COUNTRY", SlotCountry)])
+            (sentence "TRIGGER_HAS_NOT_RELATION_MODIFIER" [("MODIFIER", SlotName), ("COUNTRY", SlotCountry)]))
+    , ("add_relation_modifier", entry $ Plain (Fixed (override "EFFECT_ADD_RELATION_MODIFIER" [("NAME", SlotName), ("TARGET", SlotCountry)] Corrected
+            { gameSays = "Gains $NAME|H$ when dealing with $TARGET|H$ - ($DESC$)", weSay = "Gains $NAME|H$ when dealing with $TARGET|H$" })))
+    , ("remove_relation_modifier", entry $ Plain (Fixed (override "EFFECT_REMOVE_RELATION_MODIFIER" [("NAME", SlotName), ("TARGET", SlotCountry)] Corrected
+            { gameSays = "Removes $NAME|H$ when dealing with $TARGET|H$ - $DESC$", weSay = "Removes $NAME|H$ when dealing with $TARGET|H$" })))
+      -- Between two states or two provinces; a railway along a path keeps
+      -- the handler's own message.
+    , ("has_railway_connection", entry $ Polar
+            (Just (Fixed (sentence "TRIGGER_HAS_RAILWAY_CONNECTION" [("START", SlotFrom), ("GOAL", SlotTo)])))
+            Nothing)
+      -- The game names the country a railway gun belongs to, which is the
+      -- one the statement stands in, and a state for where it is made, which
+      -- script gives as a province. Which railway gun it is, and its name,
+      -- the game's line does not say.
+    , ("create_railway_gun", readAs (ReadBlock Nothing [Field "equipment" FieldName, Field "location" FieldProvince, Field "name" FieldText]) $
+            Listed (ByKnown (SlotField "location")
+                (Fixed (override "EFFECT_CREATE_RAILWAY_GUN_LOCATION" [("EQUIPMENT", SlotField "equipment"), ("LOCATION", SlotField "location")] Corrected
+                    { gameSays = "Create a $OWNER|H$ Railway Gun in $STATE|H$\n"
+                    , weSay = "Create a Railway Gun ($EQUIPMENT|H$) in $LOCATION|H$" }))
+                (Fixed (override "EFFECT_CREATE_RAILWAY_GUN" [("EQUIPMENT", SlotField "equipment")] Corrected
+                    { gameSays = "Create a $OWNER|H$ Railway Gun"
+                    , weSay = "Create a Railway Gun ($EQUIPMENT|H$)" })))
+                [ (SlotField "name", Fixed (ours "Named ''$NAME$''" [("NAME", SlotField "name")])) ])
+      -- Written from either side: in a state, naming the country that comes
+      -- to contest it, and in a country, naming the state it comes to
+      -- contest. The game writes its line with scripted localization, which
+      -- names both; the one the statement stands in is named where it is
+      -- known and left out where it is not.
+    , ("add_contested_owner", entry $ Plain (ByKnown SlotState
+            (ByKnown SlotScopeCountry
+                (Fixed (contested "$STATE$ becomes a contested state of $COUNTRY$" [("STATE", SlotState), ("COUNTRY", SlotScopeCountry)]))
+                (Fixed (contested "$STATE$ becomes a contested state" [("STATE", SlotState)])))
+            (ByKnown SlotScopeState
+                (Fixed (contested "$STATE$ becomes a contested state of $COUNTRY$" [("STATE", SlotScopeState), ("COUNTRY", SlotCountry)]))
+                (Fixed (contested "Becomes a contested state of $COUNTRY$" [("COUNTRY", SlotCountry)])))))
+      -- A balance of power runs from -1 on its left side to 1 on its right.
+      -- The game names the side, which only the balance's definition can
+      -- tell; here it is said which way the side is. More than a negative
+      -- number is less than that much on the left. The game has no words for
+      -- either comparison denied.
+    , ("power_balance_value", entry $ Compare
+            { wMore = BySign SlotNumber (balance "MORE" "more than" "right") (balance "LESS" "less than" "left")
+            , wLess = BySign SlotNumber (balance "LESS" "less than" "right") (balance "MORE" "more than" "left")
+            , wAtLeast = Just (BySign SlotNumber (balance "LESS" "at least" "right") (balance "MORE" "at most" "left"))
+            , wAtMost = Just (BySign SlotNumber (balance "MORE" "at most" "right") (balance "LESS" "at least" "left")) })
+      -- The resource is drawn as its icon, not in bold, and so is the
+      -- building.
+    , ("modify_building_resources", readAs (ReadBlock Nothing
+                [Field "building" FieldBuilding, Field "resource" FieldIcon, Field "amount" FieldNumber]) $
+            Plain (Fixed (override "EFFECT_MODIFY_BUILDING_RESOURCES"
+                [("BUILDING", SlotField "building"), ("AMOUNT", SlotField "amount"), ("RESOURCE", SlotField "resource")] Corrected
+                { gameSays = "Modify $BUILDING|H$ resource output by: $AMOUNT|+=$\163resources_strip|$FRAME$."
+                , weSay = "Modify $BUILDING$ resource output by: $AMOUNT|+=$ $RESOURCE$." })))
+      -- Characters, named by handlers in "HOI4.Common". One promoted to lead
+      -- a party the statement names, and an operative the game's line says
+      -- less of than script does, keep the handler's own message.
+    , ("promote_character", entry $ Plain (ByKnown SlotName
+            (Fixed (sentence "EFFECT_PROMOTE_CHARACTER" named))
+            (Fixed (override "EFFECT_PROMOTE_CHARACTER" [] Corrected
+                { gameSays = "$NAME$ becomes country leader", weSay = "Becomes country leader" }))))
+    , ("create_operative_leader", entry $ Plain (Fixed (override "EFFECT_CREATE_OPERATIVE_LEADER" named Corrected
+            { gameSays = "$NAME|H$ becomes an Operative.\n", weSay = "$NAME|H$ becomes an Operative." })))
     ]
     where
+        targetedDecision key verb = readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "decision" FieldDecision]) $
+            Plain (ByKnown (SlotField "target")
+                (Fixed (override key [("NAME", SlotField "decision"), ("TARGET", SlotField "target")] Corrected
+                    { gameSays = verb <> " $NAME|H$", weSay = verb <> " $NAME|H$ on $TARGET$" }))
+                (Fixed (sentence key [("NAME", SlotField "decision")])))
+        focusTree rest = override "EFFECT_LOAD_FOCUS_TREE" [("TREE_NAME", SlotField "tree")] Corrected
+            { gameSays = "Changes the national focus tree to $TREE_NAME|Y$"
+            , weSay = "Changes the national focus tree to $TREE_NAME|Y$" <> rest }
+        -- Only the placeholders the text names are filled.
+        released text = override "EFFECT_RELEASE_AUTONOMY"
+            [ b | b@(name, _) <- [("COUNTRY", SlotField "target"), ("NAME", SlotField "autonomy_state"), ("LEVEL", SlotField "freedom_level")]
+                , name `elem` placeholderNames text ] Corrected
+            { gameSays = "Release $COUNTRY|Y$ as $NAME|H$.", weSay = text }
+        template = [("NAME", SlotField "division_template")]
+        deletion = [Field "division_template" FieldText, Field "disband" FieldFlag, Field "state" FieldState, Field "id" FieldScriptName]
+        deleteUnits = Plain (ByKnown (SlotField "id")
+            (disbanding (\verb -> deleted (verb <> " the division whose id is held in $ID$") [("ID", SlotField "id")]))
+            (ByKnown (SlotField "division_template")
+                (ByKnown (SlotField "state")
+                    (disbanding (\verb -> deleted (verb <> " all units created from $NAME|H$ template in $STATE|H$.") (template ++ [inState])))
+                    (ByKnown (SlotField "disband")
+                        (Fixed (deleted "Disband all units created from $NAME|H$ template." template))
+                        (Fixed (sentence "EFFECT_DELETE_UNITS" template))))
+                (ByKnown (SlotField "state")
+                    (disbanding (\verb -> deleted (verb <> " all units in $STATE|H$.") [inState]))
+                    (disbanding (\verb -> deleted (verb <> " all units.") [])))))
+        disbanding line = ByKnown (SlotField "disband") (Fixed (line "Disband")) (Fixed (line "Remove"))
+        deleted text binds = override "EFFECT_DELETE_UNITS" binds Corrected
+            { gameSays = "Remove all units created from $NAME|H$ template.", weSay = text }
+        -- Production of a resource added or removed: in the state named or
+        -- the one the statement stands in, for good or for some days.
+        resourceChange inAState forDays = BySign (SlotField "amount")
+            (resourceLine "ADD" "Add" inAState forDays) (resourceLine "REMOVE" "Remove" inAState forDays)
+        resourceLine sign verb inAState forDays =
+            override ("EFFECT_" <> sign <> (if forDays then "_TEMPORARY" else "") <> "_RESOURCE" <> (if inAState then "" else "_NO_STATE"))
+                ([("AMOUNT", SlotField "amount"), ("RESOURCE", SlotField "type")]
+                    ++ [ ("STATE", SlotField "state") | inAState ] ++ [ ("DAYS", SlotField "days") | forDays ])
+                Corrected
+                { gameSays = verb <> " production of $RESOURCE|H$" <> placed "$STATE$" <> lasting "$DAYS|H$" <> "."
+                , weSay = verb <> " production of $AMOUNT|H$ $RESOURCE$" <> placed "$STATE$" <> lasting "$DAYS|H$" <> "." }
+            where
+                placed st = if inAState then " in " <> st else ""
+                lasting days = if forDays then " for " <> days <> " days" else ""
+        -- A resource stock compared, in the country the statement stands in.
+        -- The game has no words for a stock compared with =; ours follow its
+        -- own.
+        resourcesIn key word = ByKnown SlotScopeCountry (stock True) (stock False)
+            where
+                stock inCountry = ByKnown (SlotField "extracted") (Fixed (stockLine inCountry "extracted "))
+                    (ByKnown (SlotField "only_imported") (Fixed (stockLine inCountry "imported ")) (Fixed (stockLine inCountry "")))
+                stockLine inCountry kind =
+                    let binds = [("AMOUNT", SlotField "amount"), ("RESOURCE", SlotField "resource")]
+                            ++ [ ("COUNTRY", SlotScopeCountry) | inCountry ]
+                        text = word <> " $AMOUNT|H$ " <> kind <> "$RESOURCE$" <> (if inCountry then " in $COUNTRY|H$" else "")
+                    in if T.null key then ours text binds
+                        else override key binds Corrected
+                            { gameSays = word <> " $AMOUNT|H$ $RESOURCE|H$ in $COUNTRY|H$", weSay = text }
+        resourceRights holds = ByKnown (SlotField "receiver") (byResources (Just (SlotField "receiver")))
+                (ByKnown SlotScopeCountry (byResources (Just SlotScopeCountry)) (byResources Nothing))
+            where
+                key = if holds then "TRIGGER_HAS_RESOURCES_RIGHT" else "TRIGGER_HAS_NOT_RESOURCES_RIGHT"
+                has = if holds then "has" else "does not have"
+                byResources who = ByKnown (SlotField "resources") (byState who True) (byState who False)
+                byState who res = ByKnown (SlotField "state") (Fixed (rights who res True)) (Fixed (rights who res False))
+                rights who res inAState =
+                    let binds = [ ("COUNTRY", w) | Just w <- [who] ]
+                            ++ [ ("RESOURCES", SlotField "resources") | res ] ++ [ ("STATE", SlotField "state") | inAState ]
+                        opening = maybe (T.toTitle has) (const ("$COUNTRY|H$ " <> has)) who
+                        text = opening <> " all the rights to " <> (if res then "$RESOURCES|H$" else "the resources")
+                            <> (if inAState then " in $STATE$" else "")
+                    in if isJust who && res && not inAState then sentence key binds
+                        else override key binds Corrected { gameSays = "$COUNTRY|H$ " <> has <> " all the rights to $RESOURCES|H$", weSay = text }
+        contested text binds = override "EFFECT_ADD_CONTESTED_OWNER" binds Corrected
+            { gameSays = "[State.GetName] becomes a contested state of [Country.GetNameWithFlag]", weSay = text }
+        balance way comparison side = (override ("TRIGGER_POWER_BALANCE_VALUE_" <> way <> "_THAN")
+            [("POWER_BALANCE", SlotName), ("PERCENT", SlotNumber)] Corrected
+            { gameSays = "The $POWER_BALANCE|Y$ is " <> T.toLower way <> " than $PERCENT|%1Y$ on the $SIDE|Y$ side"
+            , weSay = "The $POWER_BALANCE|Y$ is " <> comparison <> " $PERCENT|%1Y$ on the {{icon|bop " <> side <> "}} " <> side <> " side" })
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
         forced way = readAs (ReadBlock Nothing [Field "occupier" FieldCountry, unsaid "occupied", unsaid "clear"]) $
             Plain (ByKnown (SlotField "occupier")

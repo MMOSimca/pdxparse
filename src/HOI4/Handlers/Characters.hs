@@ -36,7 +36,7 @@ import qualified Doc -- everything
 import MessageTools (italicText, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (concatMapM)
+import SettingsTypes (LocArg (..), concatMapM)
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -47,6 +47,8 @@ import HOI4.Types -- everything
 import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..), withBool, tabledLookupAtom, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
+import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
 
 -----------------------------------
@@ -242,7 +244,7 @@ promoteCharacter stmt@[pdx| %_ = $txt |]
     -- already, so the line says only what becomes of them.
     | txt == "yes" = do
         mparty <- scopeParty
-        msgToPP $ maybe (MsgPromoteCharacter "") (MsgAddCountryLeaderRolePromoted "") mparty
+        maybe (ownOr stmt (facts []) (MsgPromoteCharacter "")) (msgToPP . MsgAddCountryLeaderRolePromoted "") mparty
     | otherwise = do
         chas <- getCharacters
         subideos <- getIdeology
@@ -272,16 +274,16 @@ promomessage what atom stmt = do
                     concatMapM ppHt trts
                 _-> return []
             basemsg <- if T.null party
-                then msgToPP $ MsgPromoteCharacter nameloc
+                then ownOr stmt (facts [(SlotName, LocText nameloc)]) (MsgPromoteCharacter nameloc)
                 else msgToPP $ MsgAddCountryLeaderRolePromoted nameloc party
             return $ underLast basemsg traitmsg
         -- The character may be named through an event target or a variable,
         -- where there is no entry to look their name up in; the name the script
         -- itself uses is then all there is to call them by.
         _-> let nameloc = if T.null what then "" else typewriterText what
-            in msgToPP $ if T.null party
-                then MsgPromoteCharacter nameloc
-                else MsgAddCountryLeaderRolePromoted nameloc party
+            in if T.null party
+                then ownOr stmt (facts [ (SlotName, LocWiki nameloc) | not (T.null nameloc) ]) (MsgPromoteCharacter nameloc)
+                else msgToPP $ MsgAddCountryLeaderRolePromoted nameloc party
 
 ppHt :: Monad m => Text -> PPT m Lines
 ppHt trait = do

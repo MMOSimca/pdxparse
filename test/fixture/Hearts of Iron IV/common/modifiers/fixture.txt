@@ -1,0 +1,3 @@
+fixture_relation = {
+	political_power_gain = 0.1
+}

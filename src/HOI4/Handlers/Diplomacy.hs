@@ -39,7 +39,7 @@ import HOI4.Messages -- everything
 import HOI4.Templates
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, tooltipText)
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, tooltipText, underLast)
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
@@ -297,7 +297,8 @@ relationModifier msg witheffects stmt@[pdx| %_ = @scr |] =
                         then fold <$> traverse (modifierMSG False "") (modEffects mod)
                         else return []
                     let locName = maybe (typewriterText modid) (Doc.doc2text . iquotes) (modLocName mod)
-                    return [Line (msg locName whomflag) effect]
+                    said <- ownOr stmt (facts [(SlotName, LocWiki locName), (SlotCountry, LocWiki whomflag)]) (msg locName whomflag)
+                    return (underLast said effect)
                 Nothing -> trace ("relation modifier not found: " ++ T.unpack modid) $ preStatement stmt
         _ -> warn (BadValue "relation modifier" stmt) $ preStatement stmt
     where

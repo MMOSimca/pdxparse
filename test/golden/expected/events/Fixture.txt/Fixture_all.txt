@@ -101,6 +101,22 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Estimated army strength ratio of exactly '''50%''' compared to {{flag|France}}<!-- FRA -->
 * Game rule {{flag|German Reich}} is set to the option <tt>DEFAULT</tt>
 * Game rule <tt>fixture_<wbr>tempo</tt> is not set to the option <tt>FAST</tt>
+* ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”'' is active
+* ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' is not active
+* Character flag <tt>fixture_<wbr>flag</tt> is set
+* Not: Character flag <tt>fixture_<wbr>flag</tt> is set
+* More than '''9''' {{icon|oil|1}}
+* At least '''5''' extracted {{icon|steel|1}}
+* Exactly '''3''' imported {{icon|steel|1}}
+* {{flag|France}}<!-- FRA -->: More than '''9''' {{icon|oil|1}} in '''France'''
+* {{flag|France}}<!-- FRA --> has all the rights to '''oil'''
+* {{flag|France}}<!-- FRA --> does not have all the rights to the resources in {{state|1}}
+* Has ''“Fixture Accord”'' when dealing with {{flag|France}}
+* Has Railway connection between {{state|1}} and {{state|2}}
+* Does ''not'' have Railway connection between province (12) and province (13)
+* The Fixture Rule is more than '''30.0%''' on the {{icon|bop right}} right side
+* The Fixture Rule is more than '''20.0%''' on the {{icon|bop left}} left side
+* The Fixture Rule is at most '''30.0%''' on the {{icon|bop right}} right side
 | mtth = 
 30 days
 <br/>'''Modifiers'''
@@ -213,6 +229,38 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Will be known as <tt>GER_<wbr>fixture_<wbr>empire</tt>
 * Remove all Fixture Rule ideas
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place
+* Activates Mission: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
+* Activate ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”'' on {{flag|France}}<!-- FRA -->
+* Remove ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”''
+* Changes the national focus tree to <tt>fixture_<wbr>tree</tt>
+* Changes the national focus tree to <tt>fixture_<wbr>tree</tt>, keeping the focuses already completed
+* Create a '''Fixture Rule''' ship from {{flag|France}}<!-- FRA -->
+:* Variant: ''Fixture Class''
+:* Named ''Fixture Queen''
+* Create a '''Fixture Rule''' ship
+:* Number of ships: '''2'''
+* Release {{flag|France}}<!-- FRA --> as {{icon|Fixture Rule|1}} with '''50%''' {{icon|autonomy|1}} autonomy
+* Release {{flag|France}}<!-- FRA --> as {{icon|Fixture Rule|1}}
+* Disband all units created from '''Fixture Guard''' template in {{state|1}}
+* Remove the division whose id is held in <tt>fixture_<wbr>division</tt>
+* Remove all units created from '''Fixture Guard''' template
+* Delete '''Fixture Guard''' template and disband all units created from this template
+* Add production of '''8''' {{icon|oil|1}} in {{state|1}}
+* Remove production of '''4''' {{icon|steel|1}}
+* Add production of '''2''' {{icon|oil|1}} in {{state|1}} for '''30''' days
+* Gains ''“Fixture Accord”'' when dealing with {{flag|France}}
+:* MODIFIER_POLITICAL_POWER_GAIN: {{green|+0.10}}
+* Removes ''“Fixture Accord”'' when dealing with {{flag|France}}
+* Create a Railway Gun ('''Fixture Rule''') in province (12)
+:* Named ''Fixture Thunder''
+* Create a Railway Gun ('''Fixture Rule''')
+* {{state|2}} becomes a contested state
+* {{state|2}}: {{state|2}} becomes a contested state of {{flag|France}}<!-- FRA -->
+* Modify {{icon|infrastructure|1}} resource output by: {{green|+2}} {{icon|oil|1}}
+* Modify {{icon|infrastructure|1}} resource output by: {{red|−1}} {{icon|steel|1}}
+* Becomes country leader
+* '''Ada Fixture''' becomes an Operative
+* Create an operative named ''“Ada Fixture”'' with nationality {{flag|France}} and recruit them
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
 :* Will no longer be a demilitarized zone

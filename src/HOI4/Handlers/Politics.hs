@@ -56,7 +56,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (iconTerm)
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
-import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), textValue, TextValue (..), withFlag, withState)
+import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), tabledFlag, tabledState, textValue, TextValue (..))
 import HOI4.Handlers.Modifiers (modifierMSG)
 
 -- | The game keeps two words for every ideology: the one its party and the
@@ -400,8 +400,8 @@ compareAutonomyState stmt = case stmt of
 -- It is written from either side, so the one name it takes is a country in a
 -- state scope and a state in a country scope.
 addContestedOwner :: Monad m => StatementHandler m
-addContestedOwner stmt@[pdx| %_ = !(_ :: Double) |] = withState MsgAddContestedOwnerState stmt
-addContestedOwner stmt = withFlag MsgAddContestedOwner stmt
+addContestedOwner stmt@[pdx| %_ = !(_ :: Double) |] = tabledState stmt
+addContestedOwner stmt = tabledFlag stmt
 
 -------------------------------------
 -- Handler for add_resistance_target --

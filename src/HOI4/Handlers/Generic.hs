@@ -150,6 +150,9 @@ tabledBlock look _ fields stmt@[pdx| %_ = @scr |] = do
             Field name FieldParty : _ -> case inner of
                 [pdx| %_ = ?key |] -> (\icon -> Just [([(SlotField (within <> name), LocWiki icon)], Nothing)]) <$> blParty look key
                 _ -> return Nothing
+            Field name FieldDecision : _ -> case inner of
+                [pdx| %_ = ?key |] -> (\shown -> Just [([(SlotField (within <> name), LocWiki shown)], Nothing)]) <$> blDecision look key
+                _ -> return Nothing
             Field _ (FieldAs name kind) : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
             Field name kind : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
             [] | any ((== "*") . fName) known -> return (Just [])
@@ -175,6 +178,8 @@ data BlockLookups m = BlockLookups
         -- ^ What a trait grants, written out.
     ,   blParty :: Text -> PPT m Text
         -- ^ The icon the wiki draws an ideology's party with.
+    ,   blDecision :: Text -> PPT m Text
+        -- ^ A decision's name in quotes, linked to the decision.
     }
 
 -- What the traits a block names grant, each in turn.
@@ -253,6 +258,8 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldTrait _, [pdx| %_ = ?key |]) -> Just . LocText . Doc.oneLine <$> getGameL10n key
     (FieldProvince, [pdx| %_ = !provid |]) -> Just . LocWiki <$> getProvinceLoc provid
     (FieldBuilding, [pdx| %_ = ?key |]) -> Just . LocWiki <$> buildingIcon key
+    (FieldIcon, [pdx| %_ = ?key |]) -> return (Just (LocWiki (iconText key)))
+    (FieldNameIcon, [pdx| %_ = ?key |]) -> Just . LocWiki . iconText <$> getGameL10n key
     (FieldNames, [pdx| %_ = @items |]) -> do
         names <- mapM getGameL10n [ key | StatementBare (GenericLhs key []) <- items ]
         return (Just (LocText (T.intercalate ", " names)))

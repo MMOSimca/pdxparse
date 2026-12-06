@@ -21,17 +21,18 @@ import Abstract -- everything
 import MessageTools (typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (concatMapM)
+import SettingsTypes (LocArg (..), concatMapM)
 import StatementUtils -- everything
 
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
+import HOI4.GameTextTable (Slot (..))
 import HOI4.WikiTables (agencyUpgradeBranches)
 
 import HOI4.Handlers.Core (getbaretraits, msgToPP, plainLine, preStatement, sectionLink, underLast)
 import HOI4.Handlers.Characters (getUnitTraits)
-import HOI4.Handlers.GameText (facts, ownOrScript)
+import HOI4.Handlers.GameText (facts, ownOr, ownOrScript)
 
 ------------------------------------------------
 -- handlers for the intelligence effects       --
@@ -117,7 +118,14 @@ createOperativeLeader stmt@[pdx| %_ = @scr |]
             -- a quoted name; the key resolves where one exists and stands as
             -- written where it does not.
             nameloc <- getGameL10n (co_name co)
-            basemsg <- msgToPP $ MsgCreateOperativeLeader nameloc natmsg (fromMaybe "" (co_gender co)) (co_bypass_recruitment co) (co_available_to_spy_master co)
+            let msg = MsgCreateOperativeLeader nameloc natmsg (fromMaybe "" (co_gender co)) (co_bypass_recruitment co) (co_available_to_spy_master co)
+                -- The game's line names the operative and says nothing else
+                -- of them, so it stands only where script says nothing else.
+                plain = not (T.null nameloc) && T.null natmsg && isNothing (co_gender co)
+                    && not (co_bypass_recruitment co) && not (co_available_to_spy_master co)
+            basemsg <- if plain
+                then ownOr stmt (facts [(SlotName, LocText nameloc)]) msg
+                else msgToPP msg
             traitsmsg <- case co_traits co of
                 Just traits -> concatMapM (\t -> do
                     tloc <- getGameL10n t

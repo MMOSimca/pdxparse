@@ -130,8 +130,8 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
             Nothing -> return Nothing
             Just (pick, saysNot, signed) -> do
                 -- A loss is said by its own words, of the number without its sign.
-                let said = case pick of
-                        BySign slot _ _ | Just (LocNum n) <- lookup slot (fcValues signed), n < 0 ->
+                let said = case signedBy (fcValues signed) pick of
+                        Just slot | Just (LocNum n) <- lookup slot (fcValues signed), n < 0 ->
                             signed { fcValues = (slot, LocNum (abs n)) : fcValues signed }
                         _ -> signed
                 mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick signed pick
@@ -201,6 +201,12 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
             Header pick -> Just (pick, False, fc)
             Listed pick _ -> Just (pick, False, fc)
             Prefix _ _ -> Nothing
+        -- The slot whose sign picks the sentence, where it is one that does:
+        -- picked by sign itself, or on the way there by which values there are.
+        signedBy values p = case p of
+            BySign slot _ _ -> Just slot
+            ByKnown slot known other -> signedBy values (if isJust (lookup slot values) then known else other)
+            _ -> Nothing
         atLeastWhere weighing Exactly | weighing = AtLeast
         atLeastWhere _ comparison = comparison
         -- Not more than a number is at most that number, and so on round. Not
