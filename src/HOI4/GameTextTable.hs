@@ -903,21 +903,18 @@ gameTextTable = HM.fromList
     , ("non_damaged_building_level", entry $ amountOf SlotNumber (sentence "NON_DAMAGED_TYPE" [("TYPE", SlotName)]) [])
       -- Statements worded by us alone, with no key of the game's behind them:
       -- ones the game has no words for, and ones whose game text a wiki page
-      -- cannot use because it names the scope, or says less than the reader
+      -- cannot use because it says less than the reader
       -- needs -- that an advisor is hired, that an army is a single one. They
       -- stand here so that the same readers read them as read everything else.
       -- Conditions written yes or no:
-    , ("is_ai", readAs ReadYesNo $ oursYesNo "Is AI-controlled" "Is player-controlled")
     , ("advisor_can_be_fired", readAs ReadYesNo $ oursYesNo "May be dismissed from their advisor post" "May ''not'' be dismissed from their advisor post")
     , ("is_leading_army", readAs ReadYesNo $ oursYesNo "Is leading a single army" "Is ''not'' leading a single army")
     , ("is_political_advisor", readAs ReadYesNo $ oursYesNo "Is hired as a political advisor" "Is ''not'' hired as a political advisor")
     , ("is_army_chief", readAs ReadYesNo $ oursYesNo "Is hired as an army chief" "Is ''not'' hired as an army chief")
     , ("is_air_chief", readAs ReadYesNo $ oursYesNo "Is hired as an air chief" "Is ''not'' hired as an air chief")
     , ("is_dynamic_country", readAs ReadYesNo $ oursYesNo "Is a dynamically created country" "Is ''not'' a dynamically created country")
-    , ("is_border_conflict", readAs ReadYesNo $ oursYesNo "Is in a border conflict" "Is ''not'' in a border conflict")
     , ("has_border_war", readAs ReadYesNo $ oursYesNo "Is in a border war" "Is ''not'' in a border war")
     , ("is_country_leader", readAs ReadYesNo $ oursYesNo "Is the country leader" "Is ''not'' the country leader")
-    , ("is_demilitarized_zone", readAs ReadYesNo $ oursYesNo "Is a demilitarized zone" "Is ''not'' a demilitarized zone")
     , ("is_island_state", readAs ReadYesNo $ oursYesNo "Is an island state" "Is ''not'' an island state")
     , ("is_in_home_area", readAs ReadYesNo $ oursYesNo "Has a direct land connection to the owner's capital" "Does ''not'' have a direct land connection to the owner's capital")
     , ("is_locked", readAs ReadYesNo $ oursYesNo "The template is locked" "The template is ''not'' locked")
@@ -927,7 +924,6 @@ gameTextTable = HM.fromList
       -- Effects that turn something on or off:
     , ("set_border_war", readAs ReadYesNo $ Toggle (Fixed (sentence "EFFECT_BORDER_WAR" [])) (Fixed (sentence "EFFECT_END_BORDER_WAR" [])))
     , ("set_faction_military_unlocked", readAs ReadYesNo $ Toggle (Fixed (ours "The faction may change its research section" [])) (Fixed (ours "The faction may ''not'' change its research section" [])))
-    , ("set_major", readAs ReadYesNo $ Toggle (Fixed (ours "Our country will receive default major status in the world" [])) (Fixed (ours "Our country will lose default major status in the world" [])))
       -- Effects that take nothing to say what they do:
     , ("drop_cosmetic_tag", readAs ReadAlways $ Plain (Fixed (ours "Remove cosmetic tag" [])))
     , ("kill_country_leader", readAs ReadAlways $ Plain (Fixed (ours "Kill the current country leader" [])))
@@ -938,12 +934,9 @@ gameTextTable = HM.fromList
     , ("random_select_amount", readAs ReadNumber $ Plain (Fixed (ours "Only $VAL|H$ of them, picked at random" amount)))
     , ("harm_operative_leader", readAs ReadNumber $ Plain (Fixed (ours "The operative is harmed by $VAL|H$" amount)))
       -- Conditions on a country named in them, and effects on one:
-    , ("has_border_war_with", readAs ReadCountry $ polar (ours "Has border war with $COUNTRY$" country) (ours "Does ''not'' have border war with $COUNTRY$" country))
-    , ("has_annex_war_goal", readAs ReadCountry $ polar (ours "Has an annexation wargoal on $COUNTRY$" country) (ours "Does ''not'' have an annexation wargoal on $COUNTRY$" country))
     , ("captured_by", readAs ReadCountry $ polar (ours "Is a prisoner of $COUNTRY$" country) (ours "Is ''not'' a prisoner of $COUNTRY$" country))
     , ("is_lend_leasing", readAs ReadCountry $ polar (ours "Is lend-leasing to $COUNTRY$" country) (ours "Is ''not'' lend-leasing to $COUNTRY$" country))
     , ("change_tag_from", readAs ReadCountry $ effect "CHANGE_TAG_EFFECT" country)
-    , ("end_puppet", readAs ReadCountry $ Plain (Fixed (ours "$COUNTRY$ stops being our puppet" country)))
     , ("copy_tag", readAs ReadCountry $ Plain (Fixed (ours "Take on the appearance of $COUNTRY$" country)))
     , ("add_nationality", readAs ReadCountry $ Plain (Fixed (ours "Operative gains $COUNTRY$ nationality" country)))
       -- Named things the game does have words for:
@@ -970,7 +963,6 @@ gameTextTable = HM.fromList
     , ("has_subdoctrine_in_track", readAs ReadName $ polar
             (sentence "TRACK_HAS_SUBDOCTRINE_TRIGGER" named)
             (sentence "TRACK_HAS_NOT_SUBDOCTRINE_TRIGGER" named))
-    , ("remove_ideas_with_trait", readAs ReadName $ Plain (Fixed (ours "Remove every idea with the trait ''“$NAME$”''" named)))
     , ("set_faction_name", readAs ReadName $ Plain (Fixed (ours "Rename the faction to '''$NAME$'''" named)))
     , ("retire_ideology_leader", readAs ReadName $ Plain (Fixed (ours "The leader of the ''$NAME$'' party retires" named)))
     , ("kill_ideology_leader", readAs ReadName $ Plain (Fixed (ours "The leader of the ''$NAME$'' party is killed, and the next in line takes their place" named)))
@@ -983,19 +975,15 @@ gameTextTable = HM.fromList
       -- "HOI4.Common": a sharing group under its key with @_name@ after it, and
       -- an opinion modifier left to the wiki's template.
     , ("is_in_tech_sharing_group", entry $ polar (ours "Is in the technology sharing group ''“$NAME$”''" named) (ours "Is ''not'' in the technology sharing group ''“$NAME$”''" named))
-    , ("remove_from_tech_sharing_group", entry $ Plain (Fixed (ours "Leave the technology sharing group ''“$NAME$”''" named)))
-    , ("add_to_tech_sharing_group", entry $ Plain (Fixed (ours "Add to the technology sharing group ''“$NAME$”''" named)))
     , ("has_opinion_modifier", entry $ polar (ours "Has opinion modifier {{opinion|$NAME$|0}}" named) (ours "Does ''not'' have opinion modifier {{opinion|$NAME$|0}}" named))
       -- Statements of ours about something script names and no reader of the
       -- wiki ever sees named: a variable, an event target, a cosmetic tag.
     , ("has_focus_tree", readAs ReadScriptName $ polar (ours "Has the focus tree $NAME$" named) (ours "Does ''not'' have the focus tree $NAME$" named))
     , ("has_cosmetic_tag", readAs ReadScriptName $ polar (ours "Has cosmetic tag $NAME$" named) (ours "Does ''not'' have cosmetic tag $NAME$" named))
     , ("has_event_target", readAs ReadScriptName $ polar (ours "Has saved the event target $NAME$" named) (ours "Has ''not'' saved the event target $NAME$" named))
-    , ("has_faction_template", readAs ReadScriptName $ polar (ours "Is in a faction built from the template $NAME$" named) (ours "Is ''not'' in a faction built from the template $NAME$" named))
     , ("has_variable", readAs ReadScriptName $ polar (ours "Has variable $NAME$" named) (ours "Does ''not'' have variable $NAME$" named))
     , ("save_event_target_as", readAs ReadScriptName $ Plain (Fixed (ours "Save as event target named $NAME$" named)))
     , ("save_global_event_target_as", readAs ReadScriptName $ Plain (Fixed (ours "Save as global event target named $NAME$" named)))
-    , ("set_cosmetic_tag", readAs ReadScriptName $ Plain (Fixed (ours "Set cosmetic tag to $NAME$" named)))
     , ("clear_global_event_target", readAs ReadScriptName $ Plain (Fixed (ours "Clear the global event target $NAME$" named)))
     , ("clear_array", readAs ReadScriptName $ Plain (Fixed (ours "Empty the array $NAME$" named)))
     , ("clear_temp_array", readAs ReadScriptName $ Plain (Fixed (ours "Empty the temporary array $NAME$" named)))
@@ -1063,6 +1051,63 @@ gameTextTable = HM.fromList
                 (Fixed (sentence "NOT_CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName), ("STATE", SlotScopeState)]))
                 (Fixed (override "NOT_CAN_CONSTRUCT_BUILDING_IN_STATE" [("BUILDING", SlotName)] Corrected
                     { gameSays = "Can't construct a $BUILDING|Y$ in $STATE|Y$", weSay = "Can't have a $BUILDING|Y$ built in it" })))))
+      -- The same of a country or state that conditions are asked of and
+      -- effects done to. Without its name the line is the game's own, opened
+      -- with a capital.
+    , ("is_ai", readAs ReadYesNo $ Polar
+            (Just (standsIn SlotScopeCountry "COUNTRY" "TRIGGER_IS_AI" []
+                "$COUNTRY|H$ is AI controlled." "Is AI controlled"))
+            (Just (standsIn SlotScopeCountry "COUNTRY" "TRIGGER_IS_NOT_AI" []
+                "$COUNTRY|H$ is not AI controlled." "Is not AI controlled")))
+    , ("is_demilitarized_zone", readAs ReadYesNo $ Polar
+            (Just (standsIn SlotScopeState "STATE" "TRIGGER_IS_DEMILITARIZED" []
+                "$STATE|H$ is demilitarized." "Is demilitarized"))
+            (Just (standsIn SlotScopeState "STATE" "TRIGGER_IS_NOT_DEMILITARIZED" []
+                "$STATE|H$ is not demilitarized." "Is not demilitarized")))
+    , ("is_border_conflict", readAs ReadYesNo $ Polar
+            (Just (standsIn SlotScopeState "STATE" "TRIGGER_IS_BORDER_CONFLICT" []
+                "$STATE|H$ is in border conflict." "Is in border conflict"))
+            (Just (standsIn SlotScopeState "STATE" "TRIGGER_IS_NOT_BORDER_CONFLICT" []
+                "$STATE|H$ is not in border conflict." "Is not in border conflict")))
+    , ("has_border_war_with", readAs ReadCountry $ Polar
+            (Just (standsIn SlotScopeCountry "NAME1" "TRIGGER_HAS_BORDER_WAR_WITH" [("NAME2", SlotCountry)]
+                "$NAME1|H$ has a border war with $NAME2|H$" "Has a border war with $NAME2|H$"))
+            (Just (standsIn SlotScopeCountry "NAME1" "TRIGGER_HAS_NOT_BORDER_WAR_WITH" [("NAME2", SlotCountry)]
+                "$NAME1|H$ does not have a border war with $NAME2|H$" "Does not have a border war with $NAME2|H$")))
+    , ("has_annex_war_goal", readAs ReadCountry $ Polar
+            (Just (standsIn SlotScopeCountry "COUNTRY" "TRIGGER_HAVE_ANNEX_WAR_GOAL" [("ENEMY", SlotCountry)]
+                "$COUNTRY|Y$ has annex war goal against $ENEMY|Y$." "Has annex war goal against $ENEMY|Y$"))
+            (Just (standsIn SlotScopeCountry "COUNTRY" "TRIGGER_NOT_HAVE_ANNEX_WAR_GOAL" [("ENEMY", SlotCountry)]
+                "$COUNTRY|Y$ does not have annex war goal against $ENEMY|Y$." "Does not have annex war goal against $ENEMY|Y$")))
+      -- A faction template and a cosmetic tag are named as script names them:
+      -- the game shows the name the faction or the country then goes by.
+    , ("has_faction_template", readAs ReadScriptName $ Polar
+            (Just (standsIn SlotScopeCountry "COUNTRY" "TRIGGER_HAS_FACTION_TEMPLATE" [("FACTION", SlotName)]
+                "$COUNTRY|H$ is in $FACTION|H$ faction" "Is in $FACTION|H$ faction"))
+            (Just (standsIn SlotScopeCountry "COUNTRY" "TRIGGER_HAS_NOT_FACTION_TEMPLATE" [("FACTION", SlotName)]
+                "$COUNTRY|H$ is not in $FACTION|H$ faction" "Is not in $FACTION|H$ faction")))
+    , ("set_cosmetic_tag", readAs ReadScriptName $ Plain
+            (standsIn SlotScopeCountry "COUNTRY" "EFFECT_SET_COSMETIC_TAG" [("COSMETIC_NAME", SlotName)]
+                "$COUNTRY|UH$ will be known as $COSMETIC_NAME|H$" "Will be known as $COSMETIC_NAME|H$"))
+    , ("set_major", readAs ReadYesNo $ Toggle
+            (standsIn SlotScopeCountry "COUNTRY" "EFFECT_SET_MAJOR_YES" []
+                "$COUNTRY|U$ will receive default major status in the world." "Will receive default major status in the world")
+            (standsIn SlotScopeCountry "COUNTRY" "EFFECT_SET_MAJOR_NO" []
+                "$COUNTRY|U$ will lose default major status in the world." "Will lose default major status in the world"))
+    , ("end_puppet", readAs ReadCountry $ Plain
+            (standsIn SlotScopeCountry "NAME" "EFFECT_END_PUPPET" country
+                "$NAME|UY$ removes puppet from $COUNTRY|Y$." "Removes puppet from $COUNTRY|Y$"))
+    , ("remove_ideas_with_trait", readAs ReadName $ Plain
+            (standsIn SlotScopeCountry "COUNTRY" "EFFECT_REMOVE_IDEAS_WITH_TRAIT" [("TRAIT", SlotName)]
+                "Remove all $TRAIT$ ideas from $COUNTRY$." "Remove all $TRAIT$ ideas"))
+      -- A sharing group's name is looked up by a handler in "HOI4.Common",
+      -- under its key with @_name@ after it.
+    , ("add_to_tech_sharing_group", entry $ Plain
+            (standsIn SlotScopeCountry "COUNTRY" "EFFECT_ADD_COUNTRY_TO_TECH_SHARING_GROUP" [("GROUPNAME", SlotName)]
+                "@$TAG$$COUNTRY|H$ joins $GROUPNAME|Y$ research sharing group." "Joins $GROUPNAME|Y$ research sharing group"))
+    , ("remove_from_tech_sharing_group", entry $ Plain
+            (standsIn SlotScopeCountry "COUNTRY" "EFFECT_REMOVE_COUNTRY_FROM_TECH_SHARING_GROUP" [("GROUPNAME", SlotName)]
+                "@$TAG$$COUNTRY|H$ leaves $GROUPNAME|Y$ research sharing group." "Leaves $GROUPNAME|Y$ research sharing group"))
     , ("add_project_progress_ratio", readAs ReadNumber $ Plain (ByKnown SlotScopeProject
             (Fixed (sentence "EFFECT_ADD_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber), ("PROJECT", SlotScopeProject)]))
             (Fixed (override "EFFECT_ADD_SPECIAL_PROJECT_PROGRESS" [("PROGRESS", SlotNumber)] Corrected
@@ -1110,11 +1155,11 @@ gameTextTable = HM.fromList
                 [Field "target" FieldCountry, Field "end_wars" FieldFlagOn, Field "end_civil_wars" FieldFlagOn, Field "always" FieldUnsaid]) $
             Plain (ByKnown (SlotField "end_wars")
                 (ByKnown (SlotField "end_civil_wars")
-                    (Fixed (puppet ", ending its wars and civil wars"))
-                    (Fixed (puppet ", ending its wars")))
+                    (puppet ", ending its wars and civil wars")
+                    (puppet ", ending its wars"))
                 (ByKnown (SlotField "end_civil_wars")
-                    (Fixed (puppet ", ending its civil wars"))
-                    (Fixed (puppet "")))))
+                    (puppet ", ending its civil wars")
+                    (puppet ""))))
       -- The game's line gives the date a truce runs to, which script does not.
       -- A truce of no days ends the one there is.
     , ("set_truce", readAs (ReadBlock Nothing [Field "target" FieldCountry, Field "days" FieldDays]) $
@@ -1592,7 +1637,18 @@ gameTextTable = HM.fromList
         manpower s = s { sIcons = [("manpower", "manpower")] }
         borderWar = [Field "attacker" FieldState, Field "defender" FieldState]
         sides one other = [("STATE1", SlotField one), ("STATE2", SlotField other)]
-        puppet rest = ours ("$COUNTRY$ becomes a puppet of the current scope" <> rest) [("COUNTRY", SlotField "target")]
+        puppet rest = ByKnown SlotScopeCountry
+            (Fixed (puppetLine [("COUNTRY", SlotScopeCountry)] ("$TARGET|UY$ becomes a puppet of $COUNTRY|Y$" <> rest)))
+            (Fixed (puppetLine [] ("$TARGET|UY$ becomes a puppet" <> rest)))
+        puppetLine binds text = override "EFFECT_MAKE_PUPPET" (("TARGET", SlotField "target") : binds) Corrected
+            { gameSays = "$TARGET|UY$ becomes a puppet of $COUNTRY|Y$.", weSay = text }
+        -- A line of the game's that names the country or state the statement
+        -- stands in, in the placeholder given: written as it is where one is
+        -- known to stand there, and without the name where it could be any of
+        -- several.
+        standsIn slot placeholder key binds gameText unnamed = ByKnown slot
+            (Fixed (sentence key ((placeholder, slot) : binds)))
+            (Fixed (override key binds Corrected { gameSays = gameText, weSay = unnamed }))
         -- The wiki draws a war goal as its icon.
         warGoal s = s { sIcons = [("war goal", "war goal")] }
         -- A sentence of our own, with no key of the game's behind it.

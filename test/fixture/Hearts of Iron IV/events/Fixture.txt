@@ -16,6 +16,19 @@ country_event = {
 			has_political_power > 100
 		}
 		FRA = { exists = yes }
+		FRA = {
+			is_ai = no
+			has_annex_war_goal = GER
+			has_border_war_with = GER
+			NOT = { has_faction_template = fixture_template }
+		}
+		2 = {
+			is_demilitarized_zone = yes
+			is_border_conflict = no
+		}
+		is_ai = yes
+		has_annex_war_goal = FRA
+		any_owned_state = { is_demilitarized_zone = no }
 		owns_state = 1
 		is_puppet = no
 		has_opinion = { target = FRA value = 25 }
@@ -208,6 +221,10 @@ country_event = {
 		create_faction_from_template = fixture_template
 		clear_variable = fixture_counter
 		add_to_tech_sharing_group = fixture_group
+		end_puppet = FRA
+		set_major = no
+		set_cosmetic_tag = GER_fixture_empire
+		remove_ideas_with_trait = fixture_law
 		kill_ideology_leader = fascism
 		1 = {
 			add_building_construction = {
@@ -223,6 +240,12 @@ country_event = {
 			country_event = { id = fixture.2 days = 3 }
 			add_to_faction = GER
 			remove_from_faction = GER
+			puppet = GER
+			end_puppet = GER
+			set_major = yes
+			set_cosmetic_tag = FRA_fixture_empire
+			remove_ideas_with_trait = fixture_law
+			remove_from_tech_sharing_group = fixture_group
 			event_option_tooltip = fixture.2.a
 			add_opinion_modifier = { target = GER modifier = fixture_opinion }
 		}

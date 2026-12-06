@@ -17,12 +17,23 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* More than '''50%''' {{icon|stability|1}}
 :* More {{icon|political power|1}} than '''100'''
 * {{flag|France}}<!-- FRA -->: Exists
+* {{flag|France}}<!-- FRA -->:
+:* '''France''' is not AI controlled
+:* '''France''' has annex war goal against {{flag|German Reich}}<!-- GER -->
+:* '''France''' has a border war with {{flag|German Reich}}<!-- GER -->
+:* '''France''' is not in <tt>fixture_<wbr>template</tt> faction
+* {{state|2}}:
+:* {{state|2}} is demilitarized
+:* {{state|2}} is not in border conflict
+* Is AI controlled
+* Has annex war goal against {{flag|France}}<!-- FRA -->
+* Any owned state: Is not demilitarized
 * Owns {{state|1}}
 * Is not a puppet
 * Opinion of {{flag|France}} at least '''25'''
 * Historical Focus is '''on'''
 * The game is not running in debug mode
-* Does ''not'' have border war with {{flag|France}}<!-- FRA -->
+* Does not have a border war with {{flag|France}}<!-- FRA -->
 * Current Occupation Law is '''Fixture Rule'''
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Does not have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
@@ -182,9 +193,9 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Cancels the border war between {{state|1}} and {{state|2}}
 * {{state|2}} wins the border war against {{state|1}}
 * Cancels the border war between {{state|1}} and {{state|2}}
-* {{flag|France}}<!-- FRA --> becomes a puppet of the current scope
-* {{flag|France}}<!-- FRA --> becomes a puppet of the current scope, ending its wars
-* {{flag|France}}<!-- FRA --> becomes a puppet of the current scope
+* {{flag|France}}<!-- FRA --> becomes a puppet
+* {{flag|France}}<!-- FRA --> becomes a puppet, ending its wars
+* {{flag|France}}<!-- FRA --> becomes a puppet
 * Truce with {{flag|France}}<!-- FRA --> for '''1 year and 35 days'''
 * End the truce with {{flag|France}}<!-- FRA -->
 * Set nationality of ''“Fixture Rule”'' to {{flag|France}}<!-- FRA -->
@@ -196,7 +207,11 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Create the faction '''Fixture Rule''' from the template <tt>fixture_<wbr>template</tt>
 * Create the faction from the template <tt>fixture_<wbr>template</tt>
 * Clear variable <tt>fixture_<wbr>counter</tt>
-* Add to the technology sharing group ''“fixture_group_name”''
+* Joins '''fixture_group_name''' research sharing group
+* Removes puppet from {{flag|France}}<!-- FRA -->
+* Will lose default major status in the world
+* Will be known as <tt>GER_<wbr>fixture_<wbr>empire</tt>
+* Remove all Fixture Rule ideas
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
@@ -207,6 +222,12 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* Gets event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' in 3 days
 :* {{flag|German Reich}}<!-- GER --> joins France's faction
 :* {{flag|German Reich}}<!-- GER --> leaves France's faction
+:* {{flag|German Reich}}<!-- GER --> becomes a puppet of '''France'''
+:* '''France''' removes puppet from {{flag|German Reich}}<!-- GER -->
+:* France will receive default major status in the world
+:* '''France''' will be known as <tt>FRA_<wbr>fixture_<wbr>empire</tt>
+:* Remove all Fixture Rule ideas from France
+:* '''France''' leaves '''fixture_group_name''' research sharing group
 ::* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 ::* One random owned state: Local Population: {{green|+1000}}
 ::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
