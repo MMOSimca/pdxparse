@@ -49,6 +49,7 @@ When a change to the output is intended, record it with `cabal test --test-optio
     * RHS scope parsing could be improved in a couple contexts
     * A tiny amount of lines don't have custom messages yet
     * The localization for the `anti_tank_frontline` doctrine does not resolve due to a Paradox typo
+    * Focuses of the Austro-Hungarian shared tree (`austro_hungarian_releasable_shared.txt`, filed under the tag `slo`) are written as a plain picture and name, not as `{{Focus|slo|...}}`. The wiki's `Module:Focus/config` lists no `slo` tag, so the template would only print its "unrecognized tag" error. To link them, add `slo` to the wiki's `cfg.tags.tagset` and `cfg.pages`, and to `focusModules` in `src/HOI4/WikiTables.hs`.
 
 ## To do
 Feel extremely free to help with any of these or the issues.
