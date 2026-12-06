@@ -22,8 +22,7 @@
 local cfg = {}
 
 cfg.events = {
-    -- Countries. The first file a country got is on "<Adjective> events"; a later
-    -- one adds the short name of the expansion it came with.
+    -- Countries. The first file a country got is on "<Adjective> events"; a later one adds the short name of the expansion it came with.
     ['goe_afghanistan'] = { page = 'Afghan events' },
     ['usa'] = { page = 'American events' },
     ['mtg_usa'] = { page = 'American events MtG' },
@@ -66,6 +65,7 @@ cfg.events = {
     ['greece'] = { page = 'Greek events' },
     ['bftb_greece'] = { page = 'Greek events BftB' },  -- new
     ['hungary'] = { page = 'Hungarian events' },
+    -- Is this distinction really necessary? Why?
     ['dod_hungary'] = { page = 'Hungarian events DoD 1', parts = {
         { upto = 100, page = 'Hungarian events DoD 1' },
         { page = 'Hungarian events DoD 2' },
@@ -99,6 +99,7 @@ cfg.events = {
     ['tfv_south_africa'] = { page = 'South African events' },
     ['sovietunion'] = { page = 'Soviet events' },
     ['wtt_soviet'] = { page = 'Soviet events WtT' },
+    -- Same as above, I don't know why this distinction was made and having to even support it requires this kind of custom case.
     ['nsb_soviet'] = { page = 'Soviet events NSB', parts = {
         { page = 'Soviet events NSB 2', namespaces = {
             nsb_soviet_civil_war_common = true,
@@ -115,14 +116,16 @@ cfg.events = {
     ['aat_sweden'] = { page = 'Swedish events' },  -- new
     ['bba_switzerland'] = { page = 'Swiss events' },
     ['turkey'] = { page = 'Turkish events' },
-    ['bftb_turkey'] = { page = 'Turkish events' },
+    ['bftb_turkey'] = { page = 'Turkish events BftB' }, -- new
     ['dod_yugoslavia'] = { page = 'Yugoslavian events DoD' },
     ['yugoslavia'] = { page = 'Yugoslavian events' },
-    -- News.
-    ['newsevents'] = { page = 'News events 4', parts = {
+    -- News. Currently only goes up to 4 but I added support for more just in case.
+    ['newsevents'] = { page = 'News events 6', parts = {
         { upto = 100, page = 'News events 1' },
         { upto = 200, page = 'News events 2' },
         { upto = 300, page = 'News events 3' },
+        { upto = 400, page = 'News events 4' },
+        { upto = 500, page = 'News events 5' },
     } },
     ['dod_newsevents'] = { page = 'News events DoD' },
     ['wtt_newsevents'] = { page = 'News events WtT' },
@@ -160,7 +163,7 @@ cfg.events = {
     ['politicalevents'] = { page = 'Political events' },
     ['ss_recruitment_event'] = { page = 'SS recruitment events' },
     ['warjustification'] = { page = 'War justification events' },
-    -- Single events the wiki keeps together.
+    -- Single events the wiki keeps together. Possibly review this because these don't make much sense at all.
     ['capitulationevents'] = { page = 'General events' },
     ['lowcountries'] = { page = 'General events' },
     ['wtt_denmark'] = { page = 'General events' },
@@ -168,18 +171,18 @@ cfg.events = {
     ['generic'] = { page = 'Generic events' },
     ['aat_generic_events'] = { page = 'Generic events AAT' },
     ['goe_generic_events'] = { page = 'Generic events GoE' },  -- new
-    ['got_generic_events'] = { page = 'Generic events' },
+    ['got_generic_events'] = { page = 'Generic events GD' }, -- new
     ['sea_generic_events'] = { page = 'Generic events NCNS' },  -- new
-    ['special_project_events'] = { page = 'Generic events' },
+    ['special_project_events'] = { page = 'Generic events GD' }, -- new
     ['toa_generic_events'] = { page = 'Generic events ToA' },  -- new
-    -- Test and debug files, which no page lists.
+    -- Test and debug files
     ['debug_events'] = { page = 'Generic events' },
     ['lar_testevents'] = { page = 'Generic events' },
     ['testevents'] = { page = 'Generic events' },
 }
 
 cfg.decisions = {
-    -- Countries: all of one country's decisions are on "<Adjective> decisions".
+    -- Countries: all of one country's decisions are on "<Adjective> decisions", thankfully, unlike Events.
     ['afg'] = { page = 'Afghan decisions' },  -- new
     ['arg'] = { page = 'Argentinean decisions' },  -- new
     ['ast'] = { page = 'Australian decisions' },  -- new
@@ -244,11 +247,11 @@ cfg.decisions = {
     -- A country's decisions under another file name.
     ['anti_japan_infiltration'] = { page = 'Communist Chinese decisions' },  -- new
     ['chi_decisions'] = { page = 'Chinese decisions' },  -- new
-    ['chi_warlord_decisions'] = { page = 'Chinese decisions' },  -- new
+    ['chi_warlord_decisions'] = { page = 'Chinese Warlord decisions' },  -- new
     ['dod_hungary'] = { page = 'Hungarian decisions' },  -- new
     ['man_decisions'] = { page = 'Manchukou decisions' },  -- new
     ['raj_goe'] = { page = 'British Raj decisions' },  -- new
-    ['ss'] = { page = 'German decisions' },
+    ['ss'] = { page = 'German decisions' }, -- maybe better as SS Recruitment decisions to match the events?
     -- Shared by a group of countries.
     ['african_union_decisions'] = { page = 'African union decisions' },  -- new
     ['baltic'] = { page = 'Baltic decisions' },  -- new
@@ -259,7 +262,7 @@ cfg.decisions = {
     ['toa_shared_decisions'] = { page = 'Trial of Allegiance shared decisions' },
     -- One mechanic each.
     ['wtt_border_conflicts'] = { page = 'Border conflict decisions' },  -- new
-    ['mtg_congress'] = { page = 'Congress decisions' },
+    ['mtg_congress'] = { page = 'Congress decisions' }, -- I hate this separation and think we should condense to American decisions here
     ['_exiled_governments_decisions'] = { page = 'Exiled government decisions' },
     ['foreign_influence'] = { page = 'Foreign influence decisions' },
     ['formable_nation_decisions'] = { page = 'Formable nation decisions' },  -- new
@@ -269,10 +272,10 @@ cfg.decisions = {
     ['resource_prospecting'] = { page = 'Resource prospecting decisions' },
     -- Any country's.
     ['_generic_decisions'] = { page = 'Generic decisions' },
-    ['aat_mio_decisions'] = { page = 'Generic decisions' },
-    ['lar_agent_recruitment_decisions'] = { page = 'Generic decisions' },
+    ['aat_mio_decisions'] = { page = 'Generic decisions' }, -- This could be AAT but maybe best joined up because there are less Generic decisions
+    ['lar_agent_recruitment_decisions'] = { page = 'Generic decisions' }, -- Same as above except LAR
     ['stability_war_support'] = { page = 'Generic decisions' },
-    -- The debug file, which no page lists.
+    -- Debug file
     ['_debug_decisions'] = { page = 'Generic decisions' },
 }
 
