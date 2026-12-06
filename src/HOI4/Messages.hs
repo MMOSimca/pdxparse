@@ -387,14 +387,13 @@ data ScriptMessage
     | MsgAIFactorHeader {scriptMessageMultiplier :: Double}
     | MsgAIAddHeader {scriptMessageMultiplier :: Double}
     | MsgReduceFocusCompletionCost {scriptMessageAmt :: Double}
-    | MsgFocusLink {scriptMessageWhat :: Text, scriptMessageWhat2 :: Text}
-    | MsgFocusNamed {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
+    | MsgFocusLink {scriptMessageWhat :: Text}
     | MsgSetDivisionTemplateLock {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
-    | MsgCompleteNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
-    | MsgUnlockNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text}
-    | MsgFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageAnchor :: Text}
-    | MsgFocusProgress {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageCompare :: Text}
-    | MsgUncompleteNationalFocus {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageLoc :: Text, scriptMessageYn :: Bool}
+    | MsgCompleteNationalFocus {scriptMessageWhat :: Text}
+    | MsgUnlockNationalFocus {scriptMessageWhat :: Text}
+    | MsgFocus {scriptMessageWhat :: Text}
+    | MsgFocusProgress {scriptMessageWhat :: Text, scriptMessageCompare :: Text}
+    | MsgUncompleteNationalFocus {scriptMessageWhat :: Text, scriptMessageYn :: Bool}
     | MsgSetCharacterName {scriptMessageWhat :: Text}
     | MsgSetCharacterNameType {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgSetPopularity {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double}
@@ -2062,19 +2061,10 @@ instance RenderMessage Script ScriptMessage where
                 , plural _amt " day" " days"
                 , " for:"
                 ]
-        MsgFocusLink {scriptMessageWhat = _what, scriptMessageWhat2 = _what2}
-            -> mconcat
-                [ "{{Focus|", _what, "|", _what2, "}}" ]
-        MsgFocusNamed {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
-            -> mconcat
-                [ "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
-                , _what
-                , " -->"
-                , toMessage (iquotes _loc)
-                ]
+        -- A focus is handed to these already written the way the wiki names
+        -- one, see 'HOI4.Localization.focusLink'.
+        MsgFocusLink {scriptMessageWhat = _what}
+            -> _what
         MsgSetDivisionTemplateLock {scriptMessageWhat = _what, scriptMessageYn = _yn}
             -> mconcat
                 [ toMessage (ifThenElseT _yn "Disable" "Enable")
@@ -2082,67 +2072,29 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (bold (Doc.strictText _what))
                 , " template and training or disbanding units belonging to it"
                 ]
-        MsgCompleteNationalFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
+        MsgCompleteNationalFocus {scriptMessageWhat = _what}
             -> mconcat
                 [ "Complete national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
                 , _what
-                , " -->"
-                , toMessage (iquotes _loc)
                 ]
-        MsgUnlockNationalFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc}
+        MsgUnlockNationalFocus {scriptMessageWhat = _what}
             -> mconcat
                 [ "Unlock national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
                 , _what
-                , " -->"
-                , toMessage (iquotes _loc)
                 ]
-        -- The icon links to the row the focus stands in, whose anchor is not
-        -- always its name alone; see 'HOI4.WikiTables.focusAnchor'.
-        MsgFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc, scriptMessageAnchor = _anchor}
-            -> mconcat
-                [ "[[File:"
-                , _icon
-                , ".png|x36px|alt="
-                , _loc
-                ,"|link=#"
-                , _anchor
-                , "]]"
-                , " <!-- "
-                , _what
-                , " -->"
-                , toMessage (iquotes _loc)
-                ]
-        MsgFocusProgress {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc, scriptMessageCompare = _comp}
+        MsgFocus {scriptMessageWhat = _what}
+            -> _what
+        MsgFocusProgress {scriptMessageWhat = _what, scriptMessageCompare = _comp}
             -> mconcat
                 [ "Has progressed national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
                 , _what
-                , " -->"
-                , toMessage (bold (iquotes _loc))
                 , " "
                 , _comp
                 ]
-        MsgUncompleteNationalFocus {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageLoc = _loc, scriptMessageYn = _yn}
+        MsgUncompleteNationalFocus {scriptMessageWhat = _what, scriptMessageYn = _yn}
             -> mconcat
                 [ "Uncomplete national focus "
-                , "[[File:"
-                , _icon
-                , ".png|28px]]"
-                , " <!-- "
                 , _what
-                , " -->"
-                , toMessage (iquotes _loc)
                 , ifThenElseT _yn " and uncomplete all children focus'" ""
                 ]
         MsgSetCharacterName {scriptMessageWhat = _what}

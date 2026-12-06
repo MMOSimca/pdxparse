@@ -9,7 +9,7 @@ module HOI4.Handlers.Events (
         triggerEvent
     ,   focusProgress
     ,   handleFocus
-    ,   handleFocusAnchor
+    ,   focusPrerequisite
     ,   tabledFocus
     ,   focusUncomplete
     ,   loadFocusTree
@@ -40,7 +40,7 @@ import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
-import HOI4.WikiTables (focusAnchor, focusPage, focusPageTag)
+import HOI4.WikiTables (focusAnchor)
 
 import HOI4.Handlers.Core (getbaretraits, msgToPP, noloc, preMessage, preStatement)
 import HOI4.Handlers.GameText (facts, ownOrScript)
@@ -180,15 +180,15 @@ focusIconKeyLoc nf = do
             return $ Just (nfIcon, nfKey, nf_loc)
 
 focusProgress :: Monad m =>
-    (Text -> Text -> Text -> Text -> ScriptMessage)
+    (Text -> Text -> ScriptMessage)
         -> StatementHandler m
 focusProgress msg stmt@[pdx| $lhs = @compa |] = do
     let nf = fromMaybe "<!-- Check Script -->" (getfoc compa)
         compare = fromMaybe "<!-- Check Script -->" (getcomp compa)
-    mfoc <- focusIconKeyLoc nf
+    mfoc <- focusShown nf
     case mfoc of
         Nothing -> preStatement stmt
-        Just (nfIcon, nfKey, nf_loc) -> msgToPP (msg nfIcon nfKey nf_loc compare)
+        Just shown -> msgToPP (msg shown compare)
     where
         getfoc :: [GenericStatement] -> Maybe Text
         getfoc [] = Nothing
@@ -204,20 +204,9 @@ focusProgress msg stmt@[pdx| $lhs = @compa |] = do
 focusProgress _ stmt = preStatement stmt
 
 handleFocus :: Monad m =>
-    (Text -> Text -> Text -> ScriptMessage)
+    (Text -> ScriptMessage)
         -> StatementHandler m
-handleFocus msg = handleFocusAnchor (\icon key loc _ -> msg icon key loc)
-
--- | 'handleFocus' for a message that links to the row the focus stands in, and
--- so is given that row's anchor as well. The anchor is made the way the row
--- makes it, with 'focusAnchor': the focus's localization looked up afresh need
--- not be the name the focus was read with, and never carries the letters that
--- tell it from a focus of the same name. A focus of no tree we read has no row,
--- and keeps its localized name.
-handleFocusAnchor :: Monad m =>
-    (Text -> Text -> Text -> Text -> ScriptMessage)
-        -> StatementHandler m
-handleFocusAnchor msg stmt = focusAtom (Just msg) stmt stmt
+handleFocus msg stmt = focusAtom (Just msg) stmt stmt
 
 -- | As 'handleFocus', for a statement the game-text table words in every form.
 tabledFocus :: Monad m => StatementHandler m
@@ -227,18 +216,16 @@ tabledFocus stmt = focusAtom Nothing stmt stmt
 -- statement itself, or a field of its block. The game's wording is the written
 -- statement's.
 focusAtom :: Monad m =>
-    Maybe (Text -> Text -> Text -> Text -> ScriptMessage)
+    Maybe (Text -> ScriptMessage)
         -> GenericStatement -> StatementHandler m
 focusAtom mmsg outer stmt@[pdx| $_ = $nf |] = do
-    nfs <- getNationalFocus
-    mfoc <- focusIconKeyLoc nf
+    mfoc <- focusShown nf
     case mfoc of
         Nothing -> preStatement stmt -- unknown national focus
         -- The focus fills in the game's wording for the statement, where it has
         -- one.
-        Just (nfIcon, nfKey, nf_loc) ->
-            ownOrScript outer (facts [(SlotFocus, LocWiki (focusShown nfIcon nfKey nf_loc))])
-                  ((\msg -> msg nfIcon nfKey nf_loc (maybe nf_loc focusAnchor (HM.lookup nf nfs))) <$> mmsg)
+        Just shown ->
+            ownOrScript outer (facts [(SlotFocus, LocWiki shown)]) (($ shown) <$> mmsg)
 -- Some effects take the focus inside a block, along with fields that say how
 -- the game is to tell the player about it. The focus is the only part of that
 -- worth reading on the wiki.
@@ -248,11 +235,37 @@ focusAtom mmsg outer stmt@[pdx| %_ = @scr |] =
         [] -> preStatement stmt
 focusAtom _ _ stmt = preStatement stmt
 
--- | A focus the way the wiki names one in a line: its picture, its id in a
--- comment for whoever edits the page, and its name.
-focusShown :: Text -> Text -> Text -> Text
-focusShown icon key loc =
-    "[[File:" <> icon <> ".png|28px]] <!-- " <> key <> " -->" <> Doc.doc2text (iquotes loc)
+-- | A focus the way the wiki names one in a line: a call of its @{{Focus}}@
+-- template, which draws the picture and links the name to the focus's row. A
+-- focus on no page of the wiki has nothing to link to, and is written out as
+-- its picture, its id in a comment for whoever edits the page, and its name.
+-- 'Nothing' for a focus we know nothing about.
+focusShown :: Monad m => Text -> PPT m (Maybe Text)
+focusShown nf = do
+    mfoc <- focusIconKeyLoc nf
+    case mfoc of
+        Nothing -> return Nothing
+        Just (icon, key, loc) -> Just <$> focusLink key
+            ("[[File:" <> icon <> ".png|28px]] <!-- " <> key <> " -->" <> Doc.doc2text (iquotes loc))
+
+-- | A focus named as what another focus needs. Where the tree is on no page of
+-- the wiki the two still stand on one page, so the picture links to the row the
+-- focus stands in. The anchor is made the way the row makes it, with
+-- 'focusAnchor', which carries the letters that tell two focuses of one name
+-- apart.
+focusPrerequisite :: Monad m => StatementHandler m
+focusPrerequisite stmt@[pdx| %_ = $nf |] = do
+    nfs <- getNationalFocus
+    mfoc <- focusIconKeyLoc nf
+    case mfoc of
+        Nothing -> preStatement stmt -- unknown national focus
+        Just (icon, key, loc) -> do
+            let anchor = maybe loc focusAnchor (HM.lookup nf nfs)
+            shown <- focusLink key $ mconcat
+                [ "[[File:", icon, ".png|x36px|alt=", loc, "|link=#", anchor, "]]"
+                , " <!-- ", key, " -->", Doc.doc2text (iquotes loc) ]
+            msgToPP (MsgFocus shown)
+focusPrerequisite stmt = preStatement stmt
 
 data UncFoc = UncFoc
         {   uf_focus :: Text
@@ -263,7 +276,7 @@ newUF :: UncFoc
 newUF = UncFoc "<!-- Check Game Script -->" False
 
 focusUncomplete :: Monad m =>
-    (Text -> Text -> Text -> Bool -> ScriptMessage)
+    (Text -> Bool -> ScriptMessage)
         -> StatementHandler m
 focusUncomplete msg stmt@[pdx| $lhs = @scr |] = do
     msgToPP =<< ppuf (foldl' addLine newUF scr)
@@ -277,11 +290,10 @@ focusUncomplete msg stmt@[pdx| $lhs = @scr |] = do
         addLine uf scr = warn (UnknownSection "uncomplete_national_focus" scr) uf
 
         ppuf uf = do
-            mfoc <- focusIconKeyLoc (uf_focus uf)
+            mfoc <- focusShown (uf_focus uf)
             case mfoc of
                 Nothing -> return $ preMessage stmt -- unknown national focus
-                Just (nfIcon, nfKey, nf_loc) ->
-                    return $ msg nfIcon nfKey nf_loc (uf_uncomplete_children uf)
+                Just shown -> return $ msg shown (uf_uncomplete_children uf)
 focusUncomplete _ stmt = preStatement stmt
 
 ---------------------------------
@@ -357,7 +369,7 @@ reduceFocusCompletionCost :: forall m. Monad m => StatementHandler m
 reduceFocusCompletionCost stmt@[pdx| %_ = @scr |] = case cost of
     Nothing -> preStatement stmt
     Just days -> do
-        links <- concatMapM focusLink focuses
+        links <- concatMapM focusLine focuses
         return [Line (MsgReduceFocusCompletionCost days) links]
     where
         (cost, focuses) = foldl' addLine (Nothing, []) scr
@@ -367,14 +379,6 @@ reduceFocusCompletionCost stmt@[pdx| %_ = @scr |] = case cost of
         addLine acc stmt = warn (UnknownSection "reduce_focus_completion_cost" stmt) acc
 reduceFocusCompletionCost stmt = preStatement stmt
 
--- | One focus written the way the wiki writes it: a template call naming the tag
--- the wiki looks the focuses of its page up under ('focusPageTag') and the focus
--- itself. A focus on no page of the wiki falls back to its icon and name written
--- out, which is how focuses are named everywhere else.
-focusLink :: Monad m => Text -> PPT m Lines
-focusLink theid = do
-    focuses <- getNationalFocus
-    case HM.lookup theid focuses of
-        Just nf | Just page <- focusPage focuses nf -> msgToPP (MsgFocusLink (focusPageTag page) theid)
-        Just nf -> msgToPP (MsgFocusNamed (nf_icon nf) theid (nf_name_loc nf))
-        Nothing -> msgToPP (MsgUnprocessed (typewriterText theid))
+-- | One focus on a line of its own.
+focusLine :: Monad m => Text -> PPT m Lines
+focusLine theid = msgToPP . maybe (MsgUnprocessed (typewriterText theid)) MsgFocusLink =<< focusShown theid

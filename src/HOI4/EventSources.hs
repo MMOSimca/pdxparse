@@ -125,22 +125,12 @@ ppSource (HOI4SrcOnAction act weight) = do
     return $ Doc.strictText $ actn <> formatWeight weight
 ppSource (HOI4SrcNFComplete id loc icon) = do
     iconnf <- nfIcon id icon
-    return $ Doc.strictText $ mconcat ["Completing the national focus "
-        , iconnf
-        , " <!-- "
-        , id
-        , " -->"
-        , iquotes't loc
-        ]
+    shown <- focusLink id (iconnf <> " <!-- " <> id <> " -->" <> iquotes't loc)
+    return $ Doc.strictText $ "Completing the national focus " <> shown
 ppSource (HOI4SrcNFSelect id loc icon) = do
     iconnf <- nfIcon id icon
-    return $ Doc.strictText $ mconcat ["Selecting the national focus "
-        , iconnf
-        , " <!-- "
-        , id
-        , " -->"
-        , iquotes't loc
-        ]
+    shown <- focusLink id (iconnf <> " <!-- " <> id <> " -->" <> iquotes't loc)
+    return $ Doc.strictText $ "Selecting the national focus " <> shown
 ppSource (HOI4SrcIdeaOnAdd id loc icon categ) = do
     iconnf <- ideaIcon id icon
     catloc <- getGameL10n categ

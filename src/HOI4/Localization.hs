@@ -16,7 +16,7 @@ module HOI4.Localization (
     ,   getGameL10nArgs
     ,   getGameL10nDefault
     ,   getEventTitle
-    ,   eventLink, decisionLink
+    ,   eventLink, decisionLink, focusLink
     ,   getGameL10nIfPresent
     ,   getGameL10nFor
     ,   getGameL10nIfPresentFor
@@ -83,7 +83,7 @@ import MessageTools (boldText, ifThenElseT, plainNum, template, typewriterText)
 import HOI4.CountryNames (casualName)
 import HOI4.Messages (message, messageText, isLandmark, ScriptMessage (..))
 import HOI4.Types -- everything
-import HOI4.WikiTables (iconTerm, scriptIconFileTable, tagAliases)
+import HOI4.WikiTables (focusModuleOf, focusPage, focusPageTag, iconTerm, scriptIconFileTable, tagAliases)
 
 -- | As 'S.getGameL10n', with the names the text asks the game for filled in.
 getGameL10n :: Monad m => Text -> PPT m Text
@@ -122,6 +122,22 @@ eventLink :: Monad m => Text -> Text -> PPT m Text
 eventLink eid shown = do
     mevt <- HM.lookup eid <$> getEvents
     return $ maybe shown (\evt -> wikiLink "EventLink" (hoi4evt_path evt) eid shown) mevt
+
+-- | A national focus as a call of the wiki's @{{Focus}}@ template, which is
+-- given the tag the wiki looks the focuses of its page up under
+-- ('focusPageTag') and the focus's id, and gets the picture, the name and the
+-- row to link to out of the modules "HOI4.FocusModules" writes. A focus on no
+-- page of the wiki is left as the words given.
+focusLink :: Monad m => Text -> Text -> PPT m Text
+focusLink fid shown = do
+    focuses <- getNationalFocus
+    return $ case HM.lookup fid focuses of
+        -- A tag none of those modules holds would only draw the template's
+        -- error.
+        Just nf | Just page <- focusPage focuses nf
+                , Just _ <- focusModuleOf (focusPageTag page) ->
+            "{{Focus|" <> focusPageTag page <> "|" <> nf_id nf <> "}}"
+        _ -> shown
 
 -- | As 'eventLink', for a decision or a mission, through the wiki's
 -- @DecisionLink@ template. A decision's path ends in its category, under the

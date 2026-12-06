@@ -731,7 +731,7 @@ handlersSpecialComplex = Tr.fromList
         -- Focuses
         ,("complete_national_focus"      , handleFocus MsgCompleteNationalFocus)
         ,("unlock_national_focus"        , handleFocus MsgUnlockNationalFocus)
-        ,("focus"                        , handleFocusAnchor MsgFocus) -- used in pre-requisite for focuses
+        ,("focus"                        , focusPrerequisite) -- used in pre-requisite for focuses
         ,("focus_progress"               , focusProgress MsgFocusProgress)
         ,("uncomplete_national_focus"    , focusUncomplete MsgUncompleteNationalFocus)
         ,("reduce_focus_completion_cost" , reduceFocusCompletionCost)
