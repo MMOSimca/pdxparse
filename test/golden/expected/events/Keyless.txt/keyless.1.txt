@@ -1,0 +1,220 @@
+<section begin=keyless.1/>
+{{Event
+| version = fixture
+| event_id = keyless.1
+| event_name = Statements Without Keys
+| event_text = Every statement here is worded by pdxparse alone.
+| trigger = 
+* Country is {{flag|German Reich}}<!-- GER -->
+* Has progressed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”'' more than 50%
+* Has ''not'' progressed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”'' less than 25%
+* {{state|1}}:
+:* Can build '''3''' more {{icon|cic|1}}
+:* Can build fewer than '''3''' more {{icon|mic|1}} (unlocked slots only)
+:* Can build '''1''' more {{icon|infrastructure|1}} in province (12) (unlocked slots only)
+:* Can ''not'' build '''2''' more {{icon|mic|1}}
+:* Any province of the state (12), (13) has more than '''2''' {{icon|infrastructure|1}}
+:* Any province of the state on the border and on the coast has fewer than '''3''' {{icon|infrastructure|1}}
+:* Any province of the state (12) has exactly '''1''' {{icon|infrastructure|1}}
+:* Any province of the state has more than '''1''' {{icon|infrastructure|1}}
+:* None of: Any province of the state has more than '''4''' {{icon|infrastructure|1}}
+* Can build {{icon|railway|1}} from {{state|1}} to {{state|2}}
+* Can build {{icon|railway|1}} from province (12) to province (13)
+* Can build {{icon|railway|1}} through province (12), province (13), province (14)
+* Can ''not'' build {{icon|railway|1}} from {{state|1}} to {{state|2}}
+* Is more autonomous than ''Keyless Dominion''
+* Is less autonomous than ''Keyless Dominion''
+* Is at the autonomy level ''Keyless Dominion''
+* Is ''not'' more autonomous than ''Keyless Dominion''
+* Has the doctrine <tt>keyless_<wbr>doctrine</tt>
+* Does ''not'' have the doctrine <tt>keyless_<wbr>doctrine</tt>
+* Has more than '''2''' Political Advisor ideas
+* Has fewer than '''3''' Political Advisor and Fixture Infantry ideas
+* Has exactly '''1''' Political Advisor ideas
+* Does ''not'' have more than '''2''' Political Advisor ideas
+* Estimated navy strength ratio of'''150%''' or more compared to {{flag|France}}
+* Estimated navy strength ratio of'''50%''' or less compared to {{flag|France}} with weight 2 for Fixture Cruiser, 0.5 for Fixture Infantry
+* None of: Estimated navy strength ratio of'''150%''' or more compared to {{flag|France}}
+* Has more than '''100''' planes based in Region5, Region6
+* Has fewer than '''50''' planes based in Region5
+* Has exactly '''10''' planes based in the regions named
+* Does ''not'' have more than '''100''' planes based in Region5, Region6
+* Balance of Trust<!--keyless_balance--> is at the ''“Wary Trust”''<!--keyless_balance_range--> range
+* Balance of Trust<!--keyless_balance--> is to the {{icon|bop right}}right of the ''“Wary Trust”''<!--keyless_balance_range--> range
+* Balance of Trust<!--keyless_balance--> is to the {{icon|bop left}}left of the ''“Wary Trust”''<!--keyless_balance_range--> range
+* None of: Balance of Trust<!--keyless_balance--> is at the ''“Wary Trust”''<!--keyless_balance_range--> range
+* The weekly change of ''Balance of Trust'' is more than '''1%'''
+* The weekly change of ''Balance of Trust'' is less than '''−1%'''
+* The weekly change of ''Balance of Trust'' is exactly '''0%'''
+* The weekly change of ''Balance of Trust'' is more than '''keyless_var'''
+* None of: The weekly change of ''Balance of Trust'' is more than '''1%'''
+* Balance of Trust<!--keyless_balance--> has modifier Steady Hands<!--keyless_static-->
+* None of: Balance of Trust<!--keyless_balance--> has modifier Steady Hands<!--keyless_static-->
+* Game initially started after January 1 of 1939
+* Game initially started before June 15 of 1936
+* None of: Game initially started after January 1 of 1939
+* Any employed unit leader:
+:* Unit leader flag <tt>keyless_<wbr>flag</tt> is set
+:* Unit leader flag <tt>keyless_<wbr>flag</tt> is set Has been set for more than 30 days.
+:* None of: Unit leader flag <tt>keyless_<wbr>flag</tt> is set
+* None of:
+:* Has the doctrine <tt>keyless_<wbr>doctrine</tt>
+:* Is more autonomous than ''Keyless Dominion''
+* Any owned state: Can build '''2''' more {{icon|mic|1}} (unlocked slots only)
+* Any other country that has the doctrine <tt>keyless_<wbr>doctrine</tt>: Game initially started after January 1 of 1939
+| options = 
+{{Option
+| option_text = Carry on.
+| effect =
+* Complete national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+* Complete national focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_industry -->''“Riverside Industry”''
+* <pre>complete_national_focus = keyless_no_such_focus</pre>
+* Unlock national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+* Uncomplete national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+* Uncomplete national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”'' and uncomplete all children focus'
+* Add technology: Fixture Engine
+* Add technology: <tt>keyless_<wbr>unknown_<wbr>tech</tt>
+* Remove technology: Fixture Engine
+* Change in popularity of {{icon|Fascism|1}}: {{green|+5.00%}}
+* Change in popularity of {{icon|Democratic|1}}: {{red|−10.00%}}
+* Change in popularity of our current ruling party: {{green|+2.00%}}
+* Change in popularity of {{icon|Communism|1}}: <tt>keyless_<wbr>var</tt>
+* Unlock the '''{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}''' decision
+* Unlock the '''{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}''' decision
+* Increase the duration of the mission ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' by '''30''' days
+* Decrease the duration of the mission ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' by '''15''' days
+* Increase or decrease the duration of the mission ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' by <tt>keyless_<wbr>var</tt> days
+* Increase the duration of the ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”'' decision by '''10''' days
+* Decrease the duration of the ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”'' decision by '''10''' days
+* Increase or decrease the duration of the ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”'' decision by <tt>keyless_<wbr>var</tt> days
+* Take Decision ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”'' off cooldown
+* The {{icon|Fascist|1}} party will now be called &#39;'''Fixture People's Party'''&#39; ('''FPP''').
+* The {{icon|Democratic|1}} party will now be called &#39;'''Fixture People's Party'''&#39;.
+* Set the ruling party to {{icon|Communist|1}}Communist, with '''60%''' of the popular support
+* Set the ruling party to {{icon|Fascist|1}}Fascist, with the value of <tt>keyless_<wbr>var</tt> as its popular support
+* The country leader takes up the {{icon|nazism|1}}''nazism'' ideology
+* The country leader takes up the ''our country'' ideology
+* The country leader takes up the ''{{flag|France}}'' ideology
+* Add {{icon|Autonomy|1}}: {{green|+100.00}} (''Fixture reasons'')
+* Add {{icon|Autonomy|1}}: {{red|−50.00}}
+* Add {{icon|Autonomy|1}}: <tt>keyless_<wbr>var</tt>
+* Add {{icon|Autonomy|1}}: {{green|+10.00%}} (''Fixture reasons'')
+* Add {{icon|Autonomy|1}}: {{red|−5.00%}}
+* Add {{icon|Autonomy|1}}: <tt>keyless_<wbr>var</tt> (''Fixture reasons'')
+* Enters a {{icon|nap|1}} with {{flag|France}}
+* Disbands the {{icon|nap|1}} with {{flag|France}}
+* Guarantee {{flag|France}}
+* Revokes guarantee for {{flag|France}}
+* Becomes a subject of {{flag|France}}
+* Is no longer a subject of {{flag|France}}
+* Grants military access for {{flag|France}}
+* Revokes military access for {{flag|France}}
+* Grants docking rights for {{flag|France}}
+* Revokes docking rights for {{flag|France}}
+* <!-- Check Script -->{{flag|France}}
+* Complete the trait '''Better Welds'''<!--keyless_mio_trait-->
+* Complete the trait '''Better Welds'''<!--keyless_mio_trait-->
+* Initialize Resistance Activity
+* Disable Resistance Activity
+* Initialize Resistance Activity by {{flag|France}}<!-- FRA -->
+* Initialize Resistance Activity by our country<!-- ROOT -->
+* Transfer forces to {{flag|France}}, their leaders going with them
+:* '''50%''' of the army
+:* '''50%''' of the navy
+:* '''50%''' of the air force
+:* '''50%''' of the stockpile
+* Transfer forces to {{flag|France}}
+:* '''25%''' of the army
+:* '''100%''' of the navy
+:* '''10%''' of the air force
+:* '''50%''' of the stockpile
+* Transfer forces to {{flag|France}}
+:* '''30%''' of the army
+:* '''60%''' of the navy
+:* '''30%''' of the air force
+:* '''30%''' of the stockpile
+* Damage the armies in {{state|1}} by '''30%''' of their organisation and strength
+* Damage the navies in province 12 by '''10''' of their organisation and '''5''' of their strength
+* Damage the units in Region5 by '''50%''' of their organisation and strength
+:* Limited to: Country is {{flag|France}}<!-- FRA -->
+* Damage the units by an unstated amount
+* Disable editing of all templates of this country and training or disbanding units belonging to them.
+* Enable editing of all templates of this country and training or disbanding units belonging to them.
+* Enable editing of all templates of this country and training or disbanding units belonging to them.
+* Disable editing of all templates of this country and training or disbanding units belonging to them.
+* Disable editing of '''Fixture Division''' template and training or disbanding units belonging to it
+* Enable editing of '''Fixture Division''' template and training or disbanding units belonging to it
+* Divisions of the template ''“Fixture Division”'' may be recruited whatever the game would otherwise allow
+* Divisions of the template ''“Fixture Division”'' may ''not'' be recruited whatever the game would otherwise allow
+* Add Fixture Infantry, Fixture Cruiser and Political Advisor to the '''Fixture Division''' division template
+* License {{flag|France}} to build Fixture Cruiser
+* License {{flag|France}} to build Fixture Cruiser (''Fixture Mk II''), at '''50%''' of the usual cost
+* License  to build Fixture Infantry
+* Jean Fixture becomes a member of the {{icon|Fascist|1}} party.
+:* '''Careful Planner'''
+* Becomes a member of the {{icon|Democratic|1}} party.
+* Adds modifier''“Steady Hands”''<!--keyless_static--> to Balance of Trust<!--keyless_balance-->
+:* Stability: {{green|+10.00%}}
+* Removes modifier ''“Steady Hands”''<!--keyless_static--> from Balance of Trust<!--keyless_balance-->
+* Volunteers may be sent to {{flag|France}}
+* May ''not'' trade on the market of {{flag|France}}
+* Relation rule <tt>can_<wbr>join_<wbr>factions</tt> is allowed with {{flag|France}}
+* Relation rule <tt>can_<wbr>boost_<wbr>party_<wbr>popularity</tt> is ''not'' allowed with {{flag|France}}
+* May always send volunteers to '''France'''
+* May trade on the market of <!-- check script -->
+* Add the history entry ''“A day to remember”''
+* {{state|1}}:
+:* Set {{icon|infrastructure|1}} to level '''3'''
+:* Set {{icon|mic|1}} to level <tt>keyless_<wbr>var</tt>, on all provinces, on a coastal province
+:* Set {{icon|infrastructure|1}} to level '''2''', on province (12)
+:* Add 5 {{icon|vp|1}} to province (12)
+:* Remove 3 {{icon|vp|1}} from province (12)
+:* <pre>add_victory_points</pre>
+::* <pre>province = 12</pre>
+::* <pre>value = keyless_var</pre>
+:* Set 10 {{icon|vp|1}} in province (12)
+:* <pre>set_victory_points</pre>
+::* <pre>province = 12</pre>
+::* <pre>value = keyless_var</pre>
+:* Give the provinces of the state to {{flag|France}}: Limited to: Controlled by {{flag|German Reich}}<!-- GER -->
+:* Give the provinces of the state to our country:
+:* Add the modifier <!--keyless_static-->''“Steady Hands”'', on province (12)
+:* Add the modifiers <!--keyless_static-->''“Steady Hands”'', <!--keyless_reason-->''“Fixture reasons”'', on all provinces, on a border province
+:* Remove the modifier <!--keyless_static-->''“Steady Hands”'', on province (12), province (13)
+:* Initialize Resistance Activity
+:* Teleport the armies in the state to {{state|2}}
+:* Teleport the armies in the state to province 12
+::* Limited to: Country is {{flag|France}}<!-- FRA -->
+:* Teleport the armies in the state to one of the states in <tt>keyless_<wbr>states</tt>
+:* Teleport the armies in the state to the capital of whoever owns them
+::* Limited to: Country is {{flag|German Reich}}<!-- GER -->
+* One random employed unit leader:
+:* Gains one of these traits at random: ''Careful Planner'', ''Bold Planner''
+:* Change name to Jean Fixture
+:* Changes keyless_character's name to Jean Fixture
+:* May ''not'' be dismissed from their advisor post
+* keyless_character may be dismissed from the Political Advisor post
+* keyless_character may ''not'' be dismissed from their advisor post
+* May ''not'' be dismissed from the Political Advisor post
+* One random owned division:
+:* The division changes to the template ''“Fixture Division”''
+:* The division changes to the template ''“Fixture Division”''
+| aichance = 
+* Base weight: 1
+* Base weight * '''2''' if the following are true:
+:* Has exactly '''1''' Political Advisor ideas
+:* The weekly change of ''Balance of Trust'' is at least '''0%'''
+:* Has exactly '''10''' planes based in the regions named
+}}
+{{Option
+| option_text = Carry on elsewhere.
+| effect =
+* {{flag|France}}<!-- FRA -->:
+:* Complete national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”''
+:* Initialize Resistance Activity by {{flag|German Reich}}<!-- GER -->
+:* The country leader takes up the {{icon|marxism|1}}''marxism'' ideology
+* Every other country that has the doctrine <tt>keyless_<wbr>doctrine</tt>: Add {{icon|Autonomy|1}}: {{green|+20.00%}}
+}}
+| collapse = no
+}}
+<section end=keyless.1/>

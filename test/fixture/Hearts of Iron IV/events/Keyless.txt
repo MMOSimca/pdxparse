@@ -1,0 +1,214 @@
+add_namespace = keyless
+
+# The statements pdxparse words by itself, with no key of the game's behind
+# them, each in the forms script writes it in.
+country_event = {
+	id = keyless.1
+	title = keyless.1.t
+	desc = keyless.1.d
+
+	trigger = {
+		tag = GER
+		focus_progress = { focus = fixture_focus_start progress > 0.5 }
+		NOT = { focus_progress = { focus = fixture_focus_start progress < 0.25 } }
+		1 = {
+			free_building_slots = { building = industrial_complex size > 2 include_locked = yes }
+			free_building_slots = { building = arms_factory size < 3 }
+			free_building_slots = { building = infrastructure size > 0 province = 12 }
+			NOT = { free_building_slots = { building = arms_factory size > 1 include_locked = yes } }
+			any_province_building_level = { province = { id = 12 id = 13 } building = infrastructure level > 2 }
+			any_province_building_level = { province = { all_provinces = yes limit_to_coastal = yes limit_to_border = yes } building = infrastructure level < 3 }
+			any_province_building_level = { province = 12 building = infrastructure level = 1 }
+			any_province_building_level = { building = infrastructure level > 1 }
+			NOT = { any_province_building_level = { province = { all_provinces = yes } building = infrastructure level > 4 } }
+		}
+		can_build_railway = { start_state = 1 target_state = 2 }
+		can_build_railway = { start_province = 12 target_province = 13 }
+		can_build_railway = { path = { 12 13 14 } }
+		NOT = { can_build_railway = { start_state = 1 target_state = 2 } }
+		compare_autonomy_state > autonomy_keyless
+		compare_autonomy_state < autonomy_keyless
+		compare_autonomy_state = autonomy_keyless
+		NOT = { compare_autonomy_state > autonomy_keyless }
+		has_doctrine = keyless_doctrine
+		NOT = { has_doctrine = keyless_doctrine }
+		amount_taken_ideas = { amount > 2 slots = { keyless_slot } }
+		amount_taken_ideas = { amount < 3 slots = { keyless_slot keyless_unit } }
+		amount_taken_ideas = { amount = 1 slots = keyless_slot }
+		NOT = { amount_taken_ideas = { amount > 2 slots = { keyless_slot } } }
+		naval_strength_comparison = { other = FRA ratio > 1.5 }
+		naval_strength_comparison = { other = FRA ratio < 0.5 sub_unit_def_weights = { keyless_ship = 2 keyless_unit = 0.5 } }
+		NOT = { naval_strength_comparison = { other = FRA ratio > 1.5 } }
+		num_planes_stationed_in_regions = { value > 100 regions = { 5 6 } }
+		num_planes_stationed_in_regions = { value < 50 regions = { 5 } }
+		num_planes_stationed_in_regions = { value = 10 }
+		NOT = { num_planes_stationed_in_regions = { value > 100 regions = { 5 6 } } }
+		is_power_balance_in_range = { id = keyless_balance range = keyless_balance_range }
+		is_power_balance_in_range = { id = keyless_balance range > keyless_balance_range }
+		is_power_balance_in_range = { id = keyless_balance range < keyless_balance_range }
+		NOT = { is_power_balance_in_range = { id = keyless_balance range = keyless_balance_range } }
+		power_balance_weekly_change = { id = keyless_balance value > 0.01 }
+		power_balance_weekly_change = { id = keyless_balance value < -0.01 }
+		power_balance_weekly_change = { id = keyless_balance value = 0 }
+		power_balance_weekly_change = { id = keyless_balance value > keyless_var }
+		NOT = { power_balance_weekly_change = { id = keyless_balance value > 0.01 } }
+		has_power_balance_modifier = { id = keyless_balance modifier = keyless_static }
+		NOT = { has_power_balance_modifier = { id = keyless_balance modifier = keyless_static } }
+		has_start_date > 1939.1.1
+		has_start_date < 1936.6.15
+		NOT = { has_start_date > 1939.1.1 }
+		any_unit_leader = {
+			has_unit_leader_flag = keyless_flag
+			has_unit_leader_flag = { flag = keyless_flag days > 30 }
+			NOT = { has_unit_leader_flag = keyless_flag }
+		}
+		NOT = {
+			has_doctrine = keyless_doctrine
+			compare_autonomy_state > autonomy_keyless
+		}
+		any_owned_state = {
+			free_building_slots = { building = arms_factory size > 1 }
+		}
+		any_other_country = {
+			limit = { has_doctrine = keyless_doctrine }
+			has_start_date > 1939.1.1
+		}
+	}
+
+	option = {
+		name = keyless.1.a
+		ai_chance = {
+			factor = 1
+			modifier = {
+				factor = 2
+				amount_taken_ideas = { amount = 1 slots = keyless_slot }
+				power_balance_weekly_change = { id = keyless_balance value = 0 }
+				num_planes_stationed_in_regions = { value = 10 }
+				1 = { any_province_building_level = { province = 12 building = infrastructure level = 1 } }
+			}
+		}
+		complete_national_focus = fixture_focus_start
+		complete_national_focus = { focus = fixture_focus_industry originator_name = "Fixture" }
+		complete_national_focus = keyless_no_such_focus
+		unlock_national_focus = fixture_focus_start
+		uncomplete_national_focus = { focus = fixture_focus_start }
+		uncomplete_national_focus = { focus = fixture_focus_start uncomplete_children = yes refund_political_power = no }
+		set_technology = { keyless_tech = 1 keyless_unknown_tech = 1 popup = no }
+		set_technology = { keyless_tech = 0 }
+		add_popularity = { ideology = fascism popularity = 0.05 }
+		add_popularity = { ideology = democratic popularity = -0.1 }
+		add_popularity = { ideology = ROOT popularity = 0.02 }
+		add_popularity = { ideology = communism popularity = keyless_var }
+		unlock_decision_tooltip = fixture_build_bridge
+		unlock_decision_tooltip = { decision = fixture_drain_marsh show_effect_tooltip = yes }
+		add_days_mission_timeout = { mission = fixture_drain_marsh days = 30 }
+		add_days_mission_timeout = { mission = fixture_drain_marsh days = -15 }
+		add_days_mission_timeout = { mission = fixture_drain_marsh days = keyless_var }
+		add_days_remove = { decision = fixture_build_bridge days = 10 }
+		add_days_remove = { decision = fixture_build_bridge days = -10 }
+		add_days_remove = { decision = fixture_build_bridge days = keyless_var }
+		remove_decision_on_cooldown = fixture_build_bridge
+		set_party_name = { ideology = fascism long_name = keyless_party_long name = keyless_party_short }
+		set_party_name = { ideology = democratic long_name = keyless_party_long name = keyless_party_long }
+		set_political_party = { ideology = communism popularity = 60 }
+		set_political_party = { ideology = fascism popularity = keyless_var }
+		set_country_leader_ideology = nazism
+		set_country_leader_ideology = ROOT
+		set_country_leader_ideology = FRA
+		add_autonomy_score = { value = 100 localization = keyless_reason }
+		add_autonomy_score = { value = -50 }
+		add_autonomy_score = { value = keyless_var }
+		add_autonomy_ratio = { value = 0.1 localization = keyless_reason }
+		add_autonomy_ratio = { value = -0.05 }
+		add_autonomy_ratio = { value = keyless_var localization = keyless_reason }
+		diplomatic_relation = { country = FRA relation = non_aggression_pact }
+		diplomatic_relation = { country = FRA relation = non_aggression_pact active = no }
+		diplomatic_relation = { country = FRA relation = guarantee active = yes }
+		diplomatic_relation = { country = FRA relation = guarantee active = no }
+		diplomatic_relation = { country = FRA relation = puppet }
+		diplomatic_relation = { country = FRA relation = puppet active = no }
+		diplomatic_relation = { country = FRA relation = military_access }
+		diplomatic_relation = { country = FRA relation = military_access active = no }
+		diplomatic_relation = { country = FRA relation = docking_rights active = yes }
+		diplomatic_relation = { country = FRA relation = docking_rights active = no }
+		diplomatic_relation = { country = FRA relation = keyless_relation }
+		complete_mio_trait = keyless_mio_trait
+		complete_mio_trait = { trait = keyless_mio_trait show_modifiers = no }
+		start_resistance = yes
+		start_resistance = no
+		start_resistance = FRA
+		start_resistance = ROOT
+		transfer_units_fraction = { target = FRA size = 0.5 keep_unit_leaders = yes }
+		transfer_units_fraction = { target = FRA army_ratio = 0.25 navy_ratio = 1 air_ratio = 0.1 stockpile_ratio = 0.5 }
+		transfer_units_fraction = { target = FRA size = 0.3 navy_ratio = 0.6 keep_unit_leaders = no }
+		damage_units = { state = 1 damage = 0.3 ratio = yes army = yes }
+		damage_units = { province = 12 org_damage = 10 str_damage = 5 navy = yes }
+		damage_units = { region = 5 damage = 0.5 ratio = yes limit = { tag = FRA } }
+		damage_units = { template = "Fixture Division" }
+		country_lock_all_division_template = yes
+		country_lock_all_division_template = no
+		country_lock_all_division_template = { is_locked = no desc = keyless_reason }
+		country_lock_all_division_template = { desc = keyless_reason }
+		set_division_template_lock = { division_template = "Fixture Division" is_locked = yes }
+		set_division_template_lock = { division_template = "Fixture Division" is_locked = no }
+		set_division_force_allow_recruiting = { division_template = "Fixture Division" force_allow_recruiting = yes }
+		set_division_force_allow_recruiting = { division_template = "Fixture Division" force_allow_recruiting = no }
+		add_units_to_division_template = { template_name = "Fixture Division" regiments = { keyless_unit = 1 } support = { keyless_ship = 0 keyless_slot = 1 } }
+		create_production_license = { target = FRA equipment = { type = keyless_ship } }
+		create_production_license = { target = FRA equipment = { type = keyless_ship version_name = "Fixture Mk II" } cost_factor = 0.5 }
+		create_production_license = { equipment = { type = keyless_unit } cost_factor = 1 }
+		create_country_leader = { name = "Jean Fixture" ideology = nazism traits = { keyless_trait } }
+		create_country_leader = { ideology = liberalism }
+		add_power_balance_modifier = { id = keyless_balance modifier = keyless_static }
+		remove_power_balance_modifier = { id = keyless_balance modifier = keyless_static }
+		add_relation_rule_override = { target = FRA can_send_volunteers = yes can_access_market = no can_join_factions = yes can_boost_party_popularity = no }
+		add_relation_rule_override = { target = FRA usage_desc = keyless_override_desc can_send_volunteers = yes }
+		add_relation_rule_override = { trigger = keyless_trigger can_access_market = yes }
+		add_history_entry = { key = keyless_history subject = "Fixture" allow = yes }
+		1 = {
+			set_building_level = { type = infrastructure level = 3 instant_build = yes }
+			set_building_level = { type = arms_factory level = keyless_var province = { all_provinces = yes limit_to_coastal = yes } }
+			set_building_level = { type = infrastructure level = 2 province = 12 }
+			add_victory_points = { province = 12 value = 5 }
+			add_victory_points = { province = 12 value = -3 }
+			add_victory_points = { province = 12 value = keyless_var }
+			set_victory_points = { province = 12 value = 10 }
+			set_victory_points = { province = 12 value = keyless_var }
+			set_state_province_controller = { controller = FRA limit = { is_controlled_by = GER } }
+			set_state_province_controller = { controller = ROOT }
+			add_province_modifier = { static_modifiers = { keyless_static } province = 12 }
+			add_province_modifier = { static_modifiers = { keyless_static keyless_reason } province = { all_provinces = yes limit_to_border = yes } }
+			remove_province_modifier = { static_modifiers = { keyless_static } province = { id = 12 id = 13 } }
+			start_resistance = yes
+			teleport_armies = { to_state = 2 }
+			teleport_armies = { to_province = 12 limit = { tag = FRA } }
+			teleport_armies = { to_state_array = keyless_states }
+			teleport_armies = { limit = { tag = GER } }
+		}
+		random_unit_leader = {
+			add_random_trait = { keyless_trait keyless_trait_two }
+			set_character_name = keyless_name
+			set_character_name = { keyless_character = keyless_name }
+			set_can_be_fired_in_advisor_role = { value = no }
+		}
+		set_can_be_fired_in_advisor_role = { character = keyless_character slot = keyless_slot value = yes }
+		set_can_be_fired_in_advisor_role = { character = keyless_character value = no }
+		set_can_be_fired_in_advisor_role = { slot = keyless_slot value = no }
+		random_country_division = {
+			change_division_template = { division_template = "Fixture Division" }
+			change_division_template = "Fixture Division"
+		}
+	}
+	option = {
+		name = keyless.1.b
+		FRA = {
+			complete_national_focus = fixture_focus_start
+			start_resistance = GER
+			set_country_leader_ideology = marxism
+		}
+		every_other_country = {
+			limit = { has_doctrine = keyless_doctrine }
+			add_autonomy_ratio = { value = 0.2 }
+		}
+	}
+}
