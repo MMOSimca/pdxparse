@@ -1609,9 +1609,46 @@ gameTextTable = HM.fromList
       -- script names: each party, each rule.
     , ("set_popularities", entry $ Header (Fixed (sentence "EFFECT_SET_POPULARITIES" [])))
     , ("set_rule", entry $ Header (Fixed (sentence "EFFECT_SET_RULE" [])))
+      -- Equipment, named with the variant script names where it names one.
+      -- The game's "on gaining technology" lines are for a type not yet
+      -- researched, which only the running game can tell; and its role lines
+      -- name a role it picks for itself. These are written with the plain
+      -- lines, with the modules and upgrades under them in words of ours.
+    , ("create_equipment_variant", entryFilling ["name", "type"] $ Plain (ByKnown (SlotField "name")
+            (Fixed (sentence "EFFECT_CREATE_EQUIPMENT_VARIANT_LEGACY" [("NAME", SlotField "name"), ("TYPE", SlotField "type")]))
+            (Fixed (sentence "EFFECT_CREATE_EQUIPMENT_VARIANT_LEGACY_NO_NAME" [("TYPE", SlotField "type")]))))
+      -- Script takes equipment away by adding a negative amount, which the
+      -- game's line would write as added.
+    , ("add_equipment_to_stockpile", entryFilling ["amount", "type", "producer", "removed"] $ Plain (ByKnown (SlotField "removed")
+            (stockpile "removed from")
+            (stockpile "added to")))
+    , ("add_equipment_production", entryFilling ["equipment", "requested_factories", "creator", "name", "progress", "efficiency"] $
+            Listed (Fixed (sentence "EFFECT_ADD_EQUIPMENT_PRODUCTION" [("EQUIPMENT", SlotField "equipment")]))
+                [ (SlotField "requested_factories", Fixed (ours "Factories: '''$NUM$'''" [("NUM", SlotField "requested_factories")]))
+                , (SlotField "creator", Fixed (ours "Designed by $COUNTRY$" [("COUNTRY", SlotField "creator")]))
+                , (SlotField "name", Fixed (ours "Named ''$NAME$''" [("NAME", SlotField "name")]))
+                , (SlotField "progress", Fixed (ours "Already $NUM|%0H$ built" [("NUM", SlotField "progress")]))
+                , (SlotField "efficiency", Fixed (ours "Production efficiency: $NUM|%0H$" [("NUM", SlotField "efficiency")])) ])
+      -- Which equipment goes first is a guess from the keys' names: old
+      -- first where script says so, new first where it says not, and the
+      -- game's own order where it says nothing.
+    , ("send_equipment", entryFilling ["amount", "type", "target", "sort"] $ Plain (ByWord (SlotField "sort")
+            [ ("old", Fixed (sentence "EFFECT_SEND_EQUIPMENT_OLD" sent))
+            , ("new", Fixed (sentence "EFFECT_SEND_EQUIPMENT_NEW" sent)) ]
+            (Fixed (sentence "EFFECT_SEND_EQUIPMENT_NO_SORT" sent))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        sent = [("AMOUNT", SlotField "amount"), ("EQUIPMENT_NAME", SlotField "type"), ("COUNTRY", SlotField "target")]
+        stockpile way = ByKnown (SlotField "producer")
+            (Fixed (stocked "EFFECT_ADD_EQUIPMENT_TO_STOCKPILE_FOREIGN_PRODUCER" "$AMOUNT|Y*$ units of $PRODUCER$ $EQUIPMENT|Y$ is " way
+                [("AMOUNT", SlotField "amount"), ("PRODUCER", SlotField "producer"), ("EQUIPMENT", SlotField "type")]))
+            (Fixed (stocked "EFFECT_ADD_EQUIPMENT_TO_STOCKPILE" "$AMOUNT|Y*$ units of $EQUIPMENT|Y$ is " way
+                [("AMOUNT", SlotField "amount"), ("EQUIPMENT", SlotField "type")]))
+        stocked key opening way binds
+            | way == ("added to" :: Text) = sentence key binds
+            | otherwise = override key binds Corrected
+                { gameSays = opening <> "added to the national stockpile.", weSay = opening <> way <> " the national stockpile." }
         opinionFields = ["modifier", "value", "target", "years"]
         opinionBinds = [("NAME", SlotField "modifier"), ("TARGET", SlotField "target"), ("TRUST", SlotField "value"), ("YEARS", SlotField "years")]
         opinionOf s = s { sIcons = [("Opinion", "Opinion")] }

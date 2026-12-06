@@ -274,6 +274,18 @@ country_event = {
 		set_politics = { ruling_party = fascism elections_allowed = no election_frequency = 48 }
 		set_popularities = { fascism = 60 democratic = 40 }
 		set_rule = { can_not_declare_war = yes }
+		create_equipment_variant = {
+			name = "Fixture Runabout"
+			type = light_tank_chassis_1
+			modules = { main_armament_slot = tank_heavy_machine_gun }
+			upgrades = { tank_armor_upgrade = 2 }
+		}
+		create_equipment_variant = { type = light_tank_chassis_1 }
+		add_equipment_to_stockpile = { type = infantry_equipment amount = 1500 producer = FRA }
+		add_equipment_to_stockpile = { type = infantry_equipment amount = -200 }
+		add_equipment_production = { equipment = { type = infantry_equipment creator = FRA version_name = "Fixture Rifle" } requested_factories = 2 progress = 0.5 }
+		send_equipment = { equipment = infantry_equipment amount = 500 target = FRA old_prioritised = yes }
+		send_equipment = { type = infantry_equipment amount = 100 target = FRA }
 		if = {
 			limit = { has_completed_focus = fixture_focus_army }
 			add_manpower = 5000

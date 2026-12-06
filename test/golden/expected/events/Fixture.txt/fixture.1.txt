@@ -261,6 +261,18 @@
 :* {{icon|Fascism|1}}: '''60%'''
 :* {{icon|Democratic|1}}: '''40%'''
 * Set the rule(s): {{icon|yes}} Can not declare war
+* Create variant '''Fixture Runabout''' based on Light Tank
+:* Heavy Machine Gun
+:* Armor: '''2'''
+* Create a variant based on '''Light Tank'''
+* '''1500''' units of {{flag|France}} Infantry Equipment is added to the national stockpile
+* '''200''' units of Infantry Equipment is removed from the national stockpile
+* Add a production line of Infantry Equipment (''Fixture Rifle'')
+:* Factories: '''2'''
+:* Designed by {{flag|France}}
+:* Already '''50%''' built
+* Send '''500''' of '''Infantry Equipment''' to {{flag|France}}. Old ones go first
+* Send '''100''' of '''Infantry Equipment''' to {{flag|France}}
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:
