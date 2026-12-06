@@ -12,9 +12,6 @@
 -- numbered pages, `parts` picks one by the id: each part takes the ids whose
 -- number is no higher than its `upto`, and the entry's own page takes the rest.
 --
--- DRAFT. A page marked "new" was not on the wiki on 2026-12-04; it is named the
--- way the pages beside it are.
---
 -------------------------------------------------------------------------------
 
 local cfg = {}
@@ -224,7 +221,6 @@ cfg.decisions = {
     ['tib'] = { page = 'Tibetan decisions' },  -- new
     ['tur'] = { page = 'Turkish decisions' },
     ['usa'] = { page = 'American decisions' },  -- new
-    ['mtg_congress'] = { page = 'American decisions' },  -- the wiki's "Congress decisions" is to be merged into it
     ['ven'] = { page = 'Venezuelan decisions' },
     ['wls'] = { page = 'Welsh decisions' },
     ['yug'] = { page = 'Yugoslavian decisions' },
@@ -234,6 +230,7 @@ cfg.decisions = {
     ['chi_warlord_decisions'] = { page = 'Chinese Warlord decisions' },  -- new
     ['dod_hungary'] = { page = 'Hungarian decisions' },  -- new
     ['man_decisions'] = { page = 'Manchukou decisions' },  -- new
+    ['mtg_congress'] = { page = 'American decisions' },  -- the wiki's "Congress decisions" is to be merged into it
     ['raj_goe'] = { page = 'British Raj decisions' },  -- new
     ['ss'] = { page = 'German decisions' }, -- maybe better as SS Recruitment decisions to match the events?
     -- Shared by a group of countries.

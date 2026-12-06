@@ -10,10 +10,8 @@
 --
 -- The first argument is the game file the thing is written in, the second its
 -- id, which the page that lists it anchors it by, and the third the words to
--- show. Which page a file's contents are listed on is said in
--- Module:Link/config and nowhere else.
---
--- DRAFT, written alongside pdxparse and not yet run on the wiki.
+-- show. Routing is done by Module:Link/config, which needs to be updated when
+-- new decision and event files are added to the game.
 -------------------------------------------------------------------------------
 
 require('strict')
