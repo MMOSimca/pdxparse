@@ -1579,6 +1579,20 @@ gameTextTable = HM.fromList
             (Fixed (opinionOf (sentence "EFFECT_REVERSE_ADD_OPINION" (take 3 opinionBinds))))))
     , ("remove_opinion_modifier", entryFilling opinionFields $
             Plain (Fixed (opinionOf (sentence "EFFECT_REMOVE_OPINION" (take 3 opinionBinds)))))
+      -- Bonuses good for so many uses. The game fills $USES$ with text it
+      -- keeps out of its localization; "2x" in bold stands in for it.
+    , ("add_tech_bonus", entryFilling ["uses", "uses_prefix", "list", "bonus", "ahead_reduction"] $
+            Plain (ByKnown (SlotField "bonus")
+                (ByKnown (SlotField "ahead_reduction")
+                    (Fixed (sentence "EFFECT_ADD_TECH_BONUS"
+                        [("AHEAD", SlotField "ahead_reduction"), ("BONUS", SlotField "bonus"), ("USES", SlotField "uses"), ("LIST", SlotField "list")]))
+                    (Fixed (sentence "EFFECT_ADD_TECH_BONUS_BONUS_ONLY"
+                        [("USES", SlotField "uses_prefix"), ("BONUS", SlotField "bonus"), ("LIST", SlotField "list")])))
+                (Fixed (sentence "EFFECT_ADD_TECH_BONUS_AHEAD_ONLY"
+                    [("USES", SlotField "uses_prefix"), ("AHEAD", SlotField "ahead_reduction"), ("LIST", SlotField "list")]))))
+    , ("add_doctrine_cost_reduction", entryFilling ["uses", "uses_prefix", "cost_reduction", "list"] $
+            effect "EFFECT_ADD_DOCTRINE_COST_REDUCTION"
+                [("USES", SlotField "uses_prefix"), ("REDUCTION", SlotField "cost_reduction"), ("LIST", SlotField "list")])
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])

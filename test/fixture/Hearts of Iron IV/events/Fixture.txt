@@ -267,6 +267,10 @@ country_event = {
 		name = fixture.1.b
 		trigger = { has_idea = fixture_spirit }
 		add_war_support = -0.02
+		add_tech_bonus = { name = fixture_spirit bonus = 0.5 uses = 2 category = infantry_weapons }
+		add_tech_bonus = { ahead_reduction = 1 category = infantry_weapons }
+		add_tech_bonus = { bonus = 1 ahead_reduction = 0.5 uses = 1 category = infantry_weapons }
+		add_doctrine_cost_reduction = { cost_reduction = 0.5 uses = 1 category = land_doctrine }
 		if = {
 			limit = { has_completed_focus = fixture_focus_army }
 			add_manpower = 5000

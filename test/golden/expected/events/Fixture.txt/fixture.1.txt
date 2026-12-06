@@ -249,6 +249,10 @@
 | option_text = Let them wait.
 | effect =
 * Gain Base {{icon|War Support|1}}: {{red|−2.00%}}
+* '''2x''' {{green|50%}} Research bonus for: [[Infantry Weapons]]
+* '''1x''' {{green|1.0}} years of ahead of time penalty reduction for: [[Infantry Weapons]]
+* Reduce ahead of time penalty by {{green|0.5}} years and give a {{green|100%}} research bonus. Valid for the next '''1''' researches of these technologies: [[Infantry Weapons]]
+* '''1x''' {{green|50%}} Doctrine Cost reduction for: [[Land doctrine|Land Doctrine]]
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:
