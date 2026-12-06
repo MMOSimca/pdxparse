@@ -25,23 +25,13 @@ local errors = {
     unrecognized = 'Unrecognized file "%s" for [[Template:%s]]',
 }
 
--- The page that lists an id of a file: one of the file's parts where its
--- contents are spread over several pages, or else the file's own page.
+-- The page that lists an id of a file: one of the file's numbered parts where
+-- its contents are spread over several pages, or else the file's own page.
 local function page_of(entry, id)
-    if entry.parts then
-        local namespace, number = id:match('^(.-)%.(%d+)$')
-        namespace = (namespace or id):lower()
-        number = tonumber(number)
+    local number = tonumber(id:match('%.(%d+)$'))
+    if entry.parts and number then
         for _, part in ipairs(entry.parts) do
-            if part.namespaces then
-                if part.namespaces[namespace] then
-                    return part.page
-                end
-            elseif part.upto then
-                if number and number <= part.upto then
-                    return part.page
-                end
-            else
+            if number <= part.upto then
                 return part.page
             end
         end

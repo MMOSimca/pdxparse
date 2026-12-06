@@ -9,10 +9,8 @@
 -- so a new expansion is a matter of adding its files here.
 --
 -- An entry names the page. Where a file's contents are spread over several
--- pages, `parts` picks one by the id: a part with `upto` takes the ids whose
--- number is no higher, a part with `namespaces` (lower case) takes the ids in
--- those namespaces, a part with neither takes what is left, and with no such
--- part the entry's own page does.
+-- numbered pages, `parts` picks one by the id: each part takes the ids whose
+-- number is no higher than its `upto`, and the entry's own page takes the rest.
 --
 -- DRAFT. A page marked "new" was not on the wiki on 2026-12-04; it is named the
 -- way the pages beside it are.
@@ -65,11 +63,7 @@ cfg.events = {
     ['greece'] = { page = 'Greek events' },
     ['bftb_greece'] = { page = 'Greek events BftB' },  -- new
     ['hungary'] = { page = 'Hungarian events' },
-    -- Is this distinction really necessary? Why?
-    ['dod_hungary'] = { page = 'Hungarian events DoD 1', parts = {
-        { upto = 100, page = 'Hungarian events DoD 1' },
-        { page = 'Hungarian events DoD 2' },
-    } },
+    ['dod_hungary'] = { page = 'Hungarian events DoD' },  -- new: the wiki has "Hungarian events DoD 1" and "2", to be merged
     ['wuw_hungary'] = { page = 'Hungarian events GD' },  -- new
     ['aat_iceland'] = { page = 'Icelandic events AAT' },
     ['goe_persia'] = { page = 'Iranian events' },  -- new
@@ -99,18 +93,7 @@ cfg.events = {
     ['tfv_south_africa'] = { page = 'South African events' },
     ['sovietunion'] = { page = 'Soviet events' },
     ['wtt_soviet'] = { page = 'Soviet events WtT' },
-    -- Same as above, I don't know why this distinction was made and having to even support it requires this kind of custom case.
-    ['nsb_soviet'] = { page = 'Soviet events NSB', parts = {
-        { page = 'Soviet events NSB 2', namespaces = {
-            nsb_soviet_civil_war_common = true,
-            nsb_soviet_communist_civil_war = true,
-            nsb_soviet_fascist_civil_war = true,
-            nsb_soviet_fascist_tsarist = true,
-            nsb_soviet_for_the_common_good = true,
-            nsb_soviet_nationalist = true,
-            nsb_soviet_permanent_revolution = true,
-        } },
-    } },
+    ['nsb_soviet'] = { page = 'Soviet events NSB' },  -- the wiki's "Soviet events NSB 2" is to be merged into it
     ['spain'] = { page = 'Spanish events' },
     ['lar_spain'] = { page = 'Spanish events LaR' },
     ['aat_sweden'] = { page = 'Swedish events' },  -- new
@@ -241,6 +224,7 @@ cfg.decisions = {
     ['tib'] = { page = 'Tibetan decisions' },  -- new
     ['tur'] = { page = 'Turkish decisions' },
     ['usa'] = { page = 'American decisions' },  -- new
+    ['mtg_congress'] = { page = 'American decisions' },  -- the wiki's "Congress decisions" is to be merged into it
     ['ven'] = { page = 'Venezuelan decisions' },
     ['wls'] = { page = 'Welsh decisions' },
     ['yug'] = { page = 'Yugoslavian decisions' },
@@ -262,7 +246,6 @@ cfg.decisions = {
     ['toa_shared_decisions'] = { page = 'Trial of Allegiance shared decisions' },
     -- One mechanic each.
     ['wtt_border_conflicts'] = { page = 'Border conflict decisions' },  -- new
-    ['mtg_congress'] = { page = 'Congress decisions' }, -- I hate this separation and think we should condense to American decisions here
     ['_exiled_governments_decisions'] = { page = 'Exiled government decisions' },
     ['foreign_influence'] = { page = 'Foreign influence decisions' },
     ['formable_nation_decisions'] = { page = 'Formable nation decisions' },  -- new
