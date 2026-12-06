@@ -427,6 +427,11 @@ gameTextTable = HM.fromList
     , ("has_country_flag", entry $ flag "TRIGGER_COUNTRY_FLAG_SET" "TRIGGER_COUNTRY_FLAG_NOT_SET")
     , ("has_global_flag", entry $ flag "TRIGGER_GLOBAL_FLAG_SET" "TRIGGER_GLOBAL_FLAG_NOT_SET")
     , ("has_state_flag", entry $ flag "TRIGGER_STATE_FLAG_SET" "TRIGGER_STATE_FLAG_NOT_SET")
+      -- The game names the character whose flag it is, who is whoever the
+      -- statement stands in and is named by the line above it.
+    , ("has_character_flag", entry $ Prefix
+            (Just (Fixed (override "TRIGGER_CHARACTER_FLAG_SET" [] Corrected { gameSays = "$CHARACTER|H$:", weSay = "" })))
+            (Just (Fixed (override "TRIGGER_CHARACTER_FLAG_NOT_SET" [] Corrected { gameSays = "$CHARACTER|H$: Not:", weSay = "Not:" }))))
       -- Conditions written yes or no. Worded by us alone, further down: is_ai,
       -- is_country_leader, is_border_conflict, is_demilitarized_zone,
       -- and has_border_war, whose game text names the scope, which a
