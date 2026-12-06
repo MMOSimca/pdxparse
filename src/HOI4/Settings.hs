@@ -373,14 +373,14 @@ checkGameText ideas advisors = do
     forM_ (HM.toList gameTextTable) $ \(stmt, e) -> do
         forM_ (wordingSentences (gtWording e)) (checkSentence stmt)
         -- A sentence filled from a field of the statement's block wants the
-        -- entry to read that field.
-        let fields = case gtReader e of
-                ReadBlock mbare fs -> (fieldSlots fs, mbare)
-                _ -> ([], Nothing)
-            wanted = [ name | s <- wordingSentences (gtWording e), (_, SlotField name) <- allBinds s ]
-                ++ maybe [] return (snd fields)
-        forM_ wanted $ \name -> unless (name `elem` fst fields) $
-            warnM (MissingEntry entryTable (stmt <> ": no field " <> name <> " among those it reads"))
+        -- entry to read that field. A handler gives such slots itself.
+        case gtReader e of
+            ReadBlock mbare fs -> do
+                let wanted = [ name | s <- wordingSentences (gtWording e), (_, SlotField name) <- allBinds s ]
+                        ++ maybe [] return mbare
+                forM_ wanted $ \name -> unless (name `elem` fieldSlots fs) $
+                    warnM (MissingEntry entryTable (stmt <> ": no field " <> name <> " among those it reads"))
+            _ -> return ()
     -- The game words having an idea by the category it is filed under, or the
     -- slot an advisor fills. One the table does not list is written with the
     -- words for any other, which is only right where the game has none.

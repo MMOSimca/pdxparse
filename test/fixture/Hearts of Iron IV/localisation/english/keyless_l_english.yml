@@ -21,3 +21,5 @@ l_english:
  keyless_mio_trait:0 "Better Welds"
  keyless_override_desc:0 "May always send volunteers to §YFrance§!"
  autonomy_keyless:0 "Keyless Dominion"
+ EFFECT_DISABLE_TEMPLATE_EDITTING:0 "Disable editing of $NAME|H$ template and training or disbanding units belonging to it."
+ EFFECT_ENABLE_TEMPLATE_EDITTING:0 "Enable editing of $NAME|H$ template and training or disbanding units belonging to it."

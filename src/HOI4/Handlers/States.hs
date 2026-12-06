@@ -8,10 +8,8 @@ province names, and who holds a state's provinces.
 module HOI4.Handlers.States (
         buildingLevel
     ,   constructBuildingInRandomProvince
-    ,   victoryPoints
     ,   addBuildingConstruction
     ,   setBuildingLevel
-    ,   freeBuildingSlots
     ,   buildRailway
     ,   canBuildRailway
     ,   hasRailwayConnection
@@ -34,15 +32,18 @@ import qualified Doc -- everything
 import MessageTools (iquotes, typewriterText, colourPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
+import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
-import HOI4.Handlers.Generic (numericCompare, parseVV, ValueValue (..))
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOrScript)
+import HOI4.Handlers.Generic (numericCompare)
 
 -- | Handler for a building's own name used as a trigger, which compares how many
 -- levels of the building the state has. Every building the game defines is
@@ -62,25 +63,6 @@ constructBuildingInRandomProvince stmt@[pdx| %_ = @scr |] = case scr of
         msgToPP $ MsgConstructBuildingInRandomProvince icon level
     _ -> preStatement stmt
 constructBuildingInRandomProvince stmt = preStatement stmt
-
--- | Handler for @set_victory_points@ and @add_victory_points@, which write a
--- province and an amount. The province is named by its victory point, which
--- for these two nearly always exists (they are what put it there).
-victoryPoints :: forall m. Monad m =>
-    (Text -> Double -> ScriptMessage) -- ^ Message constructor for a number
-        -> (Text -> Text -> ScriptMessage) -- ^ Message constructor for a variable
-        -> StatementHandler m
-victoryPoints valmsg varmsg stmt@[pdx| %_ = @scr |] = do
-    let vv = parseVV "province" "value" scr
-    case vv_what vv of
-        Just prov -> do
-            provloc <- getProvinceLoc (round prov)
-            case (vv_value vv, vv_var vv) of
-                (Just value, _) -> msgToPP $ valmsg provloc value
-                (_, Just var) -> msgToPP $ varmsg provloc var
-                _ -> preStatement stmt
-        _ -> preStatement stmt
-victoryPoints _ _ stmt = preStatement stmt
 
 -------------------------------------------
 -- Handler for add_building_construction --
@@ -201,61 +183,18 @@ addBuildingConstruction stmt@[pdx| %_ = @scr |] = msgToPP =<< do
 addBuildingConstruction stmt = warn (UnknownSection "add_building_construction" stmt) $ preStatement stmt
 
 setBuildingLevel :: forall m. Monad m => StatementHandler m
-setBuildingLevel stmt@[pdx| %_ = @scr |] = msgToPP =<< do
+setBuildingLevel stmt@[pdx| %_ = @scr |] = do
     let b = parseBuildStmt "set_building_level" scr
     buildicon <- buildingIcon (bld_type b)
     prov <- ppProvSel (bld_prov b)
-    buildloc <- getGameL10n (bld_type b)
-    return $ case (bld_level b, bld_levelvar b) of
-        (Just val, _) -> MsgSetBuildingLevel buildicon buildloc val prov
-        (_, Just var) -> MsgSetBuildingLevelVar buildicon buildloc var prov
-        _ -> preMessage stmt
+    let level = case (bld_level b, bld_levelvar b) of
+            (Just val, _) -> Just (LocNum val)
+            (_, Just var) -> Just (LocWiki (typewriterText var))
+            _ -> Nothing
+    case level of
+        Just lvl -> ownOrScript stmt (facts [(SlotName, LocWiki buildicon), (SlotNumber, lvl), (SlotField "provinces", LocWiki prov)]) Nothing
+        Nothing -> preStatement stmt
 setBuildingLevel stmt = preStatement stmt
-
--------------------------------------
--- Handler for free_building_slots --
--------------------------------------
-data FreeBuildingSlots = FreeBuildingSlots
-        {   fbs_building :: Text
-        ,   fbs_size :: Double
-        ,   fbs_comp :: Text
-        ,   fbs_include_locked :: Bool
-        ,   fbs_province :: Maybe Int
-        }
-
-newFBS :: FreeBuildingSlots
-newFBS = FreeBuildingSlots undefined undefined undefined False Nothing
-
-freeBuildingSlots  :: forall m. Monad m => StatementHandler m
-freeBuildingSlots stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_fbs =<< foldM addLine newFBS scr
-    where
-        addLine :: FreeBuildingSlots -> GenericStatement -> PPT m FreeBuildingSlots
-        addLine fbs [pdx| building = $txt |] = do
-            return fbs { fbs_building = txt }
-        addLine fbs [pdx| size < !amt |] =
-            let comp = "less than" in
-            return fbs { fbs_comp = comp, fbs_size = amt }
-        addLine fbs [pdx| size > !amt |] =
-            let comp = "more than" in
-            return fbs { fbs_comp = comp, fbs_size = amt}
-        addLine fbs [pdx| size = !amt |] =
-            let comp = "more than" in
-            return fbs { fbs_comp = comp, fbs_size = amt}
-        addLine fbs [pdx| include_locked = yes |] =
-            return fbs { fbs_include_locked = True }
-        addLine fbs [pdx| include_locked = %_ |] =
-            return fbs { fbs_include_locked = False }
-        addLine fbs [pdx| province = !num |] =
-            return fbs { fbs_province = Just num }
-        addLine fbs stmt
-            = warn (UnknownSection "free_building_slots" stmt) $ return fbs
-        pp_fbs fbs = do
-            buildicon <- buildingIcon (fbs_building fbs)
-            let provloc = maybe "" (\p -> " in province (" <> T.pack (show p) <> ")") (fbs_province fbs)
-                buildiconloc = buildicon <> provloc
-            return $ MsgFreeBuildingSlots (fbs_comp fbs) (fbs_size fbs) buildiconloc (fbs_include_locked fbs)
-freeBuildingSlots stmt = preStatement stmt
 
 --------------------------------
 -- Handler for build_railway --
@@ -332,19 +271,21 @@ buildRailway stmt@[pdx| %_ = @scr |]
 buildRailway stmt = preStatement stmt
 
 canBuildRailway  :: forall m. Monad m => StatementHandler m
-canBuildRailway stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_cbr =<< parseRailway "can_build_railway" scr
-    where
-        pp_cbr cbr = case rail_path cbr of
-            Just path -> MsgCanBuildRailwayPath <$> railwayPathText path
-            _ -> case (rail_start_state cbr, rail_target_state cbr,
-                       rail_start_province cbr, rail_target_province cbr) of
-                    (Just start, Just end, _,_) -> return $ MsgCanBuildRailway start end
-                    (_,_, Just start, Just end) ->
-                        MsgCanBuildRailwayProv
-                            <$> getProvinceLoc (round start)
-                            <*> getProvinceLoc (round end)
-                    _ -> return $ preMessage stmt
+canBuildRailway stmt@[pdx| %_ = @scr |] = do
+    cbr <- parseRailway "can_build_railway" scr
+    mroute <- case rail_path cbr of
+        Just path -> Just <$> railwayPathText path
+        _ -> case (rail_start_state cbr, rail_target_state cbr,
+                   rail_start_province cbr, rail_target_province cbr) of
+                (Just start, Just end, _,_) -> return (Just ("from " <> start <> " to " <> end))
+                (_,_, Just start, Just end) -> do
+                    from <- getProvinceLoc (round start)
+                    to <- getProvinceLoc (round end)
+                    return (Just ("from " <> from <> " to " <> to))
+                _ -> return Nothing
+    case mroute of
+        Just route -> ownOrScript stmt (facts [(SlotName, LocWiki route)]) Nothing
+        Nothing -> preStatement stmt
 canBuildRailway stmt = preStatement stmt
 
 -- | Whether the railway @can_build_railway@ would build is already there. The
@@ -454,9 +395,10 @@ damageBuilding stmt = preStatement stmt
 -- handler for add_province_modifier --
 ---------------------------------------
 
-addProvinceModifier :: forall m. Monad m => Bool -> StatementHandler m
-addProvinceModifier addrem stmt@[pdx| %_ = @scr |] =
-    msgToPP =<< pp_apm (foldl' addLine ([], newProvSel) scr)
+addProvinceModifier :: forall m. Monad m => StatementHandler m
+addProvinceModifier stmt@[pdx| %_ = @scr |] = do
+    (modloc, prov) <- pp_apm (foldl' addLine ([], newProvSel) scr)
+    ownOrScript stmt (facts [(SlotName, LocWiki modloc), (SlotField "provinces", LocWiki prov)]) Nothing
     where
         addLine :: ([Text], ProvSel) -> GenericStatement -> ([Text], ProvSel)
         addLine (mods, ps) [pdx| static_modifiers = @mscr |] = (mapMaybe getbaremods mscr, ps)
@@ -467,7 +409,7 @@ addProvinceModifier addrem stmt@[pdx| %_ = @scr |] =
         getbaremods (StatementBare (GenericLhs e [])) = Just e
         getbaremods stmt = warn (UnknownSection "static_modifiers array" stmt) Nothing
 
-        pp_apm :: ([Text], ProvSel) -> PPT m ScriptMessage
+        pp_apm :: ([Text], ProvSel) -> PPT m (Text, Text)
         pp_apm (mods, ps) = do
             modlocs <- mapM (\m -> do
                 loc <- getGameL10n m
@@ -478,15 +420,15 @@ addProvinceModifier addrem stmt@[pdx| %_ = @scr |] =
                     | length modlocs == 1 = "modifier " <> T.concat modlocs
                     | otherwise = "<!--CHECK SCRIPT-->"
             prov <- ppProvSel ps
-            return $ MsgAddProvinceModifier addrem modloc prov
-addProvinceModifier _ stmt = warn (UnknownSection "add_province_modifier" stmt) $ preStatement stmt
+            return (modloc, prov)
+addProvinceModifier stmt = warn (UnknownSection "add_province_modifier" stmt) $ preStatement stmt
 
 ---------------------------------------------
 -- Handler for any_province_building_level --
 ---------------------------------------------
 data AnyProvBuilding = AnyProvBuilding
         {   apb_building :: Maybe Text
-        ,   apb_comp :: Text
+        ,   apb_comp :: Comparison
         ,   apb_level :: Double
         ,   apb_provinces :: [Double]
         ,   apb_all :: Bool
@@ -497,7 +439,7 @@ data AnyProvBuilding = AnyProvBuilding
         }
 
 newAPB :: AnyProvBuilding
-newAPB = AnyProvBuilding Nothing "at least" 0 [] False False False False False
+newAPB = AnyProvBuilding Nothing AtLeast 0 [] False False False False False
 
 -- | Handler for @any_province_building_level@, which asks whether any province
 -- of the state, of those the @province@ block picks out, has a building of the
@@ -506,16 +448,17 @@ anyProvinceBuildingLevel :: forall m. Monad m => StatementHandler m
 anyProvinceBuildingLevel stmt@[pdx| %_ = @scr |] = case apb_building apb of
         Just bld -> do
             icon <- buildingIcon bld
-            comp <- equalityWord (apb_comp apb)
-            msgToPP $ MsgAnyProvinceBuildingLevel icon
-                        comp (apb_level apb) whichProvinces
+            ownOrScript stmt (facts (
+                    [(SlotName, LocWiki icon), (SlotNumber, LocNum (apb_level apb))]
+                    ++ [ (SlotField "provinces", LocWiki whichProvinces) | not (T.null whichProvinces) ]))
+                { fcCompare = Just (apb_comp apb) } Nothing
         Nothing -> preStatement stmt
     where
         apb = foldl' addLine newAPB scr
         addLine a [pdx| building = $b |] = a { apb_building = Just b }
-        addLine a [pdx| level > !n |] = a { apb_comp = "more than", apb_level = n }
-        addLine a [pdx| level < !n |] = a { apb_comp = "fewer than", apb_level = n }
-        addLine a [pdx| level = !n |] = a { apb_comp = "exactly", apb_level = n }
+        addLine a [pdx| level > !n |] = a { apb_comp = More, apb_level = n }
+        addLine a [pdx| level < !n |] = a { apb_comp = Less, apb_level = n }
+        addLine a [pdx| level = !n |] = a { apb_comp = Exactly, apb_level = n }
         addLine a [pdx| province = !n |] = a { apb_provinces = apb_provinces a ++ [n] }
         addLine a [pdx| province = @pscr |] = foldl' addProv a pscr
         addLine a stmt = warn (UnknownSection "any_province_building_level" stmt) a

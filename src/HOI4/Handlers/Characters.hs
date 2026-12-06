@@ -36,16 +36,18 @@ import qualified Doc -- everything
 import MessageTools (italicText, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (concatMapM)
+import SettingsTypes (concatMapM, LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
+import HOI4.Handlers.GameText (facts, ownOrScript)
 import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
-import HOI4.Handlers.Generic (parseTA, TextAtom (..), withBool, tabledLookupAtom, withLocAtom, withLookupAtom)
+import HOI4.Handlers.Generic (parseTA, TextAtom (..), withBool, tabledLookupAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
 import HOI4.Handlers.Modifiers (handleEquipmentBonus, handleModifier, handleResearchBonus, handleTargetedModifier, modifierMSG, sortmods)
 
@@ -58,7 +60,7 @@ addRandomTrait stmt@[pdx| %_ = @scr |] = do
     locs <- traverse getGameL10n (mapMaybe bareAtom scr)
     if null locs
         then preStatement stmt
-        else msgToPP $ MsgAddRandomTrait (T.intercalate ", " (map italicText locs))
+        else ownOrScript stmt (facts [(SlotName, LocWiki (T.intercalate ", " (map italicText locs)))]) Nothing
 addRandomTrait stmt = preStatement stmt
 
 ----------------------------------------
@@ -98,12 +100,14 @@ generateScientistCharacter stmt = preStatement stmt
 ----------------
 
 setCharacterName :: forall m. Monad m => StatementHandler m
-setCharacterName stmt@[pdx| %_ = ?txt |] = withLocAtom MsgSetCharacterName stmt
+setCharacterName stmt@[pdx| %_ = ?txt |] = do
+    nameloc <- getGameL10n txt
+    ownOrScript stmt (facts [(SlotName, LocText nameloc)]) Nothing
 setCharacterName stmt@[pdx| %_ = @scr |] = case scr of
     [[pdx| $who = $name |]] -> do
         whochar <- getCharacterName who
         nameloc <- getGameL10n name
-        msgToPP $ MsgSetCharacterNameType whochar nameloc
+        ownOrScript stmt (facts [(SlotCharacter, LocText whochar), (SlotName, LocText nameloc)]) Nothing
     _ -> preStatement stmt
 setCharacterName stmt = preStatement stmt
 
@@ -301,9 +305,12 @@ setCanBeFiredInAdvisorRole :: forall m. Monad m => StatementHandler m
 setCanBeFiredInAdvisorRole stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing, Nothing) scr of
         (mchar, mslot, Just value) -> do
-            who <- maybe (return "") advisorName mchar
-            slot <- maybe (return "") getGameL10n mslot
-            msgToPP $ MsgSetCanBeFiredInAdvisorRole who slot value
+            who <- traverse advisorName mchar
+            slot <- traverse getGameL10n mslot
+            ownOrScript stmt (facts (
+                    [ (SlotCharacter, LocText w) | Just w <- [who] ]
+                    ++ [ (SlotField "slot", LocText sl) | Just sl <- [slot] ]
+                    ++ [ (SlotOption, LocText (if value then "yes" else "no")) ])) Nothing
         _ -> preStatement stmt
     where
         addLine (mchar, mslot, value) [pdx| character = $char |] = (Just char, mslot, value)

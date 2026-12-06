@@ -13,17 +13,17 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 | trigger = 
 * Country is {{flag|German Reich}}<!-- GER -->
 * Has progressed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”'' more than 50%
-* Has ''not'' progressed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”'' less than 25%
+* Has progressed national focus [[File:goal_generic_construction.png|28px]] <!-- fixture_focus_start -->''“A New Course”'' at least 25%
 * {{state|1}}:
 :* Can build '''3''' more {{icon|cic|1}}
 :* Can build fewer than '''3''' more {{icon|mic|1}} (unlocked slots only)
 :* Can build '''1''' more {{icon|infrastructure|1}} in province (12) (unlocked slots only)
-:* Can ''not'' build '''2''' more {{icon|mic|1}}
+:* Can build at most '''1''' more {{icon|mic|1}}
 :* Any province of the state (12), (13) has more than '''2''' {{icon|infrastructure|1}}
 :* Any province of the state on the border and on the coast has fewer than '''3''' {{icon|infrastructure|1}}
 :* Any province of the state (12) has exactly '''1''' {{icon|infrastructure|1}}
 :* Any province of the state has more than '''1''' {{icon|infrastructure|1}}
-:* None of: Any province of the state has more than '''4''' {{icon|infrastructure|1}}
+:* Any province of the state has at most '''4''' {{icon|infrastructure|1}}
 * Can build {{icon|railway|1}} from {{state|1}} to {{state|2}}
 * Can build {{icon|railway|1}} from province (12) to province (13)
 * Can build {{icon|railway|1}} through province (12), province (13), province (14)
@@ -37,14 +37,14 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 * Has more than '''2''' Political Advisor ideas
 * Has fewer than '''3''' Political Advisor and Fixture Infantry ideas
 * Has exactly '''1''' Political Advisor ideas
-* Does ''not'' have more than '''2''' Political Advisor ideas
-* Estimated navy strength ratio of'''150%''' or more compared to {{flag|France}}
-* Estimated navy strength ratio of'''50%''' or less compared to {{flag|France}} with weight 2 for Fixture Cruiser, 0.5 for Fixture Infantry
-* None of: Estimated navy strength ratio of'''150%''' or more compared to {{flag|France}}
+* Has at most '''2''' Political Advisor ideas
+* Estimated navy strength ratio of '''150%''' or more compared to {{flag|France}}
+* Estimated navy strength ratio of '''50%''' or less compared to {{flag|France}} with weight 2 for Fixture Cruiser, 0.5 for Fixture Infantry
+* Estimated navy strength ratio of '''150%''' or less compared to {{flag|France}}
 * Has more than '''100''' planes based in Region5, Region6
 * Has fewer than '''50''' planes based in Region5
 * Has exactly '''10''' planes based in the regions named
-* Does ''not'' have more than '''100''' planes based in Region5, Region6
+* Has at most '''100''' planes based in Region5, Region6
 * Balance of Trust<!--keyless_balance--> is at the ''“Wary Trust”''<!--keyless_balance_range--> range
 * Balance of Trust<!--keyless_balance--> is to the {{icon|bop right}}right of the ''“Wary Trust”''<!--keyless_balance_range--> range
 * Balance of Trust<!--keyless_balance--> is to the {{icon|bop left}}left of the ''“Wary Trust”''<!--keyless_balance_range--> range
@@ -52,10 +52,10 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 * The weekly change of ''Balance of Trust'' is more than '''1%'''
 * The weekly change of ''Balance of Trust'' is less than '''−1%'''
 * The weekly change of ''Balance of Trust'' is exactly '''0%'''
-* The weekly change of ''Balance of Trust'' is more than '''keyless_var'''
-* None of: The weekly change of ''Balance of Trust'' is more than '''1%'''
+* The weekly change of ''Balance of Trust'' is more than '''<tt>keyless_<wbr>var</tt>'''
+* The weekly change of ''Balance of Trust'' is at most '''1%'''
 * Balance of Trust<!--keyless_balance--> has modifier Steady Hands<!--keyless_static-->
-* None of: Balance of Trust<!--keyless_balance--> has modifier Steady Hands<!--keyless_static-->
+* Balance of Trust<!--keyless_balance--> does ''not'' have modifier Steady Hands<!--keyless_static-->
 * Game initially started after January 1 of 1939
 * Game initially started before June 15 of 1936
 * None of: Game initially started after January 1 of 1939
@@ -63,9 +63,8 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 :* Unit leader flag <tt>keyless_<wbr>flag</tt> is set
 :* Unit leader flag <tt>keyless_<wbr>flag</tt> is set Has been set for more than 30 days.
 :* None of: Unit leader flag <tt>keyless_<wbr>flag</tt> is set
-* None of:
-:* Has the doctrine <tt>keyless_<wbr>doctrine</tt>
-:* Is more autonomous than ''Keyless Dominion''
+* Does ''not'' have the doctrine <tt>keyless_<wbr>doctrine</tt>
+* Is ''not'' more autonomous than ''Keyless Dominion''
 * Any owned state: Can build '''2''' more {{icon|mic|1}} (unlocked slots only)
 * Any other country that has the doctrine <tt>keyless_<wbr>doctrine</tt>: Game initially started after January 1 of 1939
 | options = 
@@ -107,17 +106,17 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 * Add {{icon|Autonomy|1}}: {{green|+10.00%}} (''Fixture reasons'')
 * Add {{icon|Autonomy|1}}: {{red|−5.00%}}
 * Add {{icon|Autonomy|1}}: <tt>keyless_<wbr>var</tt> (''Fixture reasons'')
-* Enters a {{icon|nap|1}} with {{flag|France}}
-* Disbands the {{icon|nap|1}} with {{flag|France}}
-* Guarantee {{flag|France}}
-* Revokes guarantee for {{flag|France}}
-* Becomes a subject of {{flag|France}}
-* Is no longer a subject of {{flag|France}}
-* Grants military access for {{flag|France}}
-* Revokes military access for {{flag|France}}
-* Grants docking rights for {{flag|France}}
-* Revokes docking rights for {{flag|France}}
-* <!-- Check Script -->{{flag|France}}
+* Enters a {{icon|nap|1}} with {{flag|France}}<!-- FRA -->
+* Disbands the {{icon|nap|1}} with {{flag|France}}<!-- FRA -->
+* Guarantee {{flag|France}}<!-- FRA -->
+* Revokes guarantee for {{flag|France}}<!-- FRA -->
+* Becomes a subject of {{flag|France}}<!-- FRA -->
+* Is no longer a subject of {{flag|France}}<!-- FRA -->
+* Grants military access for {{flag|France}}<!-- FRA -->
+* Revokes military access for {{flag|France}}<!-- FRA -->
+* Grants docking rights for {{flag|France}}<!-- FRA -->
+* Revokes docking rights for {{flag|France}}<!-- FRA -->
+* <!-- Check Script -->{{flag|France}}<!-- FRA -->
 * Complete the trait '''Better Welds'''<!--keyless_mio_trait-->
 * Complete the trait '''Better Welds'''<!--keyless_mio_trait-->
 * Initialize Resistance Activity
@@ -144,18 +143,18 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 * Damage the units in Region5 by '''50%''' of their organisation and strength
 :* Limited to: Country is {{flag|France}}<!-- FRA -->
 * Damage the units by an unstated amount
-* Disable editing of all templates of this country and training or disbanding units belonging to them.
-* Enable editing of all templates of this country and training or disbanding units belonging to them.
-* Enable editing of all templates of this country and training or disbanding units belonging to them.
-* Disable editing of all templates of this country and training or disbanding units belonging to them.
+* Disable editing of all templates of this country and training or disbanding units belonging to them
+* Enable editing of all templates of this country and training or disbanding units belonging to them
+* Enable editing of all templates of this country and training or disbanding units belonging to them
+* Disable editing of all templates of this country and training or disbanding units belonging to them
 * Disable editing of '''Fixture Division''' template and training or disbanding units belonging to it
 * Enable editing of '''Fixture Division''' template and training or disbanding units belonging to it
 * Divisions of the template ''“Fixture Division”'' may be recruited whatever the game would otherwise allow
 * Divisions of the template ''“Fixture Division”'' may ''not'' be recruited whatever the game would otherwise allow
 * Add Fixture Infantry, Fixture Cruiser and Political Advisor to the '''Fixture Division''' division template
-* License {{flag|France}} to build Fixture Cruiser
-* License {{flag|France}} to build Fixture Cruiser (''Fixture Mk II''), at '''50%''' of the usual cost
-* License  to build Fixture Infantry
+* License {{flag|France}}<!-- FRA --> to build Fixture Cruiser
+* License {{flag|France}}<!-- FRA --> to build Fixture Cruiser (''Fixture Mk II''), at '''50%''' of the usual cost
+* License to build Fixture Infantry
 * Jean Fixture becomes a member of the {{icon|Fascist|1}} party.
 :* '''Careful Planner'''
 * Becomes a member of the {{icon|Democratic|1}} party.
@@ -175,13 +174,9 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 :* Set {{icon|infrastructure|1}} to level '''2''', on province (12)
 :* Add 5 {{icon|vp|1}} to province (12)
 :* Remove 3 {{icon|vp|1}} from province (12)
-:* <pre>add_victory_points</pre>
-::* <pre>province = 12</pre>
-::* <pre>value = keyless_var</pre>
+:* Add or Remove <tt>keyless_<wbr>var</tt> {{icon|vp|1}} to province (12)
 :* Set 10 {{icon|vp|1}} in province (12)
-:* <pre>set_victory_points</pre>
-::* <pre>province = 12</pre>
-::* <pre>value = keyless_var</pre>
+:* Set <tt>keyless_<wbr>var</tt> {{icon|vp|1}} in province (12)
 :* Give the provinces of the state to {{flag|France}}: Limited to: Controlled by {{flag|German Reich}}<!-- GER -->
 :* Give the provinces of the state to our country:
 :* Add the modifier <!--keyless_static-->''“Steady Hands”'', on province (12)
@@ -208,9 +203,9 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 | aichance = 
 * Base weight: 1
 * Base weight * '''2''' if the following are true:
-:* Has exactly '''1''' Political Advisor ideas
+:* Has at least '''1''' Political Advisor ideas
 :* The weekly change of ''Balance of Trust'' is at least '''0%'''
-:* Has exactly '''10''' planes based in the regions named
+:* Has at least '''10''' planes based in the regions named
 }}
 {{Option
 | option_text = Carry on elsewhere.

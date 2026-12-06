@@ -165,6 +165,10 @@ data Pick
     | ByKnown Slot Pick Pick
         -- ^ By whether there is a value for the slot: the first pick where
         -- there is, and the second, which does without it, where there is not.
+    | ByGiven Slot Pick Pick
+        -- ^ By whether the slot holds a number given outright: the first pick
+        -- where it does, and the second where script gives a variable or a
+        -- constant there, whose sign cannot be told.
     deriving (Show)
 
 -- | How the game words a statement.
@@ -331,6 +335,14 @@ data FieldKind
         -- is filled as a 'FieldFlag''s is.
     | FieldUnsaid
         -- ^ Something the line has no need to say.
+    | FieldFocus
+        -- ^ A national focus, as the wiki names one in a line. A focus nothing
+        -- is known of leaves the statement written as script.
+    | FieldDecision
+        -- ^ A decision or mission, as a link to it under its name.
+    | FieldIdeology
+        -- ^ An ideology, as the icon the wiki draws the belief with. A pronoun,
+        -- which stands for whichever party rules, fills no slot.
 
 -- | Whose trait a trait is, which is where what it grants is looked up.
 data TraitSort
@@ -1544,6 +1556,151 @@ gameTextTable = HM.fromList
                 (Just (ByKnown (SlotField "from")
                     (Fixed (sentence "TRIGGER_HAS_NOT_LICENSE_FROM" [("EQUIPMENT", SlotField "equipment.type"), ("COUNTRY", SlotField "from")]))
                     (Fixed (ours "Does ''not'' have a license for ''$NAME$''" [("NAME", SlotField "equipment.type")])))))
+      -- Statements the game has no words for that anyone has found, worded
+      -- by us. Focuses first.
+    , ("complete_national_focus", readAs ReadFocus $ Plain (Fixed (ours "Complete national focus $FOCUS$" focus)))
+    , ("unlock_national_focus", readAs ReadFocus $ Plain (Fixed (ours "Unlock national focus $FOCUS$" focus)))
+    , ("uncomplete_national_focus", readAs (ReadBlock Nothing
+                [Field "focus" FieldFocus, Field "uncomplete_children" FieldFlag, unsaid "refund_political_power"]) $
+            Plain (ByKnown (SlotField "uncomplete_children")
+                (Fixed (ours "Uncomplete national focus $FOCUS$ and uncomplete all children focus'" inFocus))
+                (Fixed (ours "Uncomplete national focus $FOCUS$" inFocus))))
+    , ("focus_progress", readAs (ReadBlock Nothing [Field "focus" FieldFocus, Field "progress" FieldCompared]) $
+            oursCompared [("FOCUS", SlotField "focus"), ("VAL", SlotField "progress")]
+                "Has progressed national focus $FOCUS$ more than $VAL|%0$"
+                "Has progressed national focus $FOCUS$ less than $VAL|%0$"
+                "Has progressed national focus $FOCUS$ at least $VAL|%0$"
+                "Has progressed national focus $FOCUS$ at most $VAL|%0$")
+      -- Decisions and missions, named as links to them.
+    , ("unlock_decision_tooltip", readAs (ReadBlock (Just "decision") [Field "decision" FieldDecision, unsaid "show_effect_tooltip"]) $
+            Plain (Fixed (ours "Unlock the '''$NAME$''' decision" [("NAME", SlotField "decision")])))
+    , ("remove_decision_on_cooldown", readAs (ReadBlock (Just "decision") [Field "decision" FieldDecision]) $
+            Plain (Fixed (ours "Take Decision ''“$NAME$”'' off cooldown" [("NAME", SlotField "decision")])))
+    , ("add_days_mission_timeout", readAs (ReadBlock Nothing [Field "mission" FieldDecision, Field "days" FieldNumber]) $
+            lengthened "mission" (\how days -> how <> " the duration of the mission ''“$NAME$”'' by " <> days <> " days"))
+    , ("add_days_remove", readAs (ReadBlock Nothing [Field "decision" FieldDecision, Field "days" FieldNumber]) $
+            lengthened "decision" (\how days -> how <> " the duration of the ''“$NAME$”'' decision by " <> days <> " days"))
+      -- Politics. A change in popularity is of the belief, drawn as its icon;
+      -- a pronoun in its place stands for whichever party rules.
+    , ("add_popularity", readAs (ReadBlock Nothing [Field "ideology" FieldIdeology, Field "popularity" FieldNumber]) $
+            Plain (ByKnown (SlotField "ideology")
+                (Fixed (ours "Change in popularity of $IDEOLOGY$: $VAL|+=%$" [("IDEOLOGY", SlotField "ideology"), ("VAL", SlotField "popularity")]))
+                (Fixed (ours "Change in popularity of our current ruling party: $VAL|+=%$" [("VAL", SlotField "popularity")]))))
+    , ("add_autonomy_score", autonomy "$VAL|+=2$")
+    , ("add_autonomy_ratio", autonomy "$VAL|+=%$")
+    , ("has_doctrine", entry $ polar (ours "Has the doctrine $NAME$" named) (ours "Does ''not'' have the doctrine $NAME$" named))
+      -- Opened or ended, with active = no ending it.
+    , ("diplomatic_relation", readAs (ReadBlock Nothing [Field "country" FieldCountry, Field "relation" FieldText, Field "active" FieldYesNo]) $
+            Plain (ByWord (SlotField "relation")
+                [ ("non_aggression_pact", relation "Enters a {{icon|nap|1}} with $COUNTRY$" "Disbands the {{icon|nap|1}} with $COUNTRY$")
+                , ("guarantee", relation "Guarantee $COUNTRY$" "Revokes guarantee for $COUNTRY$")
+                , ("puppet", relation "Becomes a subject of $COUNTRY$" "Is no longer a subject of $COUNTRY$")
+                , ("military_access", relation "Grants military access for $COUNTRY$" "Revokes military access for $COUNTRY$")
+                , ("docking_rights", relation "Grants docking rights for $COUNTRY$" "Revokes docking rights for $COUNTRY$") ]
+                (Fixed (ours "<!-- Check Script -->$COUNTRY$" relationWith))))
+      -- Resistance started outright, or by an occupier.
+    , ("start_resistance", entry $ Plain (ByKnown SlotCountry
+            (Fixed (ours "Initialize Resistance Activity by $COUNTRY$" country))
+            (ByWord SlotOption [("no", Fixed (ours "Disable Resistance Activity" []))]
+                (Fixed (ours "Initialize Resistance Activity" [])))))
+      -- Ideas, organizations and autonomy.
+    , ("complete_mio_trait", entry $ Plain (Fixed (ours "Complete the trait $NAME$" named)))
+    , ("amount_taken_ideas", entry $ oursCounted SlotNumber [("NUM", SlotNumber), ("NAME", SlotName)]
+            "Has more than '''$NUM$''' $NAME$ ideas" "Has fewer than '''$NUM$''' $NAME$ ideas"
+            "Has at least '''$NUM$''' $NAME$ ideas" "Has at most '''$NUM$''' $NAME$ ideas"
+            "Has exactly '''$NUM$''' $NAME$ ideas")
+      -- An autonomy level is ranked against the subject's own; with an @=@ it
+      -- is that level itself.
+    , ("compare_autonomy_state", entry $ oursCounted SlotName named
+            "Is more autonomous than ''$NAME$''" "Is less autonomous than ''$NAME$''"
+            "Is at least as autonomous as ''$NAME$''" "Is at most as autonomous as ''$NAME$''"
+            "Is at the autonomy level ''$NAME$''")
+      -- States, provinces and buildings. Free slots compared with more than a
+      -- number are said as at least the next one, and an @=@, which the game
+      -- reads as at least, is said that way too.
+    , ("free_building_slots", readAs (ReadBlock Nothing
+                [Field "building" FieldBuilding, Field "size" FieldCompared, Field "include_locked" FieldFlag, Field "province" FieldProvince]) $
+            Counted (SlotField "size") Nothing
+                (Just (freeSlots "Can build fewer than '''$N$''' more $BUILDING$"))
+                (Just (freeSlots "Can build '''$N$''' more $BUILDING$"))
+                (Just (freeSlots "Can build at most '''$N$''' more $BUILDING$"))
+                (Just (freeSlots "Can build '''$N$''' more $BUILDING$")))
+    , ("any_province_building_level", entry $ Counted SlotNumber
+            (Just (anyProvince "more than")) (Just (anyProvince "fewer than"))
+            (Just (anyProvince "at least")) (Just (anyProvince "at most")) (Just (anyProvince "exactly")))
+    , ("set_building_level", entry $ Plain (ByGiven SlotNumber
+            (Fixed (ours "Set $BUILDING$ to level '''$LEVEL$'''$WHERE$" buildingLevel))
+            (Fixed (ours "Set $BUILDING$ to level $LEVEL$$WHERE$" buildingLevel))))
+    , ("add_victory_points", readAs (ReadBlock Nothing [Field "province" FieldProvince, Field "value" FieldNumber]) $
+            Plain (ByGiven (SlotField "value")
+                (BySign (SlotField "value") (ours "Add $N$ {{icon|vp|1}} to $PROV$" victoryPoints) (ours "Remove $N$ {{icon|vp|1}} from $PROV$" victoryPoints))
+                (Fixed (ours "Add or Remove $N$ {{icon|vp|1}} to $PROV$" victoryPoints))))
+    , ("set_victory_points", readAs (ReadBlock Nothing [Field "province" FieldProvince, Field "value" FieldNumber]) $
+            Plain (Fixed (ours "Set $N$ {{icon|vp|1}} in $PROV$" victoryPoints)))
+    , ("add_province_modifier", entry $ Plain (Fixed (ours "Add the $NAME$$WHERE$" provinceModifier)))
+    , ("remove_province_modifier", entry $ Plain (Fixed (ours "Remove the $NAME$$WHERE$" provinceModifier)))
+    , ("can_build_railway", entry $ polar
+            (ours "Can build {{icon|railway|1}} $ROUTE$" [("ROUTE", SlotName)])
+            (ours "Can ''not'' build {{icon|railway|1}} $ROUTE$" [("ROUTE", SlotName)]))
+    , ("add_history_entry", readAs (ReadBlock Nothing [Field "key" FieldName, Field "*" FieldUnsaid]) $
+            Plain (Fixed (ours "Add the history entry ''“$NAME$”''" [("NAME", SlotField "key")])))
+      -- Forces, planes and division templates.
+    , ("naval_strength_comparison", entry $ oursCompared
+            [("VAL", SlotNumber), ("COUNTRY", SlotCountry), ("WEIGHTS", SlotField "weights")]
+            "Estimated navy strength ratio of '''$VAL|%0$''' or more compared to $COUNTRY$$WEIGHTS$"
+            "Estimated navy strength ratio of '''$VAL|%0$''' or less compared to $COUNTRY$$WEIGHTS$"
+            "Estimated navy strength ratio of '''$VAL|%0$''' or more compared to $COUNTRY$$WEIGHTS$"
+            "Estimated navy strength ratio of '''$VAL|%0$''' or less compared to $COUNTRY$$WEIGHTS$")
+    , ("num_planes_stationed_in_regions", entry $ oursCounted SlotNumber [("NUM", SlotNumber), ("NAME", SlotName)]
+            "Has more than '''$NUM$''' planes based in $NAME$" "Has fewer than '''$NUM$''' planes based in $NAME$"
+            "Has at least '''$NUM$''' planes based in $NAME$" "Has at most '''$NUM$''' planes based in $NAME$"
+            "Has exactly '''$NUM$''' planes based in $NAME$")
+    , ("set_division_template_lock", readAs (ReadBlock Nothing [Field "division_template" FieldText, Field "is_locked" FieldYesNo]) $
+            Plain (ByWord (SlotField "is_locked")
+                [("no", Fixed (sentence "EFFECT_ENABLE_TEMPLATE_EDITTING" template))]
+                (Fixed (sentence "EFFECT_DISABLE_TEMPLATE_EDITTING" template))))
+    , ("country_lock_all_division_template", readAs (ReadBlock (Just "is_locked") [Field "is_locked" FieldYesNo, unsaid "desc"]) $
+            Plain (ByWord (SlotField "is_locked")
+                [("no", Fixed (ours "Enable editing of all templates of this country and training or disbanding units belonging to them" []))]
+                (Fixed (ours "Disable editing of all templates of this country and training or disbanding units belonging to them" []))))
+    , ("set_division_force_allow_recruiting", readAs (ReadBlock Nothing
+                [Field "division_template" FieldText, Field "force_allow_recruiting" FieldYesNo]) $
+            Plain (ByWord (SlotField "force_allow_recruiting")
+                [("no", Fixed (ours "Divisions of the template ''“$NAME$”'' may ''not'' be recruited whatever the game would otherwise allow" template))]
+                (Fixed (ours "Divisions of the template ''“$NAME$”'' may be recruited whatever the game would otherwise allow" template))))
+    , ("change_division_template", readAs (ReadBlock (Just "division_template") [Field "division_template" FieldText]) $
+            Plain (Fixed (ours "The division changes to the template ''“$NAME$”''" template)))
+    , ("add_units_to_division_template", entry $ Plain (Fixed (ours "Add $UNITS$ to the '''$NAME$''' division template"
+            [("UNITS", SlotField "units"), ("NAME", SlotName)])))
+    , ("create_production_license", readAs (ReadBlock Nothing
+                [ Field "target" FieldCountry, Field "cost_factor" FieldNumber, unsaid "new_prioritised"
+                , Field "equipment" (FieldBlock [Field "type" FieldName, Field "version_name" FieldText, unsaid "version"]) ]) $
+            Plain (ByKnown (SlotField "target") (license "License $COUNTRY$ to build $NAME$") (license "License to build $NAME$")))
+      -- Characters.
+    , ("set_character_name", entry $ Plain (ByKnown SlotCharacter
+            (Fixed (ours "Changes $WHO$'s name to $NAME$" [("WHO", SlotCharacter), ("NAME", SlotName)]))
+            (Fixed (ours "Change name to $NAME$" named))))
+    , ("add_random_trait", entry $ Plain (Fixed (ours "Gains one of these traits at random: $NAME$" named)))
+    , ("set_can_be_fired_in_advisor_role", entry $ Plain (ByKnown SlotCharacter (fired "$WHO$ may") (fired "May")))
+      -- Balances of power.
+    , ("is_power_balance_in_range", entry $ Polar (Just (ByWord SlotOption
+            [ ("right", Fixed (ours "$ID$ is to the {{icon|bop right}}right of the ''“$NAME$”''$RANGEKEY$ range" inRange))
+            , ("left", Fixed (ours "$ID$ is to the {{icon|bop left}}left of the ''“$NAME$”''$RANGEKEY$ range" inRange)) ]
+            (Fixed (ours "$ID$ is at the ''“$NAME$”''$RANGEKEY$ range" inRange)))) Nothing)
+    , ("power_balance_weekly_change", readAs (ReadBlock Nothing [Field "id" FieldName, Field "value" FieldCompared]) $
+            oursCounted (SlotField "value") [("NAME", SlotField "id"), ("VAL", SlotField "value")]
+                "The weekly change of ''$NAME$'' is more than '''$VAL|%0$'''" "The weekly change of ''$NAME$'' is less than '''$VAL|%0$'''"
+                "The weekly change of ''$NAME$'' is at least '''$VAL|%0$'''" "The weekly change of ''$NAME$'' is at most '''$VAL|%0$'''"
+                "The weekly change of ''$NAME$'' is exactly '''$VAL|%0$'''")
+    , ("has_power_balance_modifier", entry $ polar
+            (ours "$ID$ has modifier $NAME$$MODKEY$" balanceModifier)
+            (ours "$ID$ does ''not'' have modifier $NAME$$MODKEY$" balanceModifier))
+    , ("remove_power_balance_modifier", entry $ Plain (Fixed (ours "Removes modifier ''“$NAME$”''$MODKEY$ from $ID$" balanceModifier)))
+      -- When the game was started.
+    , ("has_start_date", entry $ oursCounted SlotName [("DATE", SlotName)]
+            "Game initially started after $DATE$" "Game initially started before $DATE$"
+            "Game initially started no earlier than $DATE$" "Game initially started no later than $DATE$"
+            "Game initially started after $DATE$")
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
@@ -1605,6 +1762,61 @@ gameTextTable = HM.fromList
             , wAtMost = Just (Fixed ((sentence more binds) { sFix = Just Corrected { gameSays = moreText, weSay = atMost } }))
             , wAtLeast = Just (Fixed ((sentence less binds) { sFix = Just Corrected { gameSays = lessText, weSay = atLeast } })) }
         unsaid name = Field name FieldUnsaid
+        -- A number compared in words of ours, one sentence for each way, an
+        -- @=@ included.
+        oursCounted slot binds more less atLeast atMost exactly =
+            Counted slot (w more) (w less) (w atLeast) (w atMost) (w exactly)
+            where w text = Just (Fixed (ours text binds))
+        -- Free building slots: in a province, where one is named, and of
+        -- unlocked slots alone unless locked ones are let in.
+        freeSlots line = ByKnown (SlotField "province") (unlocked (line <> " in $PROV$")) (unlocked line)
+            where
+                unlocked text = ByKnown (SlotField "include_locked")
+                    (Fixed (oursFrom slotBinds text)) (Fixed (oursFrom slotBinds (text <> " (unlocked slots only)")))
+                slotBinds = [("N", SlotField "size"), ("BUILDING", SlotField "building"), ("PROV", SlotField "province")]
+        -- Which of the state's provinces count, where the script narrows them.
+        anyProvince comparison = ByKnown (SlotField "provinces")
+            (Fixed (oursFrom provinceBinds ("Any province of the state $WHERE$ has " <> comparison <> " '''$NUM$''' $BUILDING$")))
+            (Fixed (oursFrom provinceBinds ("Any province of the state has " <> comparison <> " '''$NUM$''' $BUILDING$")))
+            where provinceBinds = [("WHERE", SlotField "provinces"), ("NUM", SlotNumber), ("BUILDING", SlotName)]
+        buildingLevel = [("BUILDING", SlotName), ("LEVEL", SlotNumber), ("WHERE", SlotField "provinces")]
+        victoryPoints = [("N", SlotField "value"), ("PROV", SlotField "province")]
+        provinceModifier = [("NAME", SlotName), ("WHERE", SlotField "provinces")]
+        template = [("NAME", SlotField "division_template")]
+        -- A licence, with the version licensed where one is named, and the
+        -- cost where it is not the usual one.
+        license line = ByKnown (SlotField "equipment.version_name") (costed (line <> " (''$VERSION$'')")) (costed line)
+            where
+                costed text = ByKnown (SlotField "cost_factor")
+                    (ByNumber (SlotField "cost_factor") [(1, oursFrom licensed text)]
+                        (oursFrom licensed (text <> ", at '''$COST|%0$''' of the usual cost")))
+                    (Fixed (oursFrom licensed text))
+                licensed = [ ("COUNTRY", SlotField "target"), ("NAME", SlotField "equipment.type")
+                           , ("VERSION", SlotField "equipment.version_name"), ("COST", SlotField "cost_factor") ]
+        -- Whether a character may be dismissed from a post: the one named, or
+        -- any they hold.
+        fired who = ByKnown (SlotField "slot") (dismissed " from the $SLOT$ post") (dismissed " from their advisor post")
+            where
+                dismissed from = ByWord SlotOption
+                    [("no", Fixed (oursFrom firedBinds (who <> " ''not'' be dismissed" <> from)))]
+                    (Fixed (oursFrom firedBinds (who <> " be dismissed" <> from)))
+                firedBinds = [("WHO", SlotCharacter), ("SLOT", SlotField "slot")]
+        inRange = [("ID", SlotField "id"), ("NAME", SlotName), ("RANGEKEY", SlotField "range")]
+        balanceModifier = [("ID", SlotField "id"), ("NAME", SlotName), ("MODKEY", SlotField "modifier")]
+        inFocus = [("FOCUS", SlotField "focus")]
+        -- A decision or mission given longer or shorter to run, by the number
+        -- of days given, whose sign a variable does not tell.
+        lengthened field line = Plain (ByGiven (SlotField "days")
+            (BySign (SlotField "days") (ours (line "Increase" "'''$DAYS$'''") binds) (ours (line "Decrease" "'''$DAYS$'''") binds))
+            (Fixed (ours (line "Increase or decrease" "$DAYS$") binds)))
+            where binds = [("NAME", SlotField field), ("DAYS", SlotField "days")]
+        -- Autonomy gained or lost, with the reason the game gives for it.
+        autonomy amount = readAs (ReadBlock Nothing [Field "value" FieldNumber, Field "localization" FieldName]) $
+            Plain (ByKnown (SlotField "localization")
+                (Fixed (ours ("Add {{icon|Autonomy|1}}: " <> amount <> " (''$NAME$'')") [("VAL", SlotField "value"), ("NAME", SlotField "localization")]))
+                (Fixed (ours ("Add {{icon|Autonomy|1}}: " <> amount) [("VAL", SlotField "value")])))
+        relation opened ended = ByWord (SlotField "active") [("no", Fixed (ours ended relationWith))] (Fixed (ours opened relationWith))
+        relationWith = [("COUNTRY", SlotField "country")]
         specialization = ("SPECIALIZATION", SlotField "specialization")
         -- Breakthroughs gained in one specialization, or in every one.
         breakthrough heading line everyLine = readAs (ReadBlock Nothing [Field "specialization" FieldNameOrAll, Field "value" FieldNumber]) $
@@ -1654,6 +1866,10 @@ gameTextTable = HM.fromList
         -- A sentence of our own, with no key of the game's behind it.
         ours text binds = (sentence "" binds) { sFix = Just Ours { weSay = text } }
         oursYesNo holds fails = polar (ours holds []) (ours fails [])
+        -- A sentence of our own filling those of the slots given that its
+        -- text names.
+        oursFrom binds text = ours text [ (name, slot) | name <- placeholderNames text, Just slot <- [lookup name binds] ]
+
         effect key binds = Plain (Fixed (sentence key binds))
         label key = sentence key []
         -- A number compared in a line the game makes up of several keys: its
@@ -1772,6 +1988,7 @@ pickSentences (ByIdeaSlot alts other) = map snd alts ++ [other]
 pickSentences (ByTarget alts other) = map snd alts ++ [other]
 pickSentences (ByNumber _ alts other) = map snd alts ++ [other]
 pickSentences (ByKnown _ known other) = pickSentences known ++ pickSentences other
+pickSentences (ByGiven _ given other) = pickSentences given ++ pickSentences other
 pickSentences (BySign _ gain loss) = [gain, loss]
 pickSentences (ByWord _ alts other) = concatMap (pickSentences . snd) alts ++ pickSentences other
 

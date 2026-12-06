@@ -18,7 +18,7 @@ module HOI4.Handlers.Industry (
     ,   hasResourcesAmount
     ,   addEquipmentSubsidy
     ,   addEquipmentProduction
-    ,   createProductionLicense
+    ,   tabledMioTooltip
     ,   mioTooltip
     ,   mioScope
     ) where
@@ -34,9 +34,11 @@ import Abstract -- everything
 import qualified Doc -- everything
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
+import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Templates
@@ -44,6 +46,7 @@ import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom)
 import HOI4.Handlers.Generic (numericCompare)
+import HOI4.Handlers.GameText (facts, ownOrScript)
 
 -- | Handler for a resource's own name used as a trigger, which compares how
 -- much of the resource the state has.
@@ -402,36 +405,6 @@ addEquipmentProduction stmt@[pdx| %_ = @scr |] = case aep_type aep of
         addEquip a stmt = warn (UnknownSection "add_equipment_production@equipment" stmt) a
 addEquipmentProduction stmt = preStatement stmt
 
------------------------------------------
--- Handler for create_production_license --
------------------------------------------
--- | Handler for @create_production_license@, which lets another country build
--- one of this country's designs.
-createProductionLicense :: forall m. Monad m => StatementHandler m
-createProductionLicense stmt@[pdx| %_ = @scr |] =
-    case foldl' addLine (Nothing, Nothing, Nothing, Nothing) scr of
-        (Just eqtype, target, version, cost) -> do
-            eqloc <- T.strip <$> getGameL10n eqtype
-            targetloc <- case target of
-                Just who -> fromMaybe "" <$> eflag (Just HOI4Country) who
-                Nothing -> return ""
-            msgToPP $ MsgCreateProductionLicense targetloc eqloc
-                        (fromMaybe "" version) (fromMaybe 1 cost)
-        _ -> preStatement stmt
-    where
-        addLine (t, tg, v, c) [pdx| equipment = @escr |] = foldl' addEquip (t, tg, v, c) escr
-        addLine (t, tg, v, c) [pdx| target = $vartag:$var |] = (t, Just (Right (vartag, var)), v, c)
-        addLine (t, tg, v, c) [pdx| target = ?tgt |] = (t, Just (Left tgt), v, c)
-        addLine (t, tg, v, c) [pdx| cost_factor = !n |] = (t, tg, v, Just n)
-        addLine acc [pdx| new_prioritised = %_ |] = acc
-        addLine acc stmt = warn (UnknownSection "create_production_license" stmt) acc
-
-        addEquip (t, tg, v, c) [pdx| type = $ty |] = (Just ty, tg, v, c)
-        addEquip (t, tg, v, c) [pdx| version_name = ?vn |] = (t, tg, Just vn, c)
-        addEquip acc [pdx| version = %_ |] = acc
-        addEquip acc stmt = warn (UnknownSection "create_production_license@equipment" stmt) acc
-createProductionLicense stmt = preStatement stmt
-
 -- | Name whatever a military industrial organization tooltip points at. The token
 -- may be reached through @mio:@; one read out of a variable names nothing we can
 -- look up.
@@ -450,9 +423,34 @@ mioTooltip msg stmt@[pdx| %_ = @scr |] =
 mioTooltip msg stmt@[pdx| %_ = ?token |] = mioNamed msg stmt token
 mioTooltip _ stmt = preStatement stmt
 
+-- | As 'mioTooltip', for a statement the game-text table words: the name goes
+-- into its words in bold, with the token behind it for whoever edits the page.
+tabledMioTooltip :: Monad m => StatementHandler m
+tabledMioTooltip stmt@[pdx| %_ = @scr |] =
+    case mapMaybe named scr of
+        (token : _) -> mioNamedWith tabled stmt token
+        [] -> preStatement stmt
+    where
+        named = \case
+            [pdx| trait = ?token |] -> Just token
+            [pdx| policy = ?token |] -> Just token
+            [pdx| mio = ?token |] -> Just token
+            _ -> Nothing
+tabledMioTooltip stmt@[pdx| %_ = ?token |] = mioNamedWith tabled stmt token
+tabledMioTooltip stmt = preStatement stmt
+
+-- The name and token of an organization or one of its traits in the
+-- game-text table's words for the statement.
+tabled :: Monad m => GenericStatement -> Text -> Text -> PPT m Lines
+tabled stmt loc key = ownOrScript stmt (facts [(SlotName, LocWiki ("'''" <> loc <> "'''<!--" <> key <> "-->"))]) Nothing
+
 mioNamed :: Monad m =>
     (Text -> Text -> ScriptMessage) -> GenericStatement -> Text -> PPT m Lines
-mioNamed msg stmt token
+mioNamed msg = mioNamedWith (\_ loc key -> msgToPP (msg loc key))
+
+mioNamedWith :: Monad m =>
+    (GenericStatement -> Text -> Text -> PPT m Lines) -> GenericStatement -> Text -> PPT m Lines
+mioNamedWith say stmt token
     | "var:" `T.isPrefixOf` token = preStatement stmt
     | otherwise = do
         names <- getMioNames
@@ -463,7 +461,7 @@ mioNamed msg stmt token
             Just loc -> return (Just loc)
             Nothing -> traverse getGameL10n (HM.lookup bare names)
         case nameloc of
-            Just loc -> msgToPP (msg (Doc.oneLine loc) bare)
+            Just loc -> say stmt (Doc.oneLine loc) bare
             Nothing -> preStatement stmt
     where bare = fromMaybe token (T.stripPrefix "mio:" token)
 

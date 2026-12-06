@@ -10,6 +10,7 @@ module HOI4.Handlers.Flags (
     ,   setFlag
     ,   hasFlag
     ,   handleDate
+    ,   tabledStartDate
     ) where
 
 import Data.Char (isDigit)
@@ -33,7 +34,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preStatement)
-import HOI4.Handlers.GameText (facts, ownOrScript, prefixed)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOrScript, prefixed)
 import HOI4.Handlers.Generic (withMaybelocAtom2)
 
 -- DLC
@@ -194,6 +195,22 @@ handleDate after before stmt@[pdx| %_ < %date |] = case dateParts date of
         msgToPP $ MsgDate before monthloc (fromIntegral day) (fromIntegral year)
     _ -> preStatement stmt
 handleDate _ _ stmt = preStatement stmt
+
+-- | Handler for @has_start_date@, which the game-text table words: the date
+-- the game was started on compared with the one given, an @=@ being taken for
+-- "after".
+tabledStartDate :: Monad m => StatementHandler m
+tabledStartDate stmt@(Statement _ op rhs) = case (dateParts rhs, op) of
+    (Just (year, month, day), _) -> do
+        monthloc <- isMonth month
+        date <- T.strip <$> messageText (MsgDate "" monthloc (fromIntegral day) (fromIntegral year))
+        ownOrScript stmt (facts [(SlotName, LocText date)]) { fcCompare = Just (comparison op) } Nothing
+    _ -> preStatement stmt
+    where
+        comparison OpGT = More
+        comparison OpLT = Less
+        comparison _ = Exactly
+tabledStartDate stmt = preStatement stmt
 
 -- | The year, month and day a right-hand side holds. Script writes a date
 -- either bare, where the parser reads it as a date of its own, or in quotes,

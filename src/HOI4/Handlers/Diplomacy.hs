@@ -10,7 +10,6 @@ module HOI4.Handlers.Diplomacy (
     ,   hasOpinion
     ,   createWargoal
     ,   declareWarOn
-    ,   diplomaticRelation
     ,   relationModifier
     ,   addRelationRuleOverride
     ) where
@@ -36,7 +35,6 @@ import SettingsTypes (LocArg (..))
 import HOI4.Localization
 import HOI4.GameTextTable (Slot (..))
 import HOI4.Messages -- everything
-import HOI4.Templates
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, tooltipText)
@@ -246,31 +244,6 @@ declareWarOn stmt@[pdx| %_ = @scr |] =
                 (_, Just dwtype_loc, Just target_flag) -> MsgDeclareWarOn target_flag dwtype_loc states
                 (Just dwtype, Nothing, Just target_flag) -> MsgDeclareWarOn target_flag dwtype states
 declareWarOn stmt = preStatement stmt
-
--------------------------------------
--- Handler for diplomatic_relation --
--------------------------------------
-foldCompound "diplomaticRelation" "DiplomaticRelation" "dr"
-    []
-    [CompField "country" [t|Text|] Nothing True
-    ,CompField "relation" [t|Text|] Nothing True
-    ,CompField "active" [t|Text|] Nothing False
-    ]
-    [|  do
-        let active = case _active of
-                Just "no" -> False
-                Just "yes" -> True
-                _ -> True
-            relation = case _relation of
-                "non_aggression_pact" -> if active then "Enters a {{icon|nap|1}} with " else "Disbands the {{icon|nap|1}} with "
-                "guarantee" -> if active then "Guarantee " else "Revokes guarantee for "
-                "puppet" -> if active then "Becomes a subject of " else "Is no longer a subject of "
-                "military_access" -> if active then "Grants military access for " else "Revokes military access for "
-                "docking_rights" -> if active then "Grants docking rights for " else "Revokes docking rights for "
-                _ -> "<!-- Check Script -->"
-        flag <- flagText (Just HOI4Country) _country
-        return $ MsgDiplomaticRelation relation flag
-    |]
 
 -----------------------------------------
 -- Handler for the relation modifiers  --
