@@ -20,7 +20,7 @@
 * Does ''not'' have border war with {{flag|France}}<!-- FRA -->
 * Current Occupation Law is '''Fixture Rule'''
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
-* Does ''not'' have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
+* Does not have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Has Occupation Modifier '''"Fixture Rule"''' in {{flag|France}}<!-- FRA -->
 * At least '''6''' ships
 * Is licensing '''Fixture Rule''' from {{flag|France}}<!-- FRA -->
@@ -143,7 +143,7 @@
 * Remove all war goals on {{flag|France}}<!-- FRA -->
 * Remove war goal '''Fixture Rule''' on {{flag|France}}<!-- FRA -->
 * Rename province (12) to '''Fixture Rule'''
-* Destroy all '''Fixture Rules'''
+* Destroy '''All''' '''Fixture Rules'''
 * Destroy '''2''' '''Fixture Rules'''
 * {{icon|world tension|1}} is increased by {{red|5.0}}
 * {{icon|world tension|1}} is decreased by {{green|2.0}}
@@ -183,11 +183,11 @@
 * Truce with {{flag|France}}<!-- FRA --> for '''1 year and 35 days'''
 * End the truce with {{flag|France}}<!-- FRA -->
 * Set nationality of ''“Fixture Rule”'' to {{flag|France}}<!-- FRA -->
-* Set nationality to {{flag|France}}<!-- FRA -->
+* Joins {{flag|France}}<!-- FRA -->
 * Transfer a Fixture Rule, by preference ''Fixture Queen'', to {{flag|France}}<!-- FRA -->
 * Save the country that scores highest by <tt>fixture_<wbr>scorer</tt> in the variable <tt>highest_scored_country</tt>
-* Lay '''150''' mines in Region9
-* Change capital to {{state|2}}
+* Add '''150''' mines to Region9
+* Moves capital to {{state|2}}
 * Create the faction '''Fixture Rule''' from the template <tt>fixture_<wbr>template</tt>
 * Create the faction from the template <tt>fixture_<wbr>template</tt>
 * Clear variable <tt>fixture_<wbr>counter</tt>

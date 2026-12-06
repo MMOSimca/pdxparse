@@ -925,7 +925,7 @@ gameTextTable = HM.fromList
     , ("is_debug", readAs ReadYesNo $ oursYesNo "The game is running in debug mode" "The game is not running in debug mode")
     , ("is_historical_focus_on", readAs ReadYesNo $ oursYesNo "Historical Focus is '''on'''" "Historical Focus is '''off'''")
       -- Effects that turn something on or off:
-    , ("set_border_war", readAs ReadYesNo $ Toggle (Fixed (ours "Starts a border war" [])) (Fixed (ours "Ends the border war" [])))
+    , ("set_border_war", readAs ReadYesNo $ Toggle (Fixed (sentence "EFFECT_BORDER_WAR" [])) (Fixed (sentence "EFFECT_END_BORDER_WAR" [])))
     , ("set_faction_military_unlocked", readAs ReadYesNo $ Toggle (Fixed (ours "The faction may change its research section" [])) (Fixed (ours "The faction may ''not'' change its research section" [])))
     , ("set_major", readAs ReadYesNo $ Toggle (Fixed (ours "Our country will receive default major status in the world" [])) (Fixed (ours "Our country will lose default major status in the world" [])))
       -- Effects that take nothing to say what they do:
@@ -942,7 +942,7 @@ gameTextTable = HM.fromList
     , ("has_annex_war_goal", readAs ReadCountry $ polar (ours "Has an annexation wargoal on $COUNTRY$" country) (ours "Does ''not'' have an annexation wargoal on $COUNTRY$" country))
     , ("captured_by", readAs ReadCountry $ polar (ours "Is a prisoner of $COUNTRY$" country) (ours "Is ''not'' a prisoner of $COUNTRY$" country))
     , ("is_lend_leasing", readAs ReadCountry $ polar (ours "Is lend-leasing to $COUNTRY$" country) (ours "Is ''not'' lend-leasing to $COUNTRY$" country))
-    , ("change_tag_from", readAs ReadCountry $ Plain (Fixed (ours "Country becomes $COUNTRY$" country)))
+    , ("change_tag_from", readAs ReadCountry $ effect "CHANGE_TAG_EFFECT" country)
     , ("end_puppet", readAs ReadCountry $ Plain (Fixed (ours "$COUNTRY$ stops being our puppet" country)))
     , ("copy_tag", readAs ReadCountry $ Plain (Fixed (ours "Take on the appearance of $COUNTRY$" country)))
     , ("add_nationality", readAs ReadCountry $ Plain (Fixed (ours "Operative gains $COUNTRY$ nationality" country)))
@@ -958,14 +958,18 @@ gameTextTable = HM.fromList
     , ("has_country_leader_with_trait", readAs ReadName $ polar (ours "Has leader with the trait ''“$NAME$”''" named) (ours "Does ''not'' have leader with the trait ''“$NAME$”''" named))
     , ("is_character", readAs ReadName $ polar (ours "Is ''“$NAME$”''" named) (ours "Is ''not'' ''“$NAME$”''" named))
     , ("has_template_majority_unit", readAs ReadName $ polar (ours "Has a division template mostly made up of ''$NAME$''" named) (ours "Does ''not'' have a division template mostly made up of ''$NAME$''" named))
-    , ("division_has_majority_template", readAs ReadName $ polar (ours "The division is mostly made up of ''$NAME$''" named) (ours "The division is ''not'' mostly made up of ''$NAME$''" named))
+      -- The key is the division's: the game's errors for it speak of an
+      -- army, and it is named the way division_has_battalion_in_template's is.
+    , ("division_has_majority_template", readAs ReadName $ namedBy "TYPE" "TRIGGER_UNIT_HAS_TEMPLATE_MAJORITY" "TRIGGER_UNIT_HAS_NOT_TEMPLATE_MAJORITY")
     , ("has_completed_faction_goal", readAs ReadName $ polar (ours "The faction has completed the goal ''“$NAME$”''" named) (ours "The faction has ''not'' completed the goal ''“$NAME$”''" named))
     , ("has_country_leader_ideology", readAs ReadName $ polar (ours "Is led by a leader following ''$NAME$''" named) (ours "Is ''not'' led by a leader following ''$NAME$''" named))
     , ("has_ideology", readAs ReadName $ polar (ours "Follows the ''$NAME$'' ideology" named) (ours "Does ''not'' follow the ''$NAME$'' ideology" named))
     , ("has_ideology_group", readAs ReadName $ polar (ours "Leads a party of the ''$NAME$'' ideology" named) (ours "Does ''not'' lead a party of the ''$NAME$'' ideology" named))
     , ("is_character_slot", readAs ReadName $ polar (ours "Is hired as ''$NAME$''" named) (ours "Is ''not'' hired as ''$NAME$''" named))
     , ("has_advisor_role", readAs ReadName $ polar (ours "Is hired as ''$NAME$''" named) (ours "Is ''not'' hired as ''$NAME$''" named))
-    , ("has_subdoctrine_in_track", readAs ReadName $ polar (ours "Has a sub-doctrine assigned in the ''$NAME$'' track" named) (ours "Does ''not'' have a sub-doctrine assigned in the ''$NAME$'' track" named))
+    , ("has_subdoctrine_in_track", readAs ReadName $ polar
+            (sentence "TRACK_HAS_SUBDOCTRINE_TRIGGER" named)
+            (sentence "TRACK_HAS_NOT_SUBDOCTRINE_TRIGGER" named))
     , ("remove_ideas_with_trait", readAs ReadName $ Plain (Fixed (ours "Remove every idea with the trait ''“$NAME$”''" named)))
     , ("set_faction_name", readAs ReadName $ Plain (Fixed (ours "Rename the faction to '''$NAME$'''" named)))
     , ("retire_ideology_leader", readAs ReadName $ Plain (Fixed (ours "The leader of the ''$NAME$'' party retires" named)))
@@ -1006,13 +1010,12 @@ gameTextTable = HM.fromList
             Plain (ByKnown (SlotField "is_government_in_exile")
                 (Fixed (ours "Transfer the entire navy to $COUNTRY$ as a government in exile" [("COUNTRY", SlotField "target")]))
                 (Fixed (sentence "EFFECT_TRANSFER_NAVY" [("COUNTRY", SlotField "target")]))))
-      -- The game has no words for not having a war goal of a given type.
     , ("has_wargoal_against", readAs (ReadBlock (Just "target") [Field "target" FieldCountry, Field "type" FieldName]) $ Polar
             (Just (ByKnown (SlotField "type")
                 (Fixed (warGoal (sentence "TRIGGER_HAS_WARGOAL_OF_TYPE_AGAINST" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")])))
                 (Fixed (warGoal (sentence "TRIGGER_HAS_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")])))))
             (Just (ByKnown (SlotField "type")
-                (Fixed (ours "Does ''not'' have a '''$TYPE$''' {{icon|war goal|1}} against $COUNTRY$" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")]))
+                (Fixed (warGoal (sentence "TRIGGER_HAS_NOT_WARGOAL_OF_TYPE_AGAINST" [("TYPE", SlotField "type"), ("COUNTRY", SlotField "target")])))
                 (Fixed (warGoal (sentence "TRIGGER_HAS_NOT_WARGOAL_AGAINST" [("COUNTRY", SlotField "target")]))))))
     , ("is_power_balance_side_active", readAs (ReadBlock Nothing [Field "id" FieldName, Field "side" FieldName]) $ polar
             (sentence "TRIGGER_POWER_BALANCE_SIDE_ACTIVE" [("SIDE", SlotField "side"), ("POWER_BALANCE", SlotField "id")])
@@ -1122,7 +1125,7 @@ gameTextTable = HM.fromList
     , ("set_nationality", readAs (ReadBlock (Just "target_country") [Field "target_country" FieldCountry, Field "character" FieldName]) $
             Plain (ByKnown (SlotField "character")
                 (Fixed (ours "Set nationality of ''“$NAME$”'' to $COUNTRY$" [("NAME", SlotField "character"), ("COUNTRY", SlotField "target_country")]))
-                (Fixed (ours "Set nationality to $COUNTRY$" [("COUNTRY", SlotField "target_country")]))))
+                (Fixed (sentence "EFFECT_SET_LEADER_NATIONALITY" [("COUNTRYDEF", SlotField "target_country")]))))
     , ("transfer_ship", readAs (ReadBlock Nothing
                 [Field "type" FieldName, Field "target" FieldCountry, Field "prefer_name" FieldText, Field "exclude_refitting" FieldUnsaid]) $
             Plain (ByKnown (SlotField "prefer_name")
@@ -1135,10 +1138,11 @@ gameTextTable = HM.fromList
             Plain (ByKnown (SlotField "var")
                 (Fixed (ours "Save the country that scores highest by $SCORER$ in the variable $VAR$" [("SCORER", SlotField "scorer"), ("VAR", SlotField "var")]))
                 (Fixed (ours "Save the country that scores highest by $SCORER$ in the variable <tt>highest_scored_country</tt>" [("SCORER", SlotField "scorer")]))))
-    , ("add_mines", readAs (ReadBlock Nothing [Field "region" FieldRegion, Field "amount" FieldNumber]) $ Plain (Fixed
-            (ours "Lay '''$VAL$''' mines in $REGION$" [("VAL", SlotField "amount"), ("REGION", SlotField "region")])))
-    , ("set_capital", readAs (ReadBlock (Just "state") [Field "state" FieldState, Field "remember_old_capital" FieldUnsaid]) $ Plain (Fixed
-            (ours "Change capital to $STATE$" [("STATE", SlotField "state")])))
+    , ("add_mines", readAs (ReadBlock Nothing [Field "region" FieldRegion, Field "amount" FieldNumber]) $ Plain (BySign (SlotField "amount")
+            (sentence "ADD_MINES_EFFECT" [("NUM", SlotField "amount"), ("REGION", SlotField "region")])
+            (sentence "REMOVE_MINES_EFFECT" [("NUM", SlotField "amount"), ("REGION", SlotField "region")])))
+    , ("set_capital", readAs (ReadBlock (Just "state") [Field "state" FieldState, Field "remember_old_capital" FieldUnsaid]) $
+            effect "EFFECT_SET_CAPITAL" [("STATE", SlotField "state")])
     , ("create_faction_from_template", readAs (ReadBlock (Just "template")
                 [Field "template" FieldScriptName, Field "name" FieldName, Field "icon" FieldUnsaid, Field "color" FieldUnsaid]) $
             Plain (ByKnown (SlotField "name")
@@ -1399,7 +1403,11 @@ gameTextTable = HM.fromList
                 -- the wiki's bold would write as two runs of it end to end.
                 (Fixed (override "EFFECT_DESTROY_SHIPS" [("COUNT", SlotField "count"), ("TYPE", SlotField "type")] Corrected
                     { gameSays = "Destroy $COUNT|H$ $TYPE|H$§Hs§!", weSay = "Destroy $COUNT|H$ §H$TYPE$s§!" }))
-                (Fixed (ours "Destroy all §H$TYPE$s§!" [("TYPE", SlotField "type")]))))
+                -- For every ship of the type the game puts its word for all
+                -- where the number goes.
+                (Fixed ((override "EFFECT_DESTROY_SHIPS" [("TYPE", SlotField "type")] Corrected
+                    { gameSays = "Destroy $COUNT|H$ $TYPE|H$§Hs§!", weSay = "Destroy $COUNT|H$ §H$TYPE$s§!" })
+                    { sParts = [("COUNT", sentence "EFFECT_DESTROY_SHIPS_ALL" [])] }))))
       -- World tension a country has caused, which script gives in points
       -- where the game's format takes a share of one.
     , ("has_added_tension_amount", readAs ReadCompared $ Compare
