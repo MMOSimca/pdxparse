@@ -85,7 +85,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, preStatementText', underLast)
-import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOrScript)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOr, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key
@@ -285,7 +285,11 @@ withLocAtomName msg = withLocAtom' msg (<> "_name")
 -- monadic lookup: a character's name, a wiki link, an organization's name.
 withLookupAtom :: Monad m =>
     (Text -> PPT m Text) -> (Text -> ScriptMessage) -> StatementHandler m
-withLookupAtom look msg [pdx| %_ = ?key |] = msgToPP . msg =<< look key
+withLookupAtom look msg stmt@[pdx| %_ = ?key |] = do
+    -- What the lookup gives fills the game's words where the game-text table
+    -- has an entry for the statement.
+    shown <- look key
+    ownOr stmt (facts [(SlotName, LocText shown)]) (msg shown)
 withLookupAtom _ _ stmt = preStatement stmt
 
 -- | As 'withLookupAtom', for a statement the game-text table words in every

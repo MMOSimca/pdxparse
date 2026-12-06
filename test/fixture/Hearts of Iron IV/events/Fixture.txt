@@ -292,6 +292,12 @@ country_event = {
 		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit_two }
 		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit_two days = 100 }
 		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit add_days = 20 }
+		add_country_leader_role = { character = GER_fixture_general promote_leader = yes country_leader = { ideology = nazism traits = { fixture_trait_old } } }
+		add_country_leader_role = { country_leader = { ideology = nazism } }
+		add_advisor_role = { character = GER_fixture_general advisor = { slot = air_chief } activate = yes }
+		deactivate_advisor = GER_fixture_general
+		swap_ruler_traits = { remove = fixture_trait_old add = fixture_trait_new }
+		swap_country_leader_traits = { remove = fixture_trait_old add = fixture_trait_old }
 		if = {
 			limit = { has_completed_focus = fixture_focus_army }
 			add_manpower = 5000

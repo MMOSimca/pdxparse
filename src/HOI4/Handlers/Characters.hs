@@ -36,7 +36,7 @@ import qualified Doc -- everything
 import MessageTools (italicText, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import SettingsTypes (concatMapM)
+import SettingsTypes (concatMapM, LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
@@ -44,6 +44,8 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
+import HOI4.GameTextTable (Slot (..))
+import HOI4.Handlers.GameText (facts, gameSentence, ownOr)
 import HOI4.Handlers.Core (bareAtom, getbaretraits, relativeClause, msgToPP, plainLine, preStatement, underLast)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..), withBool, tabledLookupAtom, withLocAtom, withLookupAtom)
 import HOI4.Handlers.Politics (partyIconOf)
@@ -130,12 +132,16 @@ addAdvisorRole stmt@[pdx| %_ = @scr |] = do
         case advisor of
             Just advisorj -> do
                 (slotloc, traitmsg) <- parseAdvisor advisorj
-                basemsg <- msgToPP $ MsgAddAdvisorRole nameloc slotloc
-                (if activate
-                then do
-                    hiremsg <- msgToPP MsgAndIsHired
-                    return $ underLast basemsg traitmsg ++ hiremsg
-                else return $ underLast basemsg traitmsg)
+                let values = [ (SlotField "slot", LocText slotloc) ]
+                        ++ [ (SlotField "character", LocText nameloc) | not (T.null nameloc) ]
+                        ++ [ (SlotField "activate", LocText "") | activate ]
+                    own = do
+                        basemsg <- msgToPP $ MsgAddAdvisorRole nameloc slotloc
+                        if activate
+                            then (underLast basemsg traitmsg ++) <$> msgToPP MsgAndIsHired
+                            else return (underLast basemsg traitmsg)
+                tabled <- gameSentence stmt (facts values)
+                maybe own (\said -> return (underLast said traitmsg)) tabled
             _-> preStatement stmt
 addAdvisorRole stmt = preStatement stmt
 
@@ -192,9 +198,12 @@ addLeaderRole stmt@[pdx| %_ = @scr |] = do
         case leader of
             Just leaderj -> do
                 (ideoloc, traitmsg) <- parseLeader leaderj
-                basemsg <- if promoted
-                    then msgToPP $ MsgAddCountryLeaderRolePromoted nameloc ideoloc
-                    else msgToPP $ MsgAddCountryLeaderRole nameloc ideoloc
+                let values = [ (SlotField "ideology", LocWiki ideoloc) ]
+                        ++ [ (SlotField "character", LocText nameloc) | not (T.null nameloc) ]
+                        ++ [ (SlotField "promote_leader", LocText "") | promoted ]
+                basemsg <- ownOr stmt (facts values) $ if promoted
+                    then MsgAddCountryLeaderRolePromoted nameloc ideoloc
+                    else MsgAddCountryLeaderRole nameloc ideoloc
                 return $ underLast basemsg traitmsg
             _-> preStatement stmt
 addLeaderRole stmt = preStatement stmt
@@ -339,9 +348,11 @@ swapLeaderTrait stmt@[pdx| %_ = @scr |] =
             let same = traitaddloc == traitremoveloc
             traitmsg' <- getLeaderTraits (st_add st)
             let traitmsg = [plainLine ("'''" <> traitaddloc <> "'''") traitmsg']
-            baseMsg <- if same
-                then msgToPP MsgModifyCountryLeaderTrait
-                else msgToPP $ MsgReplaceCountryLeaderTrait traitremoveloc
+            let values = [ (SlotField "remove", LocText traitremoveloc), (SlotField "add", LocText traitaddloc) ]
+                    ++ [ (SlotField "same", LocText "") | same ]
+            baseMsg <- ownOr stmt (facts values) $ if same
+                then MsgModifyCountryLeaderTrait
+                else MsgReplaceCountryLeaderTrait traitremoveloc
             return $ underLast baseMsg traitmsg
 swapLeaderTrait stmt = preStatement stmt
 

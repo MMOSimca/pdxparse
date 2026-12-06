@@ -315,6 +315,15 @@
 * Consumer Goods Factories: '''−2.0%'''
 |indent = 1}}
 
+* '''Fixture Generalissimo''' becomes leader for the {{icon|Fascist|1}} party
+:* '''Old Guard'''
+* Becomes a member of the {{icon|Fascist|1}} party
+* '''Fixture Generalissimo''' becomes a Air Chief and is directly hired, with the effect:
+* Remove advisor '''Fixture Generalissimo'''
+* Replace country leader trait '''Old Guard''' with '''New Order'''
+:* '''New Order'''
+* Modify country leader trait '''Old Guard'''
+:* '''Old Guard'''
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:

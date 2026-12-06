@@ -1674,6 +1674,27 @@ gameTextTable = HM.fromList
                 ("EFFECT_SWAP_IDEAS_REPLACE_AND_ADD_DURATION"
                     , "Replace $REMOVE|Y$ with $ADD|Y$ and modify the idea duration by $DAYS_MODIFIED|H$ days (to $DAYS|H$ days).\nEffective change:"
                     , "Replace $REMOVE|Y$ with $ADD|Y$ and modify the idea duration by $DAYS_MODIFIED|H$ days"))))
+      -- Roles given to a character, the character named where script names
+      -- one and otherwise the one the statement stands in, named by the line
+      -- above. What the role grants is written under the line, where the game
+      -- writes it inside.
+    , ("add_country_leader_role", entryFilling ["character", "ideology", "promote_leader"] $ Plain (ByKnown (SlotField "promote_leader")
+            (leaderRole "EFFECT_ADD_COUNTRY_LEADER_ROLE_PROMOTE" "becomes leader for")
+            (leaderRole "EFFECT_ADD_COUNTRY_LEADER_ROLE" "becomes a member of")))
+    , ("add_advisor_role", entryFilling ["character", "slot", "activate"] $ Plain (ByKnown (SlotField "activate")
+            (advisorRole "EFFECT_ADD_ADVISOR_ROLE_APPOINT" "$TYPE$ with the effect:\n$DESC$\nand is directly hired.\n"
+                "$TYPE$ and is directly hired, with the effect:")
+            (advisorRole "EFFECT_ADD_ADVISOR_ROLE" "$TYPE$ with the effect:\n$DESC$\n" "$TYPE$ with the effect:")))
+      -- What the advisor stops granting is not written.
+    , ("deactivate_advisor", entry $ Plain (Fixed (override "EFFECT_DEACTIVATE_ADVISOR" named Corrected
+            { gameSays = "Remove advisor $NAME|H$ losing the effect\n$DESC$\n", weSay = "Remove advisor $NAME|H$" })))
+      -- The game names the leader, who is whoever leads the country the
+      -- statement stands in. What the new trait grants is written under the
+      -- line in full, which is more than the change the game announces. That
+      -- swap_country_leader_traits shares the game's keys with
+      -- swap_ruler_traits is a guess: it has none of its own.
+    , ("swap_ruler_traits", swapTraits)
+    , ("swap_country_leader_traits", swapTraits)
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
@@ -1698,6 +1719,21 @@ gameTextTable = HM.fromList
         swapBinds =
             [ ("REMOVE", SlotField "remove_idea"), ("ADD", SlotField "add_idea")
             , ("DAYS", SlotField "days"), ("DAYS_MODIFIED", SlotField "add_days") ]
+        leaderRole key verb = ByKnown (SlotField "character")
+            (Fixed (sentence key [("NAME", SlotField "character"), ("IDEOLOGY", SlotField "ideology")]))
+            (Fixed (override key [("IDEOLOGY", SlotField "ideology")] Corrected
+                { gameSays = "$NAME|Y$ " <> verb <> " the $IDEOLOGY|Y$ party.", weSay = T.toTitle (T.take 1 verb) <> T.drop 1 verb <> " the $IDEOLOGY|Y$ party" }))
+        advisorRole key gameRest ourRest = ByKnown (SlotField "character")
+            (Fixed (override key [("NAME", SlotField "character"), ("TYPE", SlotField "slot")] Corrected
+                { gameSays = "$NAME|H$ becomes a " <> gameRest, weSay = "$NAME|H$ becomes a " <> ourRest }))
+            (Fixed (override key [("TYPE", SlotField "slot")] Corrected
+                { gameSays = "$NAME|H$ becomes a " <> gameRest, weSay = "Becomes a " <> ourRest }))
+        swapTraits = entryFilling ["remove", "add", "same"] $ Plain (ByKnown (SlotField "same")
+            (Fixed (override "EFFECT_SWAP_RULER_TRAITS_MODIFY" [("REMOVE", SlotField "remove")] Corrected
+                { gameSays = "$LEADER|Y$: Modify trait $REMOVE|Y$ by", weSay = "Modify country leader trait $REMOVE|Y$" }))
+            (Fixed (override "EFFECT_SWAP_RULER_TRAITS_REPLACE" [("REMOVE", SlotField "remove"), ("ADD", SlotField "add")] Corrected
+                { gameSays = "$LEADER|Y$: Replace trait $REMOVE|Y$ with $ADD|Y$\nEffective change:"
+                , weSay = "Replace country leader trait $REMOVE|Y$ with $ADD|Y$" })))
         opinionFields = ["modifier", "value", "target", "years"]
         opinionBinds = [("NAME", SlotField "modifier"), ("TARGET", SlotField "target"), ("TRUST", SlotField "value"), ("YEARS", SlotField "years")]
         opinionOf s = s { sIcons = [("Opinion", "Opinion")] }
