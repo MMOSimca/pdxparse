@@ -12,7 +12,6 @@ module HOI4.Handlers.Industry (
     ,   createEquipmentVariant
     ,   sendEquipment
     ,   addResource
-    ,   modifyBuildingResources
     ,   addEquipment
     ,   hasResourcesRights
     ,   hasResourcesAmount
@@ -39,7 +38,6 @@ import StatementUtils -- everything
 import {-# SOURCE #-} HOI4.Common (ppMany)
 import HOI4.Localization
 import HOI4.Messages -- everything
-import HOI4.Templates
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom)
@@ -206,21 +204,6 @@ addResource stmt@[pdx| %_ = @scr |]
                     (_, Just amountvar) -> return $ MsgAddResourceVar buildicon buildloc amountvar stateloc
                     _ -> return $ preMessage stmt
 addResource stmt = preStatement stmt
-
--------------------------------------------
--- Handler for modify_building_resources --
--------------------------------------------
-foldCompound "modifyBuildingResources" "ModifyBuildingResources" "mbr"
-    []
-    [CompField "building" [t|Text|] Nothing True
-    ,CompField "resource" [t|Text|] Nothing True
-    ,CompField "amount" [t|Double|] Nothing True
-    ]
-    [|  do
-        buildicon <- buildingIcon _building
-        let resourceicon = iconText _resource
-        return $ MsgModifyBuildingResources buildicon resourceicon _amount
-    |]
 
 ------------------------------
 -- Handler for add_equipment_to_stockpile --

@@ -292,6 +292,8 @@ data FieldKind
         -- commas between them.
     | FieldBuilding
         -- ^ A building, as the icon the wiki draws it with.
+    | FieldResource
+        -- ^ A resource, as the icon the wiki draws it with.
     | FieldProvince
         -- ^ A province, by name where it has one and by number where not.
     | FieldCharacter
@@ -1557,6 +1559,14 @@ gameTextTable = HM.fromList
             Plain (ByKnown (SlotField "ratio")
                 (Fixed (sentence "EFFECT_ADD_DECRYPTION_RATIO" [("COUNTRY", SlotField "target"), ("RATIO", SlotField "ratio")]))
                 (Fixed (sentence "EFFECT_ADD_DECRYPTION" [("COUNTRY", SlotField "target"), ("AMOUNT", SlotField "amount")]))))
+      -- The game draws the resource as a frame of a strip of icons, where the
+      -- wiki draws the resource's own icon.
+    , ("modify_building_resources", readAs (ReadBlock Nothing
+                [Field "building" FieldBuilding, Field "resource" FieldResource, Field "amount" FieldNumber]) $
+            Plain (Fixed (override "EFFECT_MODIFY_BUILDING_RESOURCES"
+                [("BUILDING", SlotField "building"), ("AMOUNT", SlotField "amount"), ("RESOURCE", SlotField "resource")] Corrected
+                { gameSays = "Modify $BUILDING|H$ resource output by: $AMOUNT|+=$£resources_strip|$FRAME$."
+                , weSay = "Modify $BUILDING|H$ resource output by: $AMOUNT|+=$ $RESOURCE$" })))
     , ("force_enable_resistance", forced "on")
     , ("force_disable_resistance", forced "off")
     , ("has_license", readAs (ReadBlock Nothing

@@ -689,7 +689,6 @@ handlersSpecialComplex = Tr.fromList
         ,("is_power_balance_in_range"    , powerBalanceRange)
         ,("add_opinion_modifier"         , opinion MsgAddOpinion (\modid what who _years -> MsgAddOpinion modid what who) MsgAddTradeOpinion)
         ,("load_focus_tree"              , loadFocusTree)
-        ,("modify_building_resources"    , modifyBuildingResources)
         ,("naval_strength_comparison"    , navalStrengthComparison)
         ,("release_autonomy"             , setAutonomy MsgReleaseAutonomy)
         ,("remove_opinion_modifier"      , opinion MsgRemoveOpinionMod (\modid what who _years -> MsgRemoveOpinionMod modid what who) MsgRemoveTradeOpinion)
