@@ -453,7 +453,6 @@ data ScriptMessage
     | MsgClampTempVariableVarVar { scriptMessageWhat :: Text, scriptMessageVar :: Text, scriptMessageVar2 :: Text}
     | MsgEquVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgEquVariableVal { scriptMessageVar :: Text, scriptMessageAmt :: Double}
-    | MsgActivateMission { scriptMessageLoc :: Text, scriptMessageKey :: Text }
     | MsgActivateTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
     | MsgRemoveTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
     | MsgAddDaysRemove { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmt :: Double }
@@ -2583,11 +2582,6 @@ instance RenderMessage Script ScriptMessage where
                 , _var
                 , " equal to "
                 , toMessage (plainNumMin _amt)
-                ]
-        MsgActivateMission { scriptMessageLoc = _loc, scriptMessageKey = _key }
-            -> mconcat
-                [ "Activate Mission: "
-                , toMessage (iquotes _loc)
                 ]
         MsgActivateTargetedDecision { scriptMessageWho = _who, scriptMessageLoc = _loc, scriptMessageAtomKey = _key }
             -> mconcat
