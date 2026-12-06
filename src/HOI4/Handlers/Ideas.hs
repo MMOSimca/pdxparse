@@ -110,19 +110,6 @@ handleSwapIdeas stmt@[pdx| %_ = @scr |]
             _ -> preStatement stmt
 handleSwapIdeas stmt = preStatement stmt
 
--- | Write out one idea from what 'handleIdea' found of it: the message, with
--- the idea's effect box under it where it has one. 'Nothing' falls back to the
--- raw statement.
-ppIdeaMsg :: Monad m =>
-    (Text -> Text -> Text -> Text -> ScriptMessage)
-    -> GenericStatement
-    -> Maybe (Text, Text, Text, Text, Maybe Lines)
-    -> PPT m Lines
-ppIdeaMsg _ stmt Nothing = preStatement stmt
-ppIdeaMsg msg _ (Just (category, ideaIcon, ideaKey, idea_loc, meffectbox)) = do
-    idmsg <- msgToPP $ msg category ideaIcon ideaKey idea_loc
-    return $ idmsg ++ fromMaybe [] meffectbox
-
 -- | The unit a timed idea's run is counted in. Script gives it in any of the
 -- three, and each is written out in the unit it was given in rather than turned
 -- into another: a run of months is a run of months to the reader as much as to
