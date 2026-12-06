@@ -26,6 +26,7 @@ module HOI4.Handlers.Politics (
     ,   addResistanceTarget
     ,   addPowerBalanceModifier
     ,   addPowerBalanceValue
+    ,   powerBalanceId
     ) where
 
 import Data.Char (toUpper)
@@ -479,7 +480,12 @@ addPowerBalanceValue stmt@[pdx| %_ = @scr |] = do
     case (tv_what tv, tv_value tv, tv_var tv) of
         (Just what, Just value, _) -> do
             wloc <- getGameL10n what
-            msgToPP $ case msideloc of
+            -- The game words the move by the side it goes towards, with an
+            -- arrow for which way that is, and the share without its sign.
+            let values = [ (SlotField "id", LocText wloc), (SlotField "trend", LocWiki (bopArrow value))
+                         , (SlotField "value", LocNum (abs value)) ]
+                    ++ [ (SlotField "tooltip_side", LocText side) | Just side <- [msideloc] ]
+            ownOr stmt (facts values) $ case msideloc of
                 Just side -> MsgAddPowerBalanceValueSide wloc what side value
                 Nothing -> MsgAddPowerBalanceValue wloc what value
         (Just what, _, Just var) -> do
@@ -487,6 +493,25 @@ addPowerBalanceValue stmt@[pdx| %_ = @scr |] = do
             msgToPP $ MsgAddPowerBalanceValueVar wloc what var
         _ -> preStatement stmt
 addPowerBalanceValue stmt = preStatement stmt
+
+-- | The arrow the wiki draws a balance of power's move with, by which way it
+-- goes: right for a gain, left for a loss.
+bopArrow :: Double -> Text
+bopArrow value
+    | value < 0 = "{{icon|bop left}} "
+    | value > 0 = "{{icon|bop right}} "
+    | otherwise = ""
+
+-- | Handler for @has_power_balance@ and @remove_power_balance@, which name a
+-- balance of power in a block, filling the slot @id@ of the game-text table's
+-- words with its name.
+powerBalanceId :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
+powerBalanceId msg stmt@[pdx| %_ = @scr |] = case scr of
+    [[pdx| id = ?key |]] -> do
+        loc <- getGameL10n key
+        ownOr stmt (facts [(SlotField "id", LocText loc)]) (msg loc)
+    _ -> preStatement stmt
+powerBalanceId _ stmt = preStatement stmt
 
 -- | Handler for an ideology's own name used as a trigger, which compares how
 -- popular the ideology is. The wiki's icon template knows each ideology by its

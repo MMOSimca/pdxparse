@@ -329,6 +329,20 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* '''New Order'''
 * Modify country leader trait '''Old Guard'''
 :* '''Old Guard'''
+* If:
+:* Limited to:
+::* At least '''100''' of '''Infantry Equipment''' stored in stockpile
+::* At least '''50''' of '''Infantry Equipment''' stored in stockpile
+::* At least '''11''' {{icon|steel|1}} in Faction members
+::* Number of '''Faction members''' is at least '''2'''
+::* '''Fixture Balance''' is active
+:* Build a level '''2''' {{icon|railway|1}} from province (10) to province (30)
+:* Add '''100''' {{icon|mastery|1}} to every doctrine
+:* Add '''0.50''' {{icon|mastery|1}} per day for '''30''' days to every doctrine
+:* Add a {{green|+10.00%}} {{icon|mastery|1}} bonus for '''90''' days to every doctrine
+:* '''Fixture Balance''' ends
+:* The '''Fixture Balance''' moves {{icon|bop left}} '''5.0%''' towards the side of '''Old Ways'''
+:* The '''Fixture Balance''' moves {{icon|bop right}} '''10.0%'''
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:

@@ -40,7 +40,7 @@ import HOI4.WikiTables (doctrineFolderIds, doctrineFolders)
 
 import HOI4.GameTextTable (Slot (..))
 import HOI4.Handlers.GameText (facts, ownOr)
-import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink)
+import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink, underLast)
 
 --------------------
 -- add_tech_boost --
@@ -281,7 +281,13 @@ masteryStmt :: forall m. Monad m =>
     -> StatementHandler m
 masteryStmt amtlabel what mkmsg stmt@[pdx| %_ = @scr |] =
     case mkmsg amount days of
-        Just msg -> masteryTargets msg targets
+        Just msg -> do
+            (target, under) <- masteryTargetsText targets
+            let values = [ (SlotField "target", LocWiki target) ]
+                    ++ [ (SlotField amtlabel, LocNum n) | Just n <- [amount] ]
+                    ++ [ (SlotField "days", LocNum n) | Just n <- [days] ]
+            said <- ownOr stmt (facts values) (msg target)
+            return (underLast said under)
         _ -> preStatement stmt
     where
         (amount, days, targets) = foldl' addLine (Nothing, Nothing, []) scr
@@ -335,6 +341,15 @@ masteryTargets msg conds = do
         conditionText "sub_doctrine" link = "Have the " <> link <> " subdoctrine"
         conditionText "track" link = "Are of type " <> link
         conditionText _ link = link
+
+-- | As 'masteryTargets', the part of the tree as words to go into a line, and
+-- the lines that go under it where it takes more than one condition to say.
+masteryTargetsText :: Monad m => [(Text, Text)] -> PPT m (Text, Lines)
+masteryTargetsText conds = do
+    said <- masteryTargets MsgUnprocessed conds
+    return $ case said of
+        [Line (MsgUnprocessed target) under] -> (target, under)
+        _ -> ("every doctrine", [])
 
 -- | How one way of narrowing down where the mastery goes is written out on its
 -- own. A track holds a run of subdoctrines rather than being one thing, so it is

@@ -347,7 +347,7 @@ handlersNumeric = Tr.fromList
 -- | Handlers for numeric statements that compare
 handlersNumericCompare :: Monad m => Trie (StatementHandler m)
 handlersNumericCompare = Tr.fromList
-        [("has_equipment"                    , numericCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
+        [("has_equipment"                    , tabledCompareCompoundLoc "More than" "Less than" MsgHasEquipment MsgHasEquipmentVar)
         ]
 
 -- | Handlers for numeric statements with icons
@@ -541,11 +541,11 @@ handlersCompound = Tr.fromList
 handlersLocRhs :: Monad m => Trie (StatementHandler m)
 handlersLocRhs = Tr.fromList
         [("has_decision"          , tabledLocAndId)
-        ,("has_power_balance"     , withLocAtomCompound MsgHasPowerBalance)
+        ,("has_power_balance"     , powerBalanceId MsgHasPowerBalance)
         ,("is_in_tech_sharing_group" , tabledLocAtom' (<> "_name"))
         ,("remove_from_tech_sharing_group" , tabledLocAtom' (<> "_name"))
         ,("add_to_tech_sharing_group" , tabledLocAtom' (<> "_name"))
-        ,("remove_power_balance"  , withLocAtomCompound MsgRemovePowerBalance)
+        ,("remove_power_balance"  , powerBalanceId MsgRemovePowerBalance)
         -- The rules are localized under their name in capitals, the same way
         -- 'HOI4.Handlers.Politics.setRule' looks them up.
         ,("has_rule"              , tabledLocAtom' T.toUpper)

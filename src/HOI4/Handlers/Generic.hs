@@ -24,6 +24,7 @@ module HOI4.Handlers.Generic (
     ,   numericCompare
     ,   numericCompareCompound
     ,   numericCompareCompoundLoc
+    ,   tabledCompareCompoundLoc
     ,   withFlag
     ,   withBool
     ,   withFlagOrBool
@@ -560,6 +561,31 @@ numericCompareCompoundLoc gt lt msg msgvar stmt@[pdx| %_ = %rhs |] = case rhs of
         comparisons -> concat <$> traverse (numericCompareLoc gt lt msg msgvar) comparisons
     _ -> preStatement stmt
 numericCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
+
+-- | As 'numericCompareCompoundLoc', for a statement the game-text table words:
+-- each comparison is the thing compared, by the localized name its field is
+-- written with, and the number it is compared with, filling the slots @type@
+-- and @amount@.
+tabledCompareCompoundLoc :: Monad m =>
+    Text -> Text ->
+    (Double -> Text -> Text -> ScriptMessage) ->
+    (Text -> Text -> Text -> ScriptMessage)
+        -> StatementHandler m
+tabledCompareCompoundLoc gt lt msg msgvar stmt@[pdx| %_ = %rhs |] = case rhs of
+    CompoundRhs scr -> case snd (extractStmt (matchLhsText "show_current") scr) of
+        [] -> preStatement stmt
+        comparisons -> concat <$> traverse each comparisons
+    _ -> preStatement stmt
+    where
+        each comparison@(Statement (GenericLhs txt []) _ _) = case comparedValue (SlotField "amount") comparison of
+            Just (values, comparing) -> do
+                loc <- getGameL10n txt
+                own <- numericCompareLoc gt lt msg msgvar comparison
+                tabled <- gameSentence stmt (facts ((SlotField "type", LocText loc) : values)) { fcCompare = comparing }
+                return (fromMaybe own tabled)
+            Nothing -> numericCompareLoc gt lt msg msgvar comparison
+        each comparison = numericCompareLoc gt lt msg msgvar comparison
+tabledCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
 
 -- | Handler for a statement referring to a country. Use a flag.
 withFlag :: Monad m =>

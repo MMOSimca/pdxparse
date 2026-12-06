@@ -1695,6 +1695,58 @@ gameTextTable = HM.fromList
       -- swap_ruler_traits is a guess: it has none of its own.
     , ("swap_ruler_traits", swapTraits)
     , ("swap_country_leader_traits", swapTraits)
+      -- Equipment in the stockpile, the field's name being the equipment.
+      -- The game has words for at least and at most.
+    , ("has_equipment", entryFilling ["amount", "type"] $ Counted (SlotField "amount") Nothing Nothing
+            (Just (Fixed (sentence "TRIGGER_AT_LEAST_HAS_EQUIPMENT" [("AMOUNT", SlotField "amount"), ("TYPE", SlotField "type")])))
+            (Just (Fixed (sentence "TRIGGER_AT_MOST_HAS_EQUIPMENT" [("AMOUNT", SlotField "amount"), ("TYPE", SlotField "type")])))
+            Nothing)
+      -- Collections, named by the game's name for each. The game counts a
+      -- size compared with ">" as at least it, and its line gives the size
+      -- now, which a wiki page cannot.
+    , ("has_resources_in_collection", entryFilling ["amount", "resource", "collection"] $ comparedIn $ \(word, _) -> Fixed
+            ((sentence "TRIGGER_HAVE_RESOURCES_IN_COLLECTION"
+                [("AMOUNT", SlotField "amount"), ("RESOURCE", SlotField "resource"), ("COLLECTION", SlotField "collection")])
+                { sParts = [("SIGN", label word)] }))
+    , ("collection_size", entryFilling ["input", "value"] $ comparedIn $ \(word, text) -> Fixed
+            ((override "TRIGGER_COLLECTION_SIZE_INLINE" [("COLLECTION", SlotField "input")] Corrected
+                { gameSays = "Number of $COLLECTION|H$ ($VALUE|H$) is $CONSTRAINT$", weSay = "Number of $COLLECTION|H$ is $CONSTRAINT$ $SIZE|H$" })
+                { sBinds = [("COLLECTION", SlotField "input"), ("SIZE", SlotField "value")]
+                , sParts = [("CONSTRAINT", override word [] Corrected { gameSays = text, weSay = T.toLower text })] }))
+      -- A railway from where it starts to where it ends; one that runs along
+      -- a path, from the first province of it to the last.
+    , ("build_railway", entryFilling ["level", "from", "to"] $ Plain (Fixed
+            ((sentence "EFFECT_BUILD_RAILWAY" [("LEVEL", SlotField "level"), ("FROM", SlotField "from"), ("TO", SlotField "to")])
+                { sIcons = [("railway", "railway")] })))
+      -- Mastery, and which part of the doctrine tree it goes to, which the
+      -- game's words leave out. The game draws mastery with an icon of its
+      -- own, where the wiki draws its icon template.
+    , ("add_mastery", entryFilling ["amount", "days", "target"] $ Plain (Fixed (mastery "ADD_MASTERY_EFFECT"
+            "Add $AMOUNT|H0$ £doctrine_mastery §HMastery§!" "Add $AMOUNT|H0$ §HMastery§! to $TARGET$"
+            [("AMOUNT", SlotField "amount")])))
+    , ("add_daily_mastery", entryFilling ["amount", "days", "target"] $ Plain (Fixed (mastery "ADD_DAILY_MASTERY_EFFECT"
+            "Add $AMOUNT|H2$ £doctrine_mastery §HMastery§! per day for $DAYS|H$ days"
+            "Add $AMOUNT|H2$ §HMastery§! per day for $DAYS|H$ days to $TARGET$"
+            [("AMOUNT", SlotField "amount"), ("DAYS", SlotField "days")])))
+    , ("add_mastery_bonus", entryFilling ["bonus", "days", "target"] $ Plain (Fixed (mastery "ADD_MASTERY_BONUS_EFFECT"
+            "Add a $BONUS|+=%2$ £doctrine_mastery §HMastery§! bonus for $DAYS|H$ days"
+            "Add a $BONUS|+=%2$ §HMastery§! bonus for $DAYS|H$ days to $TARGET$"
+            [("BONUS", SlotField "bonus"), ("DAYS", SlotField "days")])))
+      -- Balances of power. The game names the country they are in, which is
+      -- the one the statement stands in, and works out where a move leaves
+      -- the balance, which only the running game can.
+    , ("has_power_balance", entryFilling ["id"] $ polar
+            (override "TRIGGER_HAS_POWER_BALANCE" [("POWER_BALANCE", SlotField "id")] Corrected
+                { gameSays = "$POWER_BALANCE|Y$ is active in [root.GetName]", weSay = "$POWER_BALANCE|Y$ is active" })
+            (override "TRIGGER_HAS_NOT_POWER_BALANCE" [("POWER_BALANCE", SlotField "id")] Corrected
+                { gameSays = "$POWER_BALANCE|Y$ is not active in [root.GetName]", weSay = "$POWER_BALANCE|Y$ is not active" }))
+    , ("remove_power_balance", entryFilling ["id"] $ Plain (Fixed
+            (override "EFFECT_REMOVE_POWER_BALANCE" [("POWER_BALANCE", SlotField "id")] Corrected
+                { gameSays = "$POWER_BALANCE|Y$ ends in [root.GetName]", weSay = "$POWER_BALANCE|Y$ ends" })))
+    , ("add_power_balance_value", entryFilling ["id", "trend", "value", "tooltip_side"] $ Plain (ByKnown (SlotField "tooltip_side")
+            (Fixed (balanceMoved "The $POWER_BALANCE|Y$ moves $TREND$$PERCENT|%1Y$ towards the side of $SIDE|Y$"
+                [("SIDE", SlotField "tooltip_side")]))
+            (Fixed (balanceMoved "The $POWER_BALANCE|Y$ moves $TREND$$PERCENT|%1Y$" []))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
@@ -1734,6 +1786,12 @@ gameTextTable = HM.fromList
             (Fixed (override "EFFECT_SWAP_RULER_TRAITS_REPLACE" [("REMOVE", SlotField "remove"), ("ADD", SlotField "add")] Corrected
                 { gameSays = "$LEADER|Y$: Replace trait $REMOVE|Y$ with $ADD|Y$\nEffective change:"
                 , weSay = "Replace country leader trait $REMOVE|Y$ with $ADD|Y$" })))
+        mastery key game ours' binds = (override key (binds ++ [("TARGET", SlotField "target")]) Corrected { gameSays = game, weSay = ours' })
+            { sIcons = [("Mastery", "mastery")] }
+        balanceMoved ours' binds = override "EFFECT_ADD_POWER_BALANCE_VALUE"
+            ([("POWER_BALANCE", SlotField "id"), ("TREND", SlotField "trend"), ("PERCENT", SlotField "value")] ++ binds) Corrected
+            { gameSays = "The $POWER_BALANCE|Y$ moves $TREND$$PERCENT|%1Y$ towards the side of $SIDE|Y$ (result: $PREDICTED_VALUE|%1Y$ on the side of $PREDICTED_SIDE|Y$)"
+            , weSay = ours' }
         opinionFields = ["modifier", "value", "target", "years"]
         opinionBinds = [("NAME", SlotField "modifier"), ("TARGET", SlotField "target"), ("TRUST", SlotField "value"), ("YEARS", SlotField "years")]
         opinionOf s = s { sIcons = [("Opinion", "Opinion")] }

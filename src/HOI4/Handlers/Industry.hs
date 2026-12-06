@@ -45,7 +45,7 @@ import HOI4.Templates
 import HOI4.Types -- everything
 
 import HOI4.GameTextTable (Slot (..))
-import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
 import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom, underLast)
 import HOI4.Handlers.Generic (numericCompare)
 
@@ -105,7 +105,16 @@ hasResourcesInCollection stmt@[pdx| %_ = @scr |] =
         ResourceCheck (Just res) (Just (comp, amt)) qualifier (Just coll) -> do
             let collkey = fromMaybe coll (T.stripPrefix "collection:" coll)
             collloc <- getGameL10n ("COLLECTION_" <> T.toUpper collkey)
-            msgToPP $ MsgHasResourcesInCollection qualifier comp amt (iconText res) collloc
+            -- The game's words say nothing of where the resources come from.
+            let comparing = case comp of
+                    "at least" -> Just AtLeast
+                    "less than" -> Just Less
+                    _ -> Nothing
+                values = [ (SlotField "amount", LocNum amt), (SlotField "resource", LocWiki (iconText res)), (SlotField "collection", LocText collloc) ]
+                msg = MsgHasResourcesInCollection qualifier comp amt (iconText res) collloc
+            if T.null qualifier && isJust comparing
+                then ownOr stmt (facts values) { fcCompare = comparing } msg
+                else msgToPP msg
         _ -> preStatement stmt
 hasResourcesInCollection stmt = preStatement stmt
 

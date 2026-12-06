@@ -328,18 +328,25 @@ railwayPathText path = do
 
 buildRailway  :: forall m. Monad m => StatementHandler m
 buildRailway stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_br =<< parseRailway "build_railway" scr
+    = pp_br =<< parseRailway "build_railway" scr
     where
+        -- The game names where the railway starts and where it ends. A path
+        -- runs through the provinces script lists, from the first to the last.
         pp_br br = case rail_path br of
-            Just path -> MsgBuildRailwayPath (rail_level br) <$> railwayPathText path
+            Just path@(_:_) -> do
+                from <- getProvinceLoc (round (head path))
+                to <- getProvinceLoc (round (last path))
+                said (ends br from to) . MsgBuildRailwayPath (rail_level br) =<< railwayPathText path
             _ -> case (rail_start_state br, rail_target_state br,
                        rail_start_province br, rail_target_province br) of
-                    (Just start, Just end, _,_) -> return $ MsgBuildRailway (rail_level br) start end
-                    (_,_, Just start, Just end) ->
-                        MsgBuildRailwayProv (rail_level br)
-                            <$> getProvinceLoc (round start)
-                            <*> getProvinceLoc (round end)
-                    _ -> return $ preMessage stmt
+                    (Just start, Just end, _,_) -> said (ends br start end) (MsgBuildRailway (rail_level br) start end)
+                    (_,_, Just start, Just end) -> do
+                        from <- getProvinceLoc (round start)
+                        to <- getProvinceLoc (round end)
+                        said (ends br from to) (MsgBuildRailwayProv (rail_level br) from to)
+                    _ -> preStatement stmt
+        ends br from to = [ (SlotField "level", LocNum (rail_level br)), (SlotField "from", LocWiki from), (SlotField "to", LocWiki to) ]
+        said values = ownOr stmt (facts values)
 buildRailway stmt = preStatement stmt
 
 canBuildRailway  :: forall m. Monad m => StatementHandler m

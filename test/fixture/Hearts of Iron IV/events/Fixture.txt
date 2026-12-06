@@ -299,6 +299,22 @@ country_event = {
 		swap_ruler_traits = { remove = fixture_trait_old add = fixture_trait_new }
 		swap_country_leader_traits = { remove = fixture_trait_old add = fixture_trait_old }
 		if = {
+			limit = {
+				has_equipment = { infantry_equipment > 99 }
+				NOT = { has_equipment = { infantry_equipment < 50 } }
+				has_resources_in_collection = { collection = collection:faction_members resource = steel amount > 10 }
+				collection_size = { input = collection:faction_members value > 2 }
+				has_power_balance = { id = fixture_bop }
+			}
+			build_railway = { level = 2 path = { 10 20 30 } }
+			add_mastery = { amount = 100 }
+			add_daily_mastery = { amount = 0.5 days = 30 }
+			add_mastery_bonus = { bonus = 0.1 days = 90 }
+			remove_power_balance = { id = fixture_bop }
+			add_power_balance_value = { id = fixture_bop value = -0.05 tooltip_side = fixture_bop_left }
+			add_power_balance_value = { id = fixture_bop value = 0.1 }
+		}
+		if = {
 			limit = { has_completed_focus = fixture_focus_army }
 			add_manpower = 5000
 		}

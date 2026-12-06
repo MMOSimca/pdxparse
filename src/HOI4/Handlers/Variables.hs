@@ -35,6 +35,8 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
+import HOI4.GameTextTable (Slot (..))
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
 import HOI4.Handlers.Core (headed, msgToPP, preMessage, preStatement)
 
 ------------------------------
@@ -377,9 +379,13 @@ collectionSize stmt@[pdx| %_ = @scr |] = do
             let collkey = fromMaybe inp (T.stripPrefix "collection:" inp)
             getGameL10n ("COLLECTION_" <> T.toUpper collkey)
         _ -> return "The collection"
+    -- The game counts a size compared with @>@ as at least that size, and
+    -- with @<@ as at most, as its documentation warns.
+    let tabled comparing num msg = ownOr stmt
+            (facts [ (SlotField "input", LocText whatloc), (SlotField "value", LocNum num) ]) { fcCompare = Just comparing } msg
     case mvalue of
-        Just [pdx| %_ > !num |] -> msgToPP $ MsgCollectionSize "" whatloc "more than" num
-        Just [pdx| %_ < !num |] -> msgToPP $ MsgCollectionSize "" whatloc "less than" num
+        Just [pdx| %_ > !num |] -> tabled AtLeast num $ MsgCollectionSize "" whatloc "at least" num
+        Just [pdx| %_ < !num |] -> tabled AtMost num $ MsgCollectionSize "" whatloc "at most" num
         Just [pdx| %_ = !num |] -> msgToPP $ MsgCollectionSize "" whatloc "exactly" num
         Just [pdx| %_ > $var |] -> msgToPP $ MsgCollectionSizeVar "" whatloc "more than" var
         Just [pdx| %_ < $var |] -> msgToPP $ MsgCollectionSizeVar "" whatloc "less than" var
