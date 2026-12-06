@@ -778,7 +778,7 @@ handlersSpecialComplex = Tr.fromList
         ,("remove_decision_on_cooldown"  , locandid MsgRemoveDecisionOnCooldown)
         ,("activate_mission"             , locandid MsgActivateMission)
         ,("remove_mission"               , tabledLocAndId)
-        ,("has_active_mission"           , locandid MsgHasActiveMission)
+        ,("has_active_mission"           , tabledLocAndId)
         ,("activate_targeted_decision"   , textAtomKey "target" "decision" MsgActivateTargetedDecision flagMaybeText)
         ,("remove_targeted_decision"     , textAtomKey "target" "decision" MsgRemoveTargetedDecision flagMaybeText)
         ,("unlock_decision_tooltip"      , unlockDecisionTooltip)

@@ -764,6 +764,7 @@ gameTextTable = HM.fromList
     , ("activate_decision", entry $ effect "EFFECT_ACTIVATE_DECISION" named)
     , ("remove_decision", entry $ effect "EFFECT_REMOVE_DECISION" named)
     , ("remove_mission", entry $ effect "EFFECT_REMOVE_MISSION" named)
+    , ("has_active_mission", entry $ namedBy "MISSION" "TRIGGER_HAS_ACTIVE_MISSION" "TRIGGER_HAS_NOT_ACTIVE_MISSION")
     , ("complete_special_project", entry $ effect "EFFECT_COMPLETE_SPECIAL_PROJECT" [("PROJECT", SlotName)])
       -- The game names the faction where it can, which a wiki page cannot.
     , ("add_faction_initiative", readAs ReadNumber $ effect "ADD_FACTION_INITIATIVE_EFFECT_NO_FACTION" [("AMOUNT", SlotNumber)])

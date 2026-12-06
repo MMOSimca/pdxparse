@@ -454,7 +454,6 @@ data ScriptMessage
     | MsgEquVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgEquVariableVal { scriptMessageVar :: Text, scriptMessageAmt :: Double}
     | MsgActivateMission { scriptMessageLoc :: Text, scriptMessageKey :: Text }
-    | MsgHasActiveMission { scriptMessageLoc :: Text, scriptMessageKey :: Text }
     | MsgActivateTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
     | MsgRemoveTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
     | MsgAddDaysRemove { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmt :: Double }
@@ -2589,11 +2588,6 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Activate Mission: "
                 , toMessage (iquotes _loc)
-                ]
-        MsgHasActiveMission { scriptMessageLoc = _loc, scriptMessageKey = _key }
-            -> mconcat
-                [ toMessage (iquotes _loc)
-                , " mission is active"
                 ]
         MsgActivateTargetedDecision { scriptMessageWho = _who, scriptMessageLoc = _loc, scriptMessageAtomKey = _key }
             -> mconcat
