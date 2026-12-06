@@ -51,7 +51,7 @@ import QQ (pdx)
 import MessageTools (iquotes, typewriterText)
 import SettingsTypes -- everything
 import HOI4.Handlers -- everything
-import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), TraitSort (..), Wording (Compare, Counted), deniable, gameTextTable)
+import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), TraitSort (..), Wording (Compare, Counted), deniable, gameTextTable, readsOwnWay)
 import HOI4.Localization (buildingIcon, flagText, iconText, isTag, getStateLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
                          , advisorName, mioName, getEventTitle, eventLink)
@@ -268,6 +268,7 @@ readerHandler reader = case reader of
     ReadIdea -> Just tabledIdeas
     ReadBlock bare fields -> Just (tabledBlock blockLookups bare fields)
     ReadHandler -> Nothing
+    ReadHandlerFilling _ -> Nothing
 
 -- | What a block of fields is read with that the handlers for characters know
 -- how to look up.
@@ -290,7 +291,7 @@ checkHandlerTables = do
         has name = Tr.member (TE.encodeUtf8 name) own
     mapM_ warnM $
         [ MissingEntry "handler tables (HOI4.Common), for an entry of gameTextTable read ReadHandler" name
-        | (name, e) <- HM.toList gameTextTable, ReadHandler <- [gtReader e], not (has name) ]
+        | (name, e) <- HM.toList gameTextTable, readsOwnWay (gtReader e), not (has name) ]
         ++ [ StaleEntry "handler tables (HOI4.Common): gameTextTable already says how to read" name
            | (name, e) <- HM.toList gameTextTable, Just _ <- [readerHandler (gtReader e) :: Maybe (StatementHandler m)], has name ]
 

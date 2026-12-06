@@ -71,7 +71,7 @@ opinion :: Monad m =>
         -> (Text -> Text -> Text -> ScriptMessage)
         -> StatementHandler m
 opinion msgIndef msgDur msgTrade stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_add_opinion (foldl' addLine newAddOpinion scr)
+    = pp_add_opinion (foldl' addLine newAddOpinion scr)
     where
         addLine :: AddOpinion -> GenericStatement -> AddOpinion
         addLine op [pdx| target        = $tag         |] = op { op_who = Just (Left tag) }
@@ -90,12 +90,19 @@ opinion msgIndef msgDur msgTrade stmt@[pdx| %_ = @scr |]
                 omods <- getOpinionModifiers
                 let isTrade = maybe False (fromMaybe False . omodTrade)
                                     (HM.lookup modifier omods)
+                -- The game's words name the modifier and give its value, both
+                -- of which the wiki's opinion template writes.
+                let values whomflag =
+                        [ (SlotField "modifier", LocWiki ("{{opinion|" <> modifier <> "|0}}"))
+                        , (SlotField "value", LocWiki ("{{opinion|" <> modifier <> "|1}}"))
+                        , (SlotField "target", LocWiki whomflag) ]
+                        ++ [ (SlotField "years", LocNum years) | Just years <- [op_years op] ]
                 case (mwhomflag, op_years op) of
-                    (Just whomflag, _) | isTrade -> return $ msgTrade modifier mod_loc whomflag
-                    (Just whomflag, Nothing) -> return $ msgIndef modifier mod_loc whomflag
-                    (Just whomflag, Just years) -> return $ msgDur modifier mod_loc whomflag years
-                    _ -> return (preMessage stmt)
-            _ -> warn (BadValue "opinion" stmt) $ return (preMessage stmt)
+                    (Just whomflag, _) | isTrade -> msgToPP $ msgTrade modifier mod_loc whomflag
+                    (Just whomflag, Nothing) -> ownOr stmt (facts (values whomflag)) (msgIndef modifier mod_loc whomflag)
+                    (Just whomflag, Just years) -> ownOr stmt (facts (values whomflag)) (msgDur modifier mod_loc whomflag years)
+                    _ -> preStatement stmt
+            _ -> warn (BadValue "opinion" stmt) $ preStatement stmt
 opinion _ _ _ stmt = preStatement stmt
 
 data HasOpinion = HasOpinion

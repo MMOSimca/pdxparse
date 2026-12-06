@@ -232,6 +232,15 @@ country_event = {
 				level = 1
 				instant_build = yes
 			}
+			add_building_construction = {
+				type = arms_factory
+				level = 2
+			}
+			add_building_construction = {
+				type = infrastructure
+				level = 1
+				province = { all_provinces = yes limit_to_border = yes }
+			}
 			set_demilitarized_zone = no
 			add_compliance = 15
 			set_resistance = 0
@@ -248,6 +257,9 @@ country_event = {
 			remove_from_tech_sharing_group = fixture_group
 			event_option_tooltip = fixture.2.a
 			add_opinion_modifier = { target = GER modifier = fixture_opinion }
+			add_opinion_modifier = { target = GER modifier = fixture_opinion years = 2 }
+			reverse_add_opinion_modifier = { target = GER modifier = fixture_opinion }
+			remove_opinion_modifier = { target = GER modifier = fixture_opinion }
 		}
 		custom_effect_tooltip = fixture_custom_tt
 	}

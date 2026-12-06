@@ -32,6 +32,8 @@ module HOI4.GameTextTable (
     ,   statIcons
     ,   sentence
     ,   entry
+    ,   entryFilling
+    ,   readsOwnWay
     ,   readAs
     ,   pickSentences
     ,   wordingSentences
@@ -257,6 +259,12 @@ data Reader
         -- ^ Read by a handler of its own, named for the statement in the
         -- handler table in "HOI4.Common", because reading it takes something
         -- only code can say.
+    | ReadHandlerFilling [Text]
+        -- ^ As 'ReadHandler', for a handler that works out values no slot of
+        -- its own stands for -- a province list, an opinion modifier's value,
+        -- the time an idea lasts -- and hands each over as the 'SlotField' of
+        -- the name given here, which its wording fills in. The startup check
+        -- holds the wording to these names as it holds a block's to its fields.
 
 -- | One field of a statement written as a block.
 data Field = Field
@@ -1544,9 +1552,45 @@ gameTextTable = HM.fromList
                 (Just (ByKnown (SlotField "from")
                     (Fixed (sentence "TRIGGER_HAS_NOT_LICENSE_FROM" [("EQUIPMENT", SlotField "equipment.type"), ("COUNTRY", SlotField "from")]))
                     (Fixed (ours "Does ''not'' have a license for ''$NAME$''" [("NAME", SlotField "equipment.type")])))))
+      -- Statements read by handlers of their own, which work out what fills
+      -- the game's words: a list of provinces, an opinion modifier's value,
+      -- how long an idea lasts.
+      --
+      -- A building put up in provinces the script names. The game says only
+      -- "in a province in the state", where our words say which (a guess that
+      -- the game uses these keys for every choice of province, never checked
+      -- in the game).
+    , ("add_building_construction", entryFilling ["level", "type", "provinces", "instant"] $
+            Plain (ByKnown (SlotField "instant")
+                (construction "EFFECT_ADD_BUILDING_CONSTRUCTION_INSTANT" "Add")
+                (construction "EFFECT_ADD_BUILDING_CONSTRUCTION" "Start construction of")))
+      -- Opinion modifiers, named and valued by the wiki's opinion template.
+      -- How many years one lasts the game's words do not say. A modifier
+      -- that moves trade, not opinion, the handler words its own way.
+    , ("add_opinion_modifier", entryFilling opinionFields $ Plain (ByKnown (SlotField "years")
+            (Fixed (opinionOf (override "EFFECT_ADD_OPINION" opinionBinds Corrected
+                { gameSays = "Gains $NAME|H$ (Opinion of @$TAG$$TARGET|Y$ $TRUST$.)"
+                , weSay = "Gains $NAME|H$ for $YEARS$ years (Opinion of @$TAG$$TARGET|Y$ $TRUST$.)" })))
+            (Fixed (opinionOf (sentence "EFFECT_ADD_OPINION" (take 3 opinionBinds))))))
+    , ("reverse_add_opinion_modifier", entryFilling opinionFields $ Plain (ByKnown (SlotField "years")
+            (Fixed (opinionOf (override "EFFECT_REVERSE_ADD_OPINION" opinionBinds Corrected
+                { gameSays = "@$TAG$$TARGET|UY$ gains $NAME|H$ (Opinion of them changed by $TRUST$.)"
+                , weSay = "@$TAG$$TARGET|UY$ gains $NAME|H$ for $YEARS$ years (Opinion of them changed by $TRUST$.)" })))
+            (Fixed (opinionOf (sentence "EFFECT_REVERSE_ADD_OPINION" (take 3 opinionBinds))))))
+    , ("remove_opinion_modifier", entryFilling opinionFields $
+            Plain (Fixed (opinionOf (sentence "EFFECT_REMOVE_OPINION" (take 3 opinionBinds)))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        opinionFields = ["modifier", "value", "target", "years"]
+        opinionBinds = [("NAME", SlotField "modifier"), ("TARGET", SlotField "target"), ("TRUST", SlotField "value"), ("YEARS", SlotField "years")]
+        opinionOf s = s { sIcons = [("Opinion", "Opinion")] }
+        construction key verb = ByKnown (SlotField "provinces")
+            (Fixed (override (key <> "_PROVINCE") (built ++ [("PROVINCES", SlotField "provinces")]) Corrected
+                { gameSays = verb <> " $NUMBER|+$ $BUILDING|Y$ in a province in the state."
+                , weSay = verb <> " $NUMBER|+$ $BUILDING|Y$$PROVINCES$" }))
+            (Fixed (sentence key built))
+            where built = [("NUMBER", SlotField "level"), ("BUILDING", SlotField "type")]
         forced way = readAs (ReadBlock Nothing [Field "occupier" FieldCountry, unsaid "occupied", unsaid "clear"]) $
             Plain (ByKnown (SlotField "occupier")
                 (Fixed (ours ("Resistance is forced " <> way <> " in the state while it is occupied by $COUNTRY$") [("COUNTRY", SlotField "occupier")]))
@@ -1763,6 +1807,18 @@ readAs reader wording = GameTextEntry reader wording Nothing
 -- | An entry for a statement that has a handler of its own in "HOI4.Common".
 entry :: Wording -> GameTextEntry
 entry = readAs ReadHandler
+
+-- | An entry for a statement that has a handler of its own in "HOI4.Common",
+-- which fills the named slots of its wording.
+entryFilling :: [Text] -> Wording -> GameTextEntry
+entryFilling = readAs . ReadHandlerFilling
+
+-- | Whether an entry leaves its reading to a handler of its own in
+-- "HOI4.Common".
+readsOwnWay :: Reader -> Bool
+readsOwnWay ReadHandler = True
+readsOwnWay (ReadHandlerFilling _) = True
+readsOwnWay _ = False
 
 -- | Every sentence a pick can come to.
 pickSentences :: Pick -> [Sentence]

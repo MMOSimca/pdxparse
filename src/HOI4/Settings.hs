@@ -376,6 +376,7 @@ checkGameText ideas advisors = do
         -- entry to read that field.
         let fields = case gtReader e of
                 ReadBlock mbare fs -> (fieldSlots fs, mbare)
+                ReadHandlerFilling names -> (names, Nothing)
                 _ -> ([], Nothing)
             wanted = [ name | s <- wordingSentences (gtWording e), (_, SlotField name) <- allBinds s ]
                 ++ maybe [] return (snd fields)

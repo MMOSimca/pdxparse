@@ -35,6 +35,7 @@ import MessageTools (iquotes, typewriterText, colourPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import StatementUtils -- everything
+import SettingsTypes (LocArg (..))
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
 import HOI4.Localization
@@ -42,6 +43,8 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
+import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Handlers.Generic (numericCompare, parseVV, ValueValue (..))
 
 -- | Handler for a building's own name used as a trigger, which compares how many
@@ -184,20 +187,28 @@ parseBuildStmt what = foldl' addLine (BuildStmt "" Nothing Nothing False newProv
         addLine b [pdx| level < !num |] = b { bld_prov = (bld_prov b) { ps_level_comp = "lower than", ps_level = Just num } }
         addLine b stmt = warn (UnknownSection (T.pack what) stmt) b
 
+-- | Handler for @add_building_construction@, which the game-text table words.
+-- The game says only "in a province in the state" of a building put in a
+-- province, where script says which provinces; our words for them stand in
+-- that place.
 addBuildingConstruction :: forall m. Monad m => StatementHandler m
-addBuildingConstruction stmt@[pdx| %_ = @scr |] = msgToPP =<< do
+addBuildingConstruction stmt@[pdx| %_ = @scr |] = do
     let b = parseBuildStmt "add_building_construction" scr
     buildicon <- buildingIcon (bld_type b)
     prov <- ppProvSel (bld_prov b)
     buildloc <- getGameL10n (bld_type b)
-    return $ case (bld_level b, bld_levelvar b) of
-        (Just val, _) -> MsgAddBuildingConstruction (bld_instant b) buildicon buildloc val prov
-        (_, Just var) -> MsgAddBuildingConstructionVar (bld_instant b) buildicon buildloc var prov
-        -- Script may leave out how many levels to build, in which case
-        -- the game builds the one. A @level@ written with a comparison
-        -- rather than an @=@ is not that number: it is a condition on
-        -- what is already standing there, and has gone into 'prov'.
-        _ -> MsgAddBuildingConstruction (bld_instant b) buildicon buildloc 1 prov
+    let -- Script may leave out how many levels to build, in which case the
+        -- game builds the one. A @level@ written with a comparison rather
+        -- than an @=@ is not that number: it is a condition on what is
+        -- already standing there, and has gone into 'prov'.
+        (level, msg) = case (bld_level b, bld_levelvar b) of
+            (Just val, _) -> (LocNum val, MsgAddBuildingConstruction (bld_instant b) buildicon buildloc val prov)
+            (_, Just var) -> (LocWiki (typewriterText var), MsgAddBuildingConstructionVar (bld_instant b) buildicon buildloc var prov)
+            _ -> (LocNum 1, MsgAddBuildingConstruction (bld_instant b) buildicon buildloc 1 prov)
+        values = [ (SlotField "level", level), (SlotField "type", LocWiki buildicon) ]
+            ++ [ (SlotField "provinces", LocWiki prov) | not (T.null prov) ]
+            ++ [ (SlotField "instant", LocText "") | bld_instant b ]
+    ownOr stmt (facts values) msg
 addBuildingConstruction stmt = warn (UnknownSection "add_building_construction" stmt) $ preStatement stmt
 
 setBuildingLevel :: forall m. Monad m => StatementHandler m

@@ -210,6 +210,8 @@
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
+:* Start construction of {{green|2}} {{icon|mic|1}}
+:* Start construction of {{green|1}} {{icon|infrastructure|1}}, on all provinces, on a border province
 :* Will no longer be a demilitarized zone
 :* Compliance: {{green|+15.0%}}
 :* Set Resistance: '''0%'''
@@ -228,6 +230,9 @@
 ::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
 ::* Activate decision: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
 :* Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
+:* Gains {{opinion|fixture_opinion|0}} for 2 years ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
+:* {{flag|German Reich}} gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of them changed by {{opinion|fixture_opinion|1}}.)
+:* Loses {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
 * The bridge will stand for a century.
 | trigger = always
 | aichance = 
