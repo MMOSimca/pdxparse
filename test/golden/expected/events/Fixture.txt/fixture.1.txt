@@ -273,6 +273,48 @@
 :* Already '''50%''' built
 * Send '''500''' of '''Infantry Equipment''' to {{flag|France}}. Old ones go first
 * Send '''100''' of '''Infantry Equipment''' to {{flag|France}}
+* Gains [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' for '''90 days'''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* Gains [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' for '''6 months'''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* Decrease duration of [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' by '''30 days'''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* Replace [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' with [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
+{{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
+|modifiers=
+* Political Power Gain: {{red|−10.0%}}
+* Construction Speed: {{red|−5.00%}}
+|indent = 1}}
+
+* Replace [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' with [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”'' and set a duration of '''100''' days for new idea
+{{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
+|modifiers=
+* Political Power Gain: {{red|−10.0%}}
+* Construction Speed: {{red|−5.00%}}
+|indent = 1}}
+
+* Modify the duration of [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' by '''20''' days and modify the idea
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:

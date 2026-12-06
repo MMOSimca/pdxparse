@@ -1636,6 +1636,44 @@ gameTextTable = HM.fromList
             [ ("old", Fixed (sentence "EFFECT_SEND_EQUIPMENT_OLD" sent))
             , ("new", Fixed (sentence "EFFECT_SEND_EQUIPMENT_NEW" sent)) ]
             (Fixed (sentence "EFFECT_SEND_EQUIPMENT_NO_SORT" sent))))
+      -- Ideas held for a time. The game writes what an idea grants inside
+      -- its line, and here that is written under it; it gives the date a
+      -- run ends on, which script does not.
+    , ("add_timed_idea", entryFilling ["idea", "time", "shortened"] $ Plain (Fixed (override "EFFECT_ADD_TIMED_IDEA"
+            [("IDEA", SlotField "idea"), ("TIME_DESC", SlotField "time")] Corrected
+            { gameSays = "Gains '$IDEA|H$' which grants ($DESC$) for $TIME_DESC$.\n", weSay = "Gains $IDEA|H$ for $TIME_DESC|H$" })))
+    , ("modify_timed_idea", entryFilling ["idea", "time", "shortened"] $ Plain (ByKnown (SlotField "shortened")
+            (Fixed (override "EFFECT_MODIFY_TIMED_IDEA_DECREASE" [("IDEA", SlotField "idea"), ("TIME_DESC", SlotField "time")] Corrected
+                { gameSays = "Decrease duration of '$IDEA|H$' until $DATE$ (§H-§!$TIME_DESC$).\n"
+                , weSay = "Decrease duration of $IDEA|H$ by $TIME_DESC|H$" }))
+            (Fixed (override "EFFECT_MODIFY_TIMED_IDEA_INCREASE" [("IDEA", SlotField "idea"), ("TIME_DESC", SlotField "time")] Corrected
+                { gameSays = "Increase duration of '$IDEA|H$' until $DATE$ (§H+§!$TIME_DESC$).\n"
+                , weSay = "Increase duration of $IDEA|H$ by $TIME_DESC|H$" }))))
+      -- One idea swapped for another, or for a version of itself. What the
+      -- new one grants is written under the line in full, which is more than
+      -- the change the game's "Effective change" and "modify it by" announce;
+      -- and the length a run comes to the game works out as it goes.
+    , ("swap_ideas", entryFilling ["remove_idea", "add_idea", "same", "days", "add_days", "clear_days"] $ Plain (ByKnown (SlotField "same")
+            (swapped
+                ("EFFECT_SWAP_IDEAS_MODIFY", "Modify $REMOVE|Y$ by", "Modify $REMOVE|Y$")
+                ("EFFECT_SWAP_IDEAS_MODIFY_AND_SET_DURATION", "Set a duration of $DAYS|H$ days for $REMOVE|Y$ and modify it by"
+                    , "Set a duration of $DAYS|H$ days for $REMOVE|Y$ and modify it")
+                ("EFFECT_SWAP_IDEAS_MODIFY_AND_REMOVE_DURATION", "Remove the duration of $REMOVE|Y$ and modify it by"
+                    , "Remove the duration of $REMOVE|Y$ and modify it")
+                ("EFFECT_SWAP_IDEAS_MODIFY_AND_ADD_DURATION"
+                    , "Modify the duration of $REMOVE|Y$ by $DAYS_MODIFIED|H$ days (to $DAYS|H$ days) and modify the idea by"
+                    , "Modify the duration of $REMOVE|Y$ by $DAYS_MODIFIED|H$ days and modify the idea"))
+            (swapped
+                ("EFFECT_SWAP_IDEAS_REPLACE", "Replace $REMOVE|Y$ with $ADD|Y$\nEffective change:", "Replace $REMOVE|Y$ with $ADD|Y$")
+                ("EFFECT_SWAP_IDEAS_REPLACE_AND_SET_DURATION"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and set a duration of $DAYS|H$ days for new idea.\nEffective change:"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and set a duration of $DAYS|H$ days for new idea")
+                ("EFFECT_SWAP_IDEAS_REPLACE_AND_CLEAR_DURATION"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and remove its duration.\nEffective change:"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and remove its duration")
+                ("EFFECT_SWAP_IDEAS_REPLACE_AND_ADD_DURATION"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and modify the idea duration by $DAYS_MODIFIED|H$ days (to $DAYS|H$ days).\nEffective change:"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and modify the idea duration by $DAYS_MODIFIED|H$ days"))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
@@ -1649,6 +1687,17 @@ gameTextTable = HM.fromList
             | way == ("added to" :: Text) = sentence key binds
             | otherwise = override key binds Corrected
                 { gameSays = opening <> "added to the national stockpile.", weSay = opening <> way <> " the national stockpile." }
+        -- A swap of ideas: plain, with a run set, with its run taken off, and
+        -- with its run made longer or shorter.
+        swapped plain setDays clearDays addDays =
+            ByKnown (SlotField "days") (swapLine setDays)
+                (ByKnown (SlotField "clear_days") (swapLine clearDays)
+                    (ByKnown (SlotField "add_days") (swapLine addDays) (swapLine plain)))
+        swapLine (key, game, ours') = Fixed (override key (filter (namedIn ours') swapBinds) Corrected { gameSays = game, weSay = ours' })
+        namedIn text (placeholder, _) = ("$" <> placeholder <> "|") `T.isInfixOf` text
+        swapBinds =
+            [ ("REMOVE", SlotField "remove_idea"), ("ADD", SlotField "add_idea")
+            , ("DAYS", SlotField "days"), ("DAYS_MODIFIED", SlotField "add_days") ]
         opinionFields = ["modifier", "value", "target", "years"]
         opinionBinds = [("NAME", SlotField "modifier"), ("TARGET", SlotField "target"), ("TRUST", SlotField "value"), ("YEARS", SlotField "years")]
         opinionOf s = s { sIcons = [("Opinion", "Opinion")] }

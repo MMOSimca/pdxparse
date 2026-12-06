@@ -286,6 +286,12 @@ country_event = {
 		add_equipment_production = { equipment = { type = infantry_equipment creator = FRA version_name = "Fixture Rifle" } requested_factories = 2 progress = 0.5 }
 		send_equipment = { equipment = infantry_equipment amount = 500 target = FRA old_prioritised = yes }
 		send_equipment = { type = infantry_equipment amount = 100 target = FRA }
+		add_timed_idea = { idea = fixture_spirit days = 90 }
+		add_timed_idea = { idea = fixture_spirit months = 6 }
+		modify_timed_idea = { idea = fixture_spirit days = -30 }
+		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit_two }
+		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit_two days = 100 }
+		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit add_days = 20 }
 		if = {
 			limit = { has_completed_focus = fixture_focus_army }
 			add_manpower = 5000

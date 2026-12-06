@@ -24,9 +24,10 @@ import Control.Applicative ((<|>))
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (typewriterText)
+import MessageTools (formatDays, formatMonths, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
+import StatementUtils (matchLhsText)
 import SettingsTypes (concatMapM, LocArg (..))
 import HOI4.GameL10n (getGameInterfaceNamed, getGameInterfaceIfPresent)
 
@@ -37,7 +38,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainLine, preStatement, thisContext)
-import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOrScript)
+import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOr, ownOrScript)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..))
 import HOI4.Handlers.Industry (mioTooltip)
 import HOI4.Handlers.Characters (getLeaderTraits)
@@ -73,32 +74,38 @@ amountTakenIdeas stmt = preStatement stmt
 handleSwapIdeas :: forall m. Monad m =>
         StatementHandler m
 handleSwapIdeas stmt@[pdx| %_ = @scr |]
-    = pp_si (parseTA "add_idea" "remove_idea" scr)
+    = pp_si (parseTA "add_idea" "remove_idea" ideaFields)
     where
+        -- How long the new idea is held for, which is no idea to swap.
+        (durations, ideaFields) = span' isDuration scr
+        span' p xs = (filter p xs, filter (not . p) xs)
+        isDuration s = matchLhsText "days" s || matchLhsText "add_days" s
+        durationValues = concat
+            [ case s of
+                [pdx| days = !n |] | n <= (0 :: Double) -> [(SlotField "clear_days", LocText "")]
+                                   | otherwise -> [(SlotField "days", LocNum n)]
+                [pdx| add_days = !n |] -> [(SlotField "add_days", LocNum (n :: Double))]
+                _ -> []
+            | s <- durations ]
         pp_si :: TextAtom -> PPT m Lines
         pp_si ta = case (ta_what ta, ta_atom ta) of
             (Just what, Just atom) -> do
                 add_loc <- handleIdeaWithEffects True what
                 remove_loc <- handleIdea False atom
                 case (add_loc, remove_loc) of
-                    (Just (addcategory, addideaIcon, addideaKey, addidea_loc, Just addeffectbox),
-                     Just (category, ideaIcon, ideaKey, idea_loc, _)) ->
-                        if addidea_loc == idea_loc then do
-                                idmsg <- msgToPP $ MsgModifyIdea category ideaIcon ideaKey idea_loc
-                                                    addcategory addideaIcon addideaKey addidea_loc
-                                return $ idmsg ++ addeffectbox
-                        else do
-                            idmsg <- msgToPP $ MsgReplaceIdea category ideaIcon ideaKey idea_loc
-                                                addcategory addideaIcon addideaKey addidea_loc
-                            return $ idmsg ++ addeffectbox
-                    (Just (addcategory, addideaIcon, addideaKey, addidea_loc, Nothing),
-                     Just (category, ideaIcon, ideaKey, idea_loc, _)) ->
-                        if addidea_loc == idea_loc then
-                            msgToPP $ MsgModifyIdea category ideaIcon ideaKey idea_loc
-                                addcategory addideaIcon addideaKey addidea_loc
-                        else
-                            msgToPP $ MsgReplaceIdea category ideaIcon ideaKey idea_loc
-                                addcategory addideaIcon addideaKey addidea_loc
+                    (Just (addcategory, addideaIcon, addideaKey, addidea_loc, maddeffectbox),
+                     Just (category, ideaIcon, ideaKey, idea_loc, _)) -> do
+                        let same = addidea_loc == idea_loc
+                            values = [ (SlotField "remove_idea", LocWiki (namedIdea ideaIcon ideaKey idea_loc))
+                                     , (SlotField "add_idea", LocWiki (namedIdea addideaIcon addideaKey addidea_loc)) ]
+                                ++ [ (SlotField "same", LocText "") | same ]
+                                ++ durationValues
+                            msg | same = MsgModifyIdea category ideaIcon ideaKey idea_loc
+                                            addcategory addideaIcon addideaKey addidea_loc
+                                | otherwise = MsgReplaceIdea category ideaIcon ideaKey idea_loc
+                                            addcategory addideaIcon addideaKey addidea_loc
+                        idmsg <- ownOr stmt (facts values) msg
+                        return $ idmsg ++ fromMaybe [] maddeffectbox
                     _ -> preStatement stmt
             _ -> preStatement stmt
 handleSwapIdeas stmt = preStatement stmt
@@ -140,7 +147,9 @@ data TimedIdea = TimedIdea
 newTI :: TimedIdea
 newTI = TimedIdea Nothing Nothing Nothing InDays
 
--- | Handler for @add_timed_idea@ and @modify_timed_idea@.
+-- | Handler for @add_timed_idea@ and @modify_timed_idea@, which the game-text
+-- table words: the idea, and the time it is held for or the time it is held
+-- for longer or shorter, in the unit script gives it in.
 handleTimedIdeas :: forall m. Monad m =>
         (Text -> Text -> Text -> Text -> Double -> ScriptMessage) -- ^ Message constructor for a run of days
         -> (Text -> Text -> Text -> Text -> Double -> ScriptMessage) -- ^ Message constructor for a run of months
@@ -148,7 +157,13 @@ handleTimedIdeas :: forall m. Monad m =>
         -> StatementHandler m
 handleTimedIdeas msgdays msgmonths msgvar stmt@[pdx| %_ = @scr |]
     = case (ti_idea ti, mrun) of
-        (Just what, Just msg) -> ppIdeaMsg msg stmt =<< handleIdea True what
+        (Just what, Just msg) -> do
+            mfound <- handleIdea True what
+            case mfound of
+                Nothing -> preStatement stmt
+                Just (category, shown, key, loc, meffectbox) -> do
+                    line <- ownOr stmt (facts (values shown key loc)) (msg category shown key loc)
+                    return (line ++ fromMaybe [] meffectbox)
         _ -> preStatement stmt
     where
         ti = foldl' addLine newTI scr
@@ -171,6 +186,18 @@ handleTimedIdeas msgdays msgmonths msgvar stmt@[pdx| %_ = @scr |]
                 InYears -> \c i k l -> msgmonths c i k l (n * 12)
             (_, Just var) -> Just (\c i k l -> msgvar c i k l var (unitName (ti_unit ti)))
             _ -> Nothing
+        -- The time, without its sign: one taken off is said in words of its
+        -- own.
+        timeDesc = case (ti_length ti, ti_lengthvar ti) of
+            (Just n, _) -> Just $ LocText $ case ti_unit ti of
+                InDays -> formatDays (abs n)
+                InMonths -> formatMonths (abs n)
+                InYears -> formatMonths (abs n * 12)
+            (_, Just var) -> Just (LocWiki (typewriterText var <> " " <> unitName (ti_unit ti)))
+            _ -> Nothing
+        values shown key loc = [ (SlotField "idea", LocWiki (namedIdea shown key loc)) ]
+            ++ [ (SlotField "time", t) | Just t <- [timeDesc] ]
+            ++ [ (SlotField "shortened", LocText "") | Just n <- [ti_length ti], n < 0 ]
 handleTimedIdeas _ _ _ stmt = preStatement stmt
 
 handleIdeas :: forall m. Monad m =>
