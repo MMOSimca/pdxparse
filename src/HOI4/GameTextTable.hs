@@ -1593,6 +1593,22 @@ gameTextTable = HM.fromList
     , ("add_doctrine_cost_reduction", entryFilling ["uses", "uses_prefix", "cost_reduction", "list"] $
             effect "EFFECT_ADD_DOCTRINE_COST_REDUCTION"
                 [("USES", SlotField "uses_prefix"), ("REDUCTION", SlotField "cost_reduction"), ("LIST", SlotField "list")])
+      -- A heading with a line under it for each thing set. The game's line
+      -- for how often elections are held says "years" of what script gives in
+      -- months; ours gives the time it comes to.
+    , ("set_politics", entryFilling ["ruling_party", "elections_allowed", "election_frequency"] $
+            Listed (Fixed (sentence "EFFECT_SET_POLITICS" []))
+                [ (SlotField "ruling_party", Fixed (sentence "EFFECT_SET_POLITICS_RULING_PARTY" [("PARTY", SlotField "ruling_party")]))
+                , (SlotField "elections_allowed", ByWord (SlotField "elections_allowed")
+                    [ ("yes", Fixed (sentence "EFFECT_SET_POLITICS_ELECTIONS" []))
+                    , ("no", Fixed (sentence "EFFECT_SET_POLITICS_NO_ELECTIONS" [])) ]
+                    (Fixed (sentence "EFFECT_SET_POLITICS_ELECTIONS" [])))
+                , (SlotField "election_frequency", Fixed (override "EFFECT_SET_POLITICS_ELECTION_FREQUENCY" [("MONTHS", SlotField "election_frequency")] Corrected
+                    { gameSays = "Elections will take place every $MONTHS|H$ years.", weSay = "Elections will take place every $MONTHS|H$" })) ])
+      -- Headings, with the handler's own lines under them for whatever
+      -- script names: each party, each rule.
+    , ("set_popularities", entry $ Header (Fixed (sentence "EFFECT_SET_POPULARITIES" [])))
+    , ("set_rule", entry $ Header (Fixed (sentence "EFFECT_SET_RULE" [])))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])

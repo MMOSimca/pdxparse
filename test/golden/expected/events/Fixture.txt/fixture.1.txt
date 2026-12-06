@@ -253,6 +253,14 @@
 * '''1x''' {{green|1.0}} years of ahead of time penalty reduction for: [[Infantry Weapons]]
 * Reduce ahead of time penalty by {{green|0.5}} years and give a {{green|100%}} research bonus. Valid for the next '''1''' researches of these technologies: [[Infantry Weapons]]
 * '''1x''' {{green|50%}} Doctrine Cost reduction for: [[Land doctrine|Land Doctrine]]
+* Politics will change:
+:* {{icon|Fascist|1}} becomes the ruling party
+:* Public elections will not be held
+:* Elections will take place every '''4 years'''
+* Party Popularities will change:
+:* {{icon|Fascism|1}}: '''60%'''
+:* {{icon|Democratic|1}}: '''40%'''
+* Set the rule(s): {{icon|yes}} Can not declare war
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:
