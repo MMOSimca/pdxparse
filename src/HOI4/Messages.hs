@@ -580,8 +580,6 @@ data ScriptMessage
     | MsgAddToTempArray {scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgCreateDynamicCountry {scriptMessageWhom :: Text}
     | MsgAddToArray {scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
-    | MsgAddContestedOwner {scriptMessageWho :: Text, scriptMessageWhat :: Text}
-    | MsgAddContestedOwnerState {scriptMessageWhat :: Text}
     | MsgCreateShip {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
     | MsgAddEquipmentSubsidy {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentSubsidyVar {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
@@ -3506,18 +3504,6 @@ instance RenderMessage Script ScriptMessage where
                 , ifThenElseT (T.null _var2) "the current scope" (typewriterText _var2)
                 , " to the array "
                 , typewriterText _var1
-                ]
-        MsgAddContestedOwner {scriptMessageWho = _who, scriptMessageWhat = _what}
-            -> mconcat
-                [ _what
-                , ifThenElseT (T.null _what) "Becomes" " becomes"
-                , ifThenElseT (T.null _who) " a contested state" " a contested state of "
-                , _who
-                ]
-        MsgAddContestedOwnerState {scriptMessageWhat = _what}
-            -> mconcat
-                [ _what
-                , " becomes a contested state"
                 ]
         MsgCreateShip {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWhat2 = _what2, scriptMessageName = _name, scriptMessageWho = _who}
             -> mconcat

@@ -22,7 +22,7 @@ module HOI4.Handlers.Politics (
     ,   setPopularities
     ,   powerBalanceRange
     ,   compareAutonomyState
-    ,   addContestedOwner
+    ,   tabledContestedOwner
     ,   addResistanceTarget
     ,   addPowerBalanceModifier
     ,   addPowerBalanceValue
@@ -56,7 +56,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (iconTerm)
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
-import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), textValue, TextValue (..), withFlag, withState)
+import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), tabledFlag, tabledState, textValue, TextValue (..))
 import HOI4.Handlers.Modifiers (modifierMSG)
 
 -- | The game keeps two words for every ideology: the one its party and the
@@ -393,15 +393,16 @@ compareAutonomyState stmt = case stmt of
             loc <- getGameL10n lvl
             msgToPP (MsgCompareAutonomyState comp loc)
 
-------------------------------------
--- Handler for add_contested_owner --
-------------------------------------
--- | Handler for @add_contested_owner@, which puts a second claimant on a state.
--- It is written from either side, so the one name it takes is a country in a
--- state scope and a state in a country scope.
-addContestedOwner :: Monad m => StatementHandler m
-addContestedOwner stmt@[pdx| %_ = !(_ :: Double) |] = withState MsgAddContestedOwnerState stmt
-addContestedOwner stmt = withFlag MsgAddContestedOwner stmt
+-------------------------------------
+-- Handler for the contested owners --
+-------------------------------------
+-- | Handler for @add_contested_owner@ and the statements that go with it, which
+-- put a second claimant on a state, take one off or ask after one, in the words
+-- of the game-text table. Each is written from either side, so the one name it
+-- takes is a country in a state scope and a state in a country scope.
+tabledContestedOwner :: Monad m => StatementHandler m
+tabledContestedOwner stmt@[pdx| %_ = !(_ :: Double) |] = tabledState stmt
+tabledContestedOwner stmt = tabledFlag stmt
 
 -------------------------------------
 -- Handler for add_resistance_target --

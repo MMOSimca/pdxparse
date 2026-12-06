@@ -1109,6 +1109,22 @@ gameTextTable = HM.fromList
     , ("remove_ideas_with_trait", readAs ReadName $ Plain
             (standsIn SlotScopeCountry "COUNTRY" "EFFECT_REMOVE_IDEAS_WITH_TRAIT" [("TRAIT", SlotName)]
                 "Remove all $TRAIT$ ideas from $COUNTRY$." "Remove all $TRAIT$ ideas"))
+      -- A contested state and a country contesting it, which the game names
+      -- in brackets the engine fills. The statement stands in one of the two
+      -- and names the other.
+    , ("add_contested_owner", entry $ Plain (contested "EFFECT_ADD_CONTESTED_OWNER"
+            "[State.GetName] becomes a contested state of [Country.GetNameWithFlag]"
+            "$STATE$ becomes a contested state of $COUNTRY$" "Becomes a contested state of $COUNTRY$" "$STATE$ becomes a contested state"))
+    , ("remove_contested_owner", entry $ Plain (contested "EFFECT_REMOVE_CONTESTED_OWNER"
+            "[State.GetName] is no longer a contested state of [Country.GetNameWithFlag]"
+            "$STATE$ is no longer a contested state of $COUNTRY$" "Is no longer a contested state of $COUNTRY$" "$STATE$ is no longer a contested state"))
+    , ("has_contested_owner", entry $ Polar
+            (Just (contested "TRIGGER_IS_CONTESTED_OWNER"
+                "[Country.GetNameWithFlag] is contested owner of [State.GetName]"
+                "$COUNTRY$ is contested owner of $STATE$" "$COUNTRY$ is contested owner" "Is contested owner of $STATE$"))
+            (Just (contested "TRIGGER_IS_NOT_CONTESTED_OWNER"
+                "[Country.GetNameWithFlag] is not contested owner of [State.GetName]"
+                "$COUNTRY$ is not contested owner of $STATE$" "$COUNTRY$ is not contested owner" "Is not contested owner of $STATE$")))
       -- A sharing group's name is looked up by a handler in "HOI4.Common",
       -- under its key with @_name@ after it.
     , ("add_to_tech_sharing_group", entry $ Plain
@@ -1658,6 +1674,18 @@ gameTextTable = HM.fromList
         standsIn slot placeholder key binds gameText unnamed = ByKnown slot
             (Fixed (sentence key ((placeholder, slot) : binds)))
             (Fixed (override key binds Corrected { gameSays = gameText, weSay = unnamed }))
+        -- A line of the game's naming a state and a country contesting it,
+        -- written with our words in place of its brackets: the country or the
+        -- state the statement names, and with it the one it stands in wherever
+        -- one is known to stand there.
+        contested key gameText both noState noCountry = ByKnown SlotCountry
+            (ByKnown SlotScopeState
+                (Fixed (override key [("STATE", SlotScopeState), ("COUNTRY", SlotCountry)] (ourWords both)))
+                (Fixed (override key [("COUNTRY", SlotCountry)] (ourWords noState))))
+            (ByKnown SlotScopeCountry
+                (Fixed (override key [("STATE", SlotState), ("COUNTRY", SlotScopeCountry)] (ourWords both)))
+                (Fixed (override key [("STATE", SlotState)] (ourWords noCountry))))
+            where ourWords text = Corrected { gameSays = gameText, weSay = text }
         -- The wiki draws a war goal as its icon.
         warGoal s = s { sIcons = [("war goal", "war goal")] }
         -- A sentence of our own, with no key of the game's behind it.
