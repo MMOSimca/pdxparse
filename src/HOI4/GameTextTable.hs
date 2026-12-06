@@ -1127,6 +1127,18 @@ gameTextTable = HM.fromList
             (Just (contested "TRIGGER_IS_NOT_CONTESTED_OWNER"
                 "[Country.GetNameWithFlag] is not contested owner of [State.GetName]"
                 "$COUNTRY$ is not contested owner of $STATE$" "$COUNTRY$ is not contested owner" "Is not contested owner of $STATE$")))
+      -- A relation modifier, one of the static modifiers, which holds between
+      -- two countries. The game puts what it grants after the line, where here
+      -- that is written under it.
+    , ("add_relation_modifier", entry $ Plain (Fixed (override "EFFECT_ADD_RELATION_MODIFIER" relation Corrected
+            { gameSays = "Gains $NAME|H$ when dealing with $TARGET|H$ - ($DESC$)"
+            , weSay = "Gains $NAME|H$ when dealing with $TARGET|H$" })))
+    , ("remove_relation_modifier", entry $ Plain (Fixed (override "EFFECT_REMOVE_RELATION_MODIFIER" relation Corrected
+            { gameSays = "Removes $NAME|H$ when dealing with $TARGET|H$ - $DESC$"
+            , weSay = "Removes $NAME|H$ when dealing with $TARGET|H$" })))
+    , ("has_relation_modifier", entry $ polar
+            (sentence "TRIGGER_HAS_RELATION_MODIFIER" [("MODIFIER", SlotName), ("COUNTRY", SlotCountry)])
+            (sentence "TRIGGER_HAS_NOT_RELATION_MODIFIER" [("MODIFIER", SlotName), ("COUNTRY", SlotCountry)]))
       -- A sharing group's name is looked up by a handler in "HOI4.Common",
       -- under its key with @_name@ after it.
     , ("add_to_tech_sharing_group", entry $ Plain
@@ -1696,6 +1708,7 @@ gameTextTable = HM.fromList
                 (Fixed (override key [("STATE", SlotState), ("COUNTRY", SlotScopeCountry)] (ourWords both)))
                 (Fixed (override key [("STATE", SlotState)] (ourWords noCountry))))
             where ourWords text = Corrected { gameSays = gameText, weSay = text }
+        relation = [("NAME", SlotName), ("TARGET", SlotCountry)]
         -- The wiki draws a war goal as its icon.
         warGoal s = s { sIcons = [("war goal", "war goal")] }
         -- A sentence of our own, with no key of the game's behind it.

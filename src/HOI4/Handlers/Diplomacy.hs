@@ -39,8 +39,8 @@ import HOI4.Messages -- everything
 import HOI4.Templates
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, tooltipText)
-import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, tooltipText, underLast)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr, ownOrScript)
 import HOI4.Handlers.Modifiers (modifierMSG)
 import HOI4.Handlers.Tooltips (locKeyText)
 
@@ -276,14 +276,14 @@ foldCompound "diplomaticRelation" "DiplomaticRelation" "dr"
 -- Handler for the relation modifiers  --
 -----------------------------------------
 
--- | Handler for @add_relation_modifier@ and the two statements that go with it.
--- An opinion modifier is only a number moving two countries towards or away from
--- each other; a relation modifier is one of the static modifiers, and what it
--- grants holds for as long as the relation between the two does, so that is
--- written out under it.
+-- | Handler for @add_relation_modifier@ and the two statements that go with it,
+-- in the words of the game-text table. An opinion modifier is only a number
+-- moving two countries towards or away from each other; a relation modifier is
+-- one of the static modifiers, and what it grants holds for as long as the
+-- relation between the two does, so that is written out under it.
 relationModifier :: forall m. Monad m =>
-    (Text -> Text -> ScriptMessage) -> Bool -> StatementHandler m
-relationModifier msg witheffects stmt@[pdx| %_ = @scr |] =
+    Bool -> StatementHandler m
+relationModifier witheffects stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, Nothing) scr of
         (Just ewhom, Just modid) -> do
             mwhomflag <- eflag (Just HOI4Country) ewhom
@@ -297,7 +297,8 @@ relationModifier msg witheffects stmt@[pdx| %_ = @scr |] =
                         then fold <$> traverse (modifierMSG False "") (modEffects mod)
                         else return []
                     let locName = maybe (typewriterText modid) (Doc.doc2text . iquotes) (modLocName mod)
-                    return [Line (msg locName whomflag) effect]
+                    said <- ownOrScript stmt (facts [(SlotName, LocWiki locName), (SlotCountry, LocWiki whomflag)]) Nothing
+                    return (underLast said effect)
                 Nothing -> trace ("relation modifier not found: " ++ T.unpack modid) $ preStatement stmt
         _ -> warn (BadValue "relation modifier" stmt) $ preStatement stmt
     where
@@ -305,7 +306,7 @@ relationModifier msg witheffects stmt@[pdx| %_ = @scr |] =
         addLine (whom, modid) [pdx| target = $vartag:$var |] = (Just (Right (vartag, var)), modid)
         addLine (whom, modid) [pdx| modifier = ?label |] = (whom, Just label)
         addLine acc stmt = warn (UnknownSection "relation modifier" stmt) acc
-relationModifier _ _ stmt = preStatement stmt
+relationModifier _ stmt = preStatement stmt
 
 ----------------------------------------
 -- Handler for add_relation_rule_override --

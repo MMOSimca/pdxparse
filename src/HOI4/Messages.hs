@@ -333,7 +333,6 @@ data ScriptMessage
     | MsgCreateUnit {scriptMessageWho :: Text, scriptMessageWhat :: Text}
     | MsgHasDynamicMod {scriptMessageModid :: Text}
     | MsgHasDynamicModFlag {scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageModid :: Text}
-    | MsgAddRelationModifier {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgAddMastery {scriptMessageAmt :: Double, scriptMessageWhat :: Text}
     | MsgAddDailyMastery {scriptMessageAmt :: Double, scriptMessageDays :: Double, scriptMessageWhat :: Text}
     | MsgAddMasteryBonus {scriptMessageAmt :: Double, scriptMessageDays :: Double, scriptMessageWhat :: Text}
@@ -344,8 +343,6 @@ data ScriptMessage
     | MsgActivateAdvisor {scriptMessageWho :: Text}
     | MsgDeactivateAdvisor {scriptMessageWho :: Text}
     | MsgSetCanBeFiredInAdvisorRole {scriptMessageWho :: Text, scriptMessageWhat :: Text, scriptMessageYn :: Bool}
-    | MsgRemoveRelationModifier {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
-    | MsgHasRelationModifier {scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgAmountTakenIdeas {scriptMessageComp :: Text, scriptMessageAmt :: Double, scriptMessageWhat :: Text}
     | MsgHasResourcesInCountry {scriptMessageWhat :: Text, scriptMessageComp :: Text, scriptMessageAmt :: Double, scriptMessageIcon :: Text}
     | MsgHasPowerBalance {scriptMessageWhat :: Text}
@@ -1661,30 +1658,6 @@ instance RenderMessage Script ScriptMessage where
                 , toMessage (ifThenElseT _yn "" " ''not''")
                 , " be dismissed"
                 , ifThenElseT (T.null _what) " from their advisor post" (" from the " <> _what <> " post")
-                ]
-        -- A relation modifier is not an opinion modifier: rather than moving a
-        -- number between the two countries, it is one of the static modifiers,
-        -- and it grants what it says for as long as the relation holds.
-        MsgAddRelationModifier {scriptMessageWhat = _what, scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Gets the relation modifier "
-                , _what
-                , " with "
-                , _whom
-                ]
-        MsgRemoveRelationModifier {scriptMessageWhat = _what, scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Loses the relation modifier "
-                , _what
-                , " with "
-                , _whom
-                ]
-        MsgHasRelationModifier {scriptMessageWhat = _what, scriptMessageWhom = _whom}
-            -> mconcat
-                [ "Has the relation modifier "
-                , _what
-                , " with "
-                , _whom
                 ]
         MsgHasResourcesInCountry {scriptMessageWhat = _what, scriptMessageComp = _comp, scriptMessageAmt = _amt, scriptMessageIcon = _icon}
             -> mconcat
