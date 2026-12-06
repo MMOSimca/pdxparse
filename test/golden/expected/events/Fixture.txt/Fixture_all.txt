@@ -32,7 +32,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Is not a puppet
 * Opinion of {{flag|France}} at least '''25'''
 * Historical Focus is '''on'''
-* The game is not running in debug mode
+* Game is not in debug mode
 * Does not have a border war with {{flag|France}}<!-- FRA -->
 * Current Occupation Law is '''Fixture Rule'''
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
@@ -51,7 +51,12 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Has been at war with {{flag|France}}<!-- FRA --> for at most '''3''' months
 * Is on the same continent as {{state|2}}
 * Holds more than '''50%''' of the faction's influence
-* Has suffered at most '''100''' thousand casualties in its wars
+* Has suffered at most '''100''' thousand casualties in the current wars
+* Has suffered more than '''50''' thousand casualties in the current wars
+* Is lend-leasing to {{flag|France}}<!-- FRA -->
+* Is ''not'' lend-leasing to {{flag|German Reich}}<!-- GER -->
+* Has unlocked '''Faction Military Operations''' in their faction
+* Does not have '''Faction Research''' unlocked in their faction
 * Is a scientist of more than level '''0''' in ''Fixture Rule''
 * Estimated army strength ratio of '''150%''' or more compared to {{flag|France}}<!-- FRA -->
 * Estimated army strength ratio of '''80%''' or less compared to {{flag|France}}<!-- FRA -->
@@ -166,7 +171,9 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * {{state|1}}: Remove {{red|1}} {{icon|building slot|1}}
 * Gain '''3''' experience
 * Disband the faction
-* Leave faction
+* Leaves faction
+* Unlock '''Faction Military Operations''' for your Faction
+* Lock '''Faction Research''' for your Faction
 * Retire '''Fixture Rule'''
 * Add {{green|+5%}} '''Faction Influence''' for our country in our faction
 * Special project '''Fixture Rule''': Add '''10.00%''' progress to special project '''Fixture Rule'''
@@ -204,7 +211,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Save the country that scores highest by <tt>fixture_<wbr>scorer</tt> in the variable <tt>highest_scored_country</tt>
 * Add '''150''' mines to Region9
 * Moves capital to {{state|2}}
-* Create the faction '''Fixture Rule''' from the template <tt>fixture_<wbr>template</tt>
+* Create Faction: '''Fixture Rule'''
 * Create the faction from the template <tt>fixture_<wbr>template</tt>
 * Clear variable <tt>fixture_<wbr>counter</tt>
 * Joins '''fixture_group_name''' research sharing group
