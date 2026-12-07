@@ -850,6 +850,7 @@ data HOI4DecisionIcon
 data HOI4Decision = HOI4Decision
     {   dec_name :: Text -- ^ Decision ID
     ,   dec_name_loc :: Text -- ^ Localized decision name
+    ,   dec_name_key :: Text -- ^ The key its name is written under: its ID, unless it gives another with @name@
     ,   dec_desc :: Maybe Text -- ^ Descriptive text (shown on hover)
     ,   dec_icon :: Maybe HOI4DecisionIcon -- ^ Icon for the decision
     ,   dec_allowed :: Maybe GenericScript -- ^ Conditions that allow the player/AI to

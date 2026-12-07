@@ -290,6 +290,8 @@
 :* {{flag|German Reich}} gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of them changed by {{opinion|fixture_opinion|1}}.)
 :* Loses {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
 * The bridge will stand for a century.
+* Unlocks Decision: '''{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}'''
+* Activates Mission: ''“{{DecisionLink|fixture_decisions|fixture_dredge_mission|Dredge the Channel}}”''
 | trigger = always
 | aichance = 
 * Base weight: 10

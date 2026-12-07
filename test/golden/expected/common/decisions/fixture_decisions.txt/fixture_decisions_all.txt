@@ -74,4 +74,23 @@ The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option '
 * Stability: {{red|−5.00%}}
 }}
 <section end=fixture_drain_marsh/>
+
+<section begin=fixture_dredge_mission/>
+{{Decision
+| version = fixture
+| collapse = no
+| decision_id = fixture_dredge_mission
+| decision_name = Dredge the Channel
+| decision_text = Keep the channel open.
+| days_mission_timeout = 30
+| visible =
+<!-- activation -->* Always false
+| available = 
+* Always true
+| activated_by = 
+The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option ''“Send the engineers.”''
+| timeout_effect = 
+* Gain Base {{icon|Stability|1}}: {{green|+1.00%}}
+}}
+<section end=fixture_dredge_mission/>
 {{End box wrapper}}

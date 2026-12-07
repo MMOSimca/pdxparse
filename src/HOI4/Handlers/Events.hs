@@ -263,7 +263,7 @@ decisionName key = do
     mthis <- getThisIdent
     withRootIdent mthis $
         withFromIdent (decTargetIdent =<< HM.lookup key decs) $
-            getGameL10n key
+            getGameL10n (maybe key dec_name_key (HM.lookup key decs))
 
 -------------------------------------
 -- Handler for national focus costs --

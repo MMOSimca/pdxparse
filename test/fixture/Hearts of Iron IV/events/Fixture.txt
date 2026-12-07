@@ -312,6 +312,8 @@ country_event = {
 			remove_opinion_modifier = { target = GER modifier = fixture_opinion }
 		}
 		custom_effect_tooltip = fixture_custom_tt
+		custom_effect_tooltip = fixture_unlock_tt
+		activate_mission = fixture_dredge_mission
 	}
 	option = {
 		name = fixture.1.b

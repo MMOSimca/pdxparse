@@ -45,4 +45,12 @@ fixture_decisions = {
 			FRA = { add_opinion_modifier = { target = ROOT modifier = fixture_opinion } }
 		}
 	}
+	fixture_dredge_mission = {
+		name = fixture_dredge
+		icon = generic_industry
+		days_mission_timeout = 30
+		activation = { always = no }
+		available = { always = yes }
+		timeout_effect = { add_stability = 0.01 }
+	}
 }

@@ -167,7 +167,7 @@ ppdecisioncat decc = setCurrentFile (decc_path decc) $ withCategoryIdents decc $
 -- | Empty decision. Starts off Nothing/empty everywhere, except id and name
 -- (which should get filled in immediately).
 newDecision :: HOI4Decision
-newDecision = HOI4Decision undefined undefined Nothing Nothing Nothing Nothing Nothing Nothing False Nothing Nothing False Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing False Nothing False Nothing Nothing False Nothing Nothing Nothing Nothing undefined undefined
+newDecision = HOI4Decision undefined undefined undefined Nothing Nothing Nothing Nothing Nothing Nothing False Nothing Nothing False Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing False Nothing False Nothing Nothing False Nothing Nothing Nothing Nothing undefined undefined
 
 -- | Take the decisions scripts from game data and parse them into decision
 -- data structures.
@@ -202,6 +202,7 @@ parseHOI4Decision vars stmt@[pdx| $decName = %rhs |] category = case rhs of
             foldM (decisionAddSection vars)
                   (Just (newDecision { dec_name = decName
                               , dec_name_loc = decName_loc
+                              , dec_name_key = decName
                               , dec_desc = decDesc
                               , dec_path = sourcePath </> T.unpack category -- so decision are divided into maps for the cateogry, should I loc or not?
                               , dec_cat = category}))
@@ -223,6 +224,14 @@ decisionAddSection _ dec [pdx| desc = %rhs |] = case rhs of
         return $ (\d -> d { dec_desc = maybe (dec_desc d) Just mloc }) <$> dec
     -- compound desc (text with triggers); keep the default localization
     _ -> return dec
+-- A decision can be named by a key other than its ID, and several decisions
+-- often share one such name. The name and the description are then that key's;
+-- the ID stays the decision's own, since it is what script calls it by.
+decisionAddSection _ dec [pdx| name = $key |] = do
+    name <- wikifyLocColours <$> getGameL10n key
+    mdesc <- getGameL10nIfPresent (key <> "_desc")
+    return $ (\d -> d { dec_name_loc = name, dec_name_key = key
+                      , dec_desc = maybe (dec_desc d) Just mdesc }) <$> dec
 decisionAddSection vars dec stmt
     = return $ (`decisionAddSection'` stmt) <$> dec
     where -- the QQ pdx patternmatching takes to long to compile with this many patterns so using case of here
@@ -370,10 +379,8 @@ decisionAddSection vars dec stmt
                 -- no is the default, so I don't think this is ever used
                 GenericRhs "no" [] -> dec { dec_cancel_if_not_visible = False }
                 _ -> warn (BadValue "decision cancel_if_not_visible" stmt) dec
-            "name" -> case rhs of -- is used over the localized id
-                GenericRhs txt _ -> dec {dec_name = txt}
-                -- literal display name (e.g. the DEBUG balance-of-power decisions);
-                -- keep dec_name as the id since it's used as the output filename
+            "name" -> case rhs of
+                -- literal display name (e.g. the DEBUG balance-of-power decisions)
                 StringRhs txt -> dec {dec_name_loc = txt}
                 _ -> warn (BadValue "decision name" stmt) dec
             "ai_hint_pp_cost" -> dec
@@ -555,7 +562,7 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
     activation_pp'd <- decNoArg dec_activation ppScript "<!-- activation -->"
     modifier_pp'd <- setIsInEffect True (decNoArg dec_modifier ppStatement "")
     targetedModifier_pp'd <- setIsInEffect True (decNoArg dec_targeted_modifier ppScript "")
-    name_loc <- wikifyLocColours <$> getGameL10n name
+    name_loc <- maybe (dec_name_loc dec) wikifyLocColours <$> getGameL10nIfPresent (dec_name_key dec)
     icon_pp'd <- case dec_icon dec of
         Just (HOI4DecisionIconSimple txt) -> do
             let icond = if not $ "GFX_decision_" `T.isPrefixOf` txt then "GFX_decision_" <> txt else txt

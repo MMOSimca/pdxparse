@@ -389,3 +389,6 @@ l_english:
  EFFECT_MODIFY_BUILDING_RESOURCES:0 "Modify $BUILDING|H$ resource output by: $AMOUNT|+=$£resources_strip|$FRAME$."
  EFFECT_PROMOTE_CHARACTER:0 "$NAME$ becomes country leader"
  EFFECT_CREATE_OPERATIVE_LEADER:0 "$NAME|H$ becomes an Operative.\n"
+ fixture_unlock_tt:0 "Unlocks Decision: §Y$fixture_build_bridge$§!"
+ fixture_dredge:0 "Dredge the Channel"
+ fixture_dredge_desc:0 "Keep the channel open."

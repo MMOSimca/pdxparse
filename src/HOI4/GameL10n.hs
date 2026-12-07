@@ -12,6 +12,7 @@ module HOI4.GameL10n (
     ,   handleLocFormatArgsWith
     ,   getGameL10n
     ,   getGameL10nRaw
+    ,   locPlaceholders
     ,   getGameL10nArgs
     ,   getGameL10nDefault
     ,   getGameL10nIfPresent
@@ -112,6 +113,14 @@ unpackTextfragment colours args = \case
 -- colour codes and all -- if the language has the key.
 getGameL10nRaw :: Monad m => Text -> PPT m (Maybe Text)
 getGameL10nRaw key = fmap content . HM.lookup key <$> getCurrentLang
+
+-- | The names of the @$NAME$@ placeholders a text is written with.
+locPlaceholders :: Text -> [Text]
+locPlaceholders = either (const []) (concatMap names) . parseFormat
+    where
+        names (KeyText k _) = [k]
+        names (ColoredText _ t) = concatMap names t
+        names _ = []
 
 parseFormat :: Text -> Either String FormatText
 parseFormat = Ap.parseOnly parseFormat'

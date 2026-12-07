@@ -22,6 +22,7 @@ import qualified Data.HashMap.Strict as HM
 import Data.List (find)
 import Data.Maybe
 import Data.Text (Text)
+import Data.Traversable (for)
 import qualified Data.Text as T
 
 import Abstract -- everything
@@ -32,11 +33,13 @@ import SettingsTypes (concatMapM, LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
+import HOI4.GameL10n (getGameL10nRaw, locPlaceholders)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (compoundMessage, msgToPP, negationFallback, plainLine, preStatement, tooltipText, underLast)
+import HOI4.Handlers.Events (decisionName)
 import HOI4.Handlers.Modifiers (handleModifier, modifierMSG)
 
 -- | Handler for @effect_tooltip@, which shows the effects inside it without
@@ -171,8 +174,20 @@ customOverrideTooltip stmt = preStatement stmt
 locKeyText :: Monad m => HashMap Text LocArg -> Text -> PPT m Text
 locKeyText args key = case T.stripPrefix "|" rest of
     Just token -> fromMaybe (typewriterText key) <$> locFormatter fmt token
-    Nothing -> fillConstants =<< getGameL10nArgs args key
-    where (fmt, rest) = T.breakOn "|" key
+    Nothing -> do
+        decisions <- decisionsNamed
+        fillConstants =<< getGameL10nArgs (HM.union args decisions) key
+    where
+        (fmt, rest) = T.breakOn "|" key
+        -- A tooltip that says which decision it is about by that decision's
+        -- key, in a placeholder, gets the decision as a link, as a statement
+        -- naming it would. Most tooltips write the name out instead, and
+        -- nothing in those says which decision is meant.
+        decisionsNamed = do
+            mraw <- getGameL10nRaw key
+            decs <- getDecisions
+            fmap HM.fromList . for [ k | k <- maybe [] locPlaceholders mraw, k `HM.member` decs ] $ \k ->
+                (,) k . LocWiki <$> (decisionLink k =<< decisionName k)
 
 -- | What one of the game's localization formatters comes to when applied to a
 -- token, or 'Nothing' for one we cannot work out, which is left as written for a
