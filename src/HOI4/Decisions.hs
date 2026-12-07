@@ -4,6 +4,7 @@ Description : Feature handler for Hearts of Iron IV decisions
 -}
 module HOI4.Decisions (
         parseHOI4Decisioncats, writeHOI4DecisionCats,
+        decisionNamedLinks,
         parseHOI4Decisions, writeHOI4Decisions
     ) where
 
@@ -22,7 +23,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Text.PrettyPrint.Leijen.Text (Doc)
 import qualified Text.PrettyPrint.Leijen.Text as PP
-import System.FilePath ((</>), takeFileName)
+import System.FilePath ((</>), takeBaseName, takeDirectory, takeFileName)
 
 import Abstract -- everything
 import qualified Doc
@@ -432,6 +433,22 @@ ppDecisionsPage countries srcPath cfs = do
                     M.fromListWith (++) [(T.pack (takeFileName (cfDir cf)), [cf]) | cf <- shown]
             sections <- mapM ppCategorySection byCategory
             return . Just . mconcat $ intersperse PP.line (intro : sections)
+
+-- | The decisions and decision categories by the names the game shows them
+-- under, with where the wiki lists each: a decision under its id on the page of
+-- its file, a category as a heading of the page of every file that has
+-- decisions of it to show. The names are the ones written at parse time, so a
+-- name the game puts together as it draws it is not among them.
+decisionNamedLinks ::
+    HashMap Text HOI4Decisioncat -> HashMap Text HOI4Decision -> [(Text, NamedLink)]
+decisionNamedLinks cats decs = nubBy same $ concat
+    [ (dec_name_loc dec, NamedLink NamedDecision file (dec_name dec))
+        : [ (name, NamedLink NamedCategory file name)
+          | Just name <- [decc_name_loc =<< HM.lookup (dec_cat dec) cats] ]
+    | dec <- HM.elems decs
+    , not (decisionRequiresDebug cats dec)
+    , let file = takeBaseName (takeDirectory (dec_path dec)) ]
+    where same a b = a == b
 
 -- | Whether the decision can only be seen with the game in debug mode. All
 -- four of its own trigger blocks gate whether it shows, and its category's do

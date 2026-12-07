@@ -20,12 +20,12 @@ import qualified Data.HashMap.Strict as HM
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 
 import Language.Haskell.TH.Syntax (nameBase)
 
 import System.Directory (getDirectoryContents, doesFileExist, doesDirectoryExist)
-import System.FilePath ((</>), isExtensionOf)
+import System.FilePath ((</>), isExtensionOf, takeBaseName)
 import System.IO (hPutStrLn, stderr)
 
 import Abstract -- everything
@@ -46,7 +46,7 @@ import Yaml (LocEntry (..))
 import HOI4.Common (checkHandlerTables)
 import HOI4.Coverage (writeHOI4Coverage)
 import HOI4.Documentation (noGameDocs, readGameDocs)
-import HOI4.Decisions (parseHOI4Decisioncats, writeHOI4DecisionCats
+import HOI4.Decisions (decisionNamedLinks, parseHOI4Decisioncats, writeHOI4DecisionCats
                       ,parseHOI4Decisions, writeHOI4Decisions)
 import HOI4.EventSources -- everything
 import HOI4.Ideas (parseHOI4Ideas
@@ -115,6 +115,7 @@ runWithInitState settings st =
             ,   hoi4opmodScripts = HM.empty
             ,   hoi4eventTriggers = HM.empty
             ,   hoi4decisionTriggers = HM.empty
+            ,   hoi4namedLinks = HM.empty
             ,   hoi4onactionsScripts = HM.empty
             ,   hoi4dynamicmodifiers = HM.empty
             ,   hoi4dynamicmodifierScripts = HM.empty
@@ -525,6 +526,20 @@ parseHOI4Scripts = do
         td10 = findActivatedDecisionsInGenericScripts HOI4SrcOperation td9 (extra "operations")
         td11 = findActivatedDecisionsInGenericScripts HOI4SrcRaid td10 (extra "raids")
         td12 = findActivatedDecisionsInGenericScripts HOI4SrcComplianceMod td11 (extra "resistance_compliance_modifiers")
+    -- The names a tooltip may write out in place of an id. A name with a
+    -- reference left in it is put together as the game draws it, and one with
+    -- markup in it could not be told from the text around it.
+    eventNames <- fmap catMaybes . forM (HM.elems events) $ \evt ->
+        case (hoi4evt_id evt, hoi4evt_title evt) of
+            (Just eid, [HOI4EvtTitleSimple key]) ->
+                fmap (\title -> (title, NamedLink NamedEvent (takeBaseName (hoi4evt_path evt)) eid))
+                    <$> getGameL10nIfPresent key
+            _ -> return Nothing
+    let plainName name = T.length name > 2 && not (T.any (`elem` ("[]{}|=<>'" :: String)) name)
+        namedLinks = HM.fromListWith (++)
+            [ (name, [link])
+            | (name, link) <- decisionNamedLinks decisioncats decisions ++ eventNames
+            , plainName name ]
     modify $ \s ->
             s { hoi4events = events
             ,   hoi4decisioncats = decisioncats
@@ -534,6 +549,7 @@ parseHOI4Scripts = do
             ,   hoi4nationalfocus = nationalFocus
             ,   hoi4eventTriggers = te12
             ,   hoi4decisionTriggers = td12
+            ,   hoi4namedLinks = namedLinks
             ,   hoi4dynamicmodifiers = dynamicModifiers
             ,   hoi4modifiers = modifiers
 

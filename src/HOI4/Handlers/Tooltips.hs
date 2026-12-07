@@ -15,11 +15,12 @@ module HOI4.Handlers.Tooltips (
     ,   locKeyText
     ) where
 
-import Data.Char (isDigit)
+import Data.Char (isDigit, isUpper)
 import Data.Foldable (fold)
 import Data.HashMap.Strict (HashMap)
 import qualified Data.HashMap.Strict as HM
-import Data.List (find)
+import Data.List (find, minimumBy)
+import Data.Ord (comparing)
 import Data.Maybe
 import Data.Text (Text)
 import Data.Traversable (for)
@@ -27,7 +28,8 @@ import qualified Data.Text as T
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (typewriterText)
+import MessageTools (splitTemplate, typewriterText)
+import System.FilePath (takeBaseName)
 import QQ -- everything
 import SettingsTypes (concatMapM, LocArg (..))
 import StatementUtils -- everything
@@ -102,10 +104,72 @@ tooltipWith msg stmt@[pdx| %_ = @scr |] =
     case extractStmt (matchLhsText "localization_key") scr of
         (Just [pdx| %_ = ?key |], rest) -> do
             args <- HM.fromList . catMaybes <$> traverse locArg rest
-            tooltipText msg =<< locKeyText args key
+            tooltipText msg =<< linkNamed key =<< locKeyText args key
         _ -> preStatement stmt
-tooltipWith msg [pdx| %_ = ?key |] = tooltipText msg =<< locKeyText HM.empty key
+tooltipWith msg [pdx| %_ = ?key |] = tooltipText msg =<< linkNamed key =<< locKeyText HM.empty key
 tooltipWith _ stmt = preStatement stmt
+
+-- | Link the decisions, decision categories and events a tooltip names. Most
+-- tooltips that tell the player of a decision or an event write its name out,
+-- where script would have given its id, so the name is all there is to find it
+-- by. A name is taken for one only where the tooltip picks it out in colour,
+-- as the game's own lines do with the names they are given, and speaks of
+-- decisions, missions or events; and only where one page lists what goes by
+-- that name. Of several files that do, the one the tooltip stands in is meant,
+-- or failing that the one of the country its key is written for. A name on
+-- another country's page is not taken for it at all: countries share names
+-- for things that have nothing to do with one another. An event has to be
+-- called one just before its name, since a title is as often a focus's too.
+linkNamed :: Monad m => Text -> Text -> PPT m Text
+linkNamed key txt
+    | not (decisionsMeant || eventsMeant) || not (opening `T.isInfixOf` txt) = return txt
+    | otherwise = do
+        names <- getNamedLinks
+        here <- maybe "" (T.toLower . T.pack . takeBaseName) <$> getCurrentFile
+        countries <- getCountryHistory
+        let ours l = lowerFile l == here || case T.breakOn "_" (T.pack (nl_file l)) of
+                (fileTag, _) | fileTag `HM.member` countries -> T.toLower fileTag == tag
+                _ -> True
+        return (go (\name -> filter ours <$> HM.lookup name names) here "" txt)
+    where
+        opening = "{{color|"
+        lowered = T.toLower txt
+        decisionsMeant = any (`T.isInfixOf` lowered) ["decision", "mission"]
+        eventsMeant = "event" `T.isInfixOf` lowered
+        go names here before rest = case T.breakOn opening rest of
+            (plain, coloured) | T.null coloured -> plain
+                              | otherwise -> case splitTemplate (T.drop (T.length opening) coloured) of
+                Nothing -> rest
+                Just (code, body, after) ->
+                    let before' = before <> plain
+                        shown = maybe body (\l -> wikiLink (template l) (nl_file l) (nl_anchor l) body)
+                            (pick here before' after =<< names body)
+                    in plain <> opening <> code <> "|" <> shown <> "}}"
+                        <> go names here (before' <> body) after
+        template l = case nl_kind l of
+            NamedEvent -> "EventLink"
+            _ -> "DecisionLink"
+        -- Which kind of thing the words around a name say it is, where they say.
+        pick here before after found = listToMaybe (mapMaybe (\kind -> oneOf here (filter ((== kind) . nl_kind) found)) kinds)
+            where
+                next = T.toLower (T.stripStart after)
+                prior = T.dropWhileEnd (`elem` (" '\"" :: String)) (T.toLower before)
+                categoryNamed = any (`T.isPrefixOf` next) ["decisions", "on-map decisions", "category", "categories", "decision category"]
+                eventNamed = "event" `T.isSuffixOf` prior
+                decisionKinds = [ kind | decisionsMeant
+                                , kind <- if categoryNamed then [NamedCategory, NamedDecision] else [NamedDecision, NamedCategory] ]
+                kinds = if eventNamed then NamedEvent : decisionKinds else decisionKinds
+        oneOf here found = listToMaybe
+            [ minimumBy (comparing nl_anchor) group
+            | group <- [filter ((== here) . lowerFile) found, filter tagged found, found]
+            , l : ls <- [group]
+            , all ((== nl_file l) . nl_file) ls ]
+        lowerFile = T.toLower . T.pack . nl_file
+        tag = case T.breakOn "_" key of
+            (t, rest) | T.length t == 3, T.all isUpper t, not (T.null rest) -> T.toLower t
+            _ -> ""
+        tagged l = not (T.null tag)
+            && (tag `T.isPrefixOf` lowerFile l || (tag <> "_") `T.isPrefixOf` T.toLower (nl_anchor l))
 
 -- | Handler for @custom_trigger_tooltip@, which shows its own sentence in
 -- place of the triggers inside it. That sentence is all the game ever shows

@@ -764,6 +764,8 @@ handlersSpecialComplex = Tr.fromList
         ,("activate_decision"            , tabledLocAndId)
         ,("remove_decision"              , tabledLocAndId)
         ,("activate_mission"             , tabledLocAndId)
+        ,("activate_mission_tooltip"     , tabledLocAndId)
+        ,("unlock_decision_category_tooltip", tabledCategory)
         ,("remove_mission"               , tabledLocAndId)
         ,("has_active_mission"           , tabledLocAndId)
 

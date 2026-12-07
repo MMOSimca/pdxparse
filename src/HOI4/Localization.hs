@@ -16,7 +16,7 @@ module HOI4.Localization (
     ,   getGameL10nArgs
     ,   getGameL10nDefault
     ,   getEventTitle
-    ,   eventLink, decisionLink, focusLink
+    ,   eventLink, decisionLink, categoryLink, focusLink, wikiLink
     ,   getGameL10nIfPresent
     ,   getGameL10nFor
     ,   getGameL10nIfPresentFor
@@ -69,6 +69,8 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import System.FilePath (takeBaseName, takeDirectory)
+import qualified Data.Map.Strict as M
+import Data.List (sortOn)
 import qualified Data.Text.Read as T
 import qualified Data.Trie as Tr
 import Data.Trie (Trie)
@@ -146,6 +148,27 @@ decisionLink :: Monad m => Text -> Text -> PPT m Text
 decisionLink did shown = do
     mdec <- HM.lookup did <$> getDecisions
     return $ maybe shown (\dec -> wikiLink "DecisionLink" (takeDirectory (dec_path dec)) did shown) mdec
+
+-- | A decision category's name as a link to it. A category is not written up
+-- by itself: it is a heading, under its name, of the page of each file that
+-- has decisions of it, so the link is to that heading, through the same
+-- template a decision's is. Where several files have decisions of it, the one
+-- named as the category is -- a country's own -- is meant, or else the one
+-- with the most of them. A name the game puts together as it draws it is no
+-- heading to link to, and neither is that of a category with no decisions.
+categoryLink :: Monad m => Text -> Text -> PPT m Text
+categoryLink cid shown = do
+    decs <- getDecisions
+    let files = M.toList $ M.fromListWith (+)
+            [ (takeBaseName (takeDirectory (dec_path dec)), 1 :: Int)
+            | dec <- HM.elems decs, dec_cat dec == cid ]
+        tag = T.toLower (T.takeWhile (/= '_') cid)
+        own (file, _) = tag `T.isPrefixOf` T.toLower (T.pack file)
+        best = sortOn (\f@(file, n) -> (not (own f), negate n, file)) files
+        plain = not (T.any (`elem` ("[]{}|=<>'" :: String)) shown)
+    return $ case best of
+        (file, _) : _ | plain -> wikiLink "DecisionLink" file shown shown
+        _ -> shown
 
 -- A call of one of the wiki's link templates. The words shown are an argument
 -- of the call and the text of a link: what would end either early is written

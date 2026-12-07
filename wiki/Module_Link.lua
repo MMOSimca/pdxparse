@@ -10,7 +10,11 @@
 --
 -- The first argument is the game file the thing is written in, the second its
 -- id, which the page that lists it anchors it by, and the third the words to
--- show. Routing is done by Module:Link/config, which needs to be updated when
+-- show. A decision category is linked the same way, by the name its heading
+-- has on the page of a file with decisions of it:
+--
+--   {{DecisionLink|ROM|International Cooperation|International Cooperation}}
+-- Routing is done by Module:Link/config, which needs to be updated when
 -- new decision and event files are added to the game.
 -------------------------------------------------------------------------------
 

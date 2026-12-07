@@ -313,6 +313,11 @@ country_event = {
 		}
 		custom_effect_tooltip = fixture_custom_tt
 		custom_effect_tooltip = fixture_unlock_tt
+		custom_effect_tooltip = fixture_unlock_named_tt
+		custom_effect_tooltip = fixture_unlock_category_tt
+		custom_effect_tooltip = fixture_named_elsewhere_tt
+		unlock_decision_category_tooltip = fixture_decisions
+		activate_mission_tooltip = fixture_dredge_mission
 		activate_mission = fixture_dredge_mission
 	}
 	option = {

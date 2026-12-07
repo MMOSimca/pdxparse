@@ -23,6 +23,7 @@ module HOI4.Types (
     ,   getEventScripts, getEvents, getIdeaScripts, getIdeas
     ,   getOpinionModifierScripts, getOpinionModifiers, getDecisioncatScripts, getDecisionScripts
     ,   getDecisioncats, getDecisions, getEventTriggers, getDecisionTriggers
+    ,   getNamedLinks, getCurrentFile
     ,   getOnActionsScripts, getDynamicModifierScripts, getDynamicModifiers, getModifierScripts
     ,   getModifiers, getNationalFocusScripts, getNationalFocus, getCountryHistoryScripts
     ,   getCountryHistory, getInitialVariables, getCharacterScripts, getCharacters
@@ -41,7 +42,7 @@ module HOI4.Types (
     ,   HOI4EvtTitle (..), HOI4EvtDesc (..), HOI4Event (..), HOI4Option (..)
     ,   HOI4Source (..), HOI4SourceWeight
     ,   HOI4EventTriggers, HOI4EventWeight
-    ,   HOI4Decision (..), HOI4DecisionCost(..), HOI4DecisionDays(..), HOI4DecisionIcon(..), HOI4Decisioncat (..)
+    ,   HOI4Decision (..), HOI4DecisionCost(..), HOI4DecisionDays(..), HOI4DecisionIcon(..), HOI4Decisioncat (..), NamedLink (..), NamedKind (..)
     ,   HOI4DecisionTriggers, HOI4DecisionWeight
     ,   HOI4Idea (..)
     ,   HOI4OpinionModifier (..)
@@ -102,6 +103,7 @@ data HOI4Data = HOI4Data {
     ,   hoi4opmods :: HashMap Text HOI4OpinionModifier
     ,   hoi4eventTriggers :: HOI4EventTriggers
     ,   hoi4decisionTriggers :: HOI4DecisionTriggers
+    ,   hoi4namedLinks :: HashMap Text [NamedLink] -- ^ name as the game shows it -> what goes by that name
     ,   hoi4dynamicmodifiers :: HashMap Text HOI4DynamicModifier
     ,   hoi4modifiers :: HashMap Text HOI4Modifier
     ,   hoi4nationalfocusScripts :: HashMap FilePath GenericScript
@@ -256,6 +258,10 @@ withCurrentFile go = do
                     else s)
           -- fromJust guaranteed to succeed
           (go . fromJust =<< asks hoi4currentFile)
+
+-- | The file being read or written, where there is one.
+getCurrentFile :: Monad m => PPT m (Maybe FilePath)
+getCurrentFile = asks hoi4currentFile
 
 -- | Set the current file for the action.
 setCurrentFile :: Monad m => String -> PPT m a -> PPT m a
@@ -481,6 +487,11 @@ getEventTriggers :: Monad m => PPT m HOI4EventTriggers
 getEventTriggers = hoi4eventTriggers <$> getHOI4Data
 
 -- | Get the (known) event triggers
+-- | The decisions, decision categories and events that go by each name, for
+-- text that writes a name out where script would have given an id.
+getNamedLinks :: Monad m => PPT m (HashMap Text [NamedLink])
+getNamedLinks = hoi4namedLinks <$> getHOI4Data
+
 getDecisionTriggers :: Monad m => PPT m HOI4DecisionTriggers
 getDecisionTriggers = hoi4decisionTriggers <$> getHOI4Data
 
@@ -845,6 +856,19 @@ data HOI4DecisionIcon
     = HOI4DecisionIconSimple Text
     | HOI4DecisionIconScript GenericScript
     deriving Show
+
+-- | Something the wiki lists under a name, and where: the game file whose page
+-- lists it, and what that page anchors it by. A decision and an event are
+-- anchored by their ids; a decision category is a heading of the page of each
+-- file with decisions in it, so its anchor is its name.
+data NamedLink = NamedLink
+    {   nl_kind :: NamedKind
+    ,   nl_file :: FilePath
+    ,   nl_anchor :: Text
+    } deriving (Eq, Show)
+
+data NamedKind = NamedDecision | NamedCategory | NamedEvent
+    deriving (Eq, Show)
 
 -- | Decision data.
 data HOI4Decision = HOI4Decision

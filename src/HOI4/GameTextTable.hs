@@ -654,9 +654,9 @@ gameTextTable = HM.fromList
     , ("create_faction", readAs ReadName $ effect "EFFECT_CREATE_FACTION" named)
     , ("set_state_name", readAs ReadName $ effect "EFFECT_SET_STATE_NAME" named)
     , ("set_state_category", readAs ReadName $ effect "EFFECT_SET_STATE_CATEGORY" [("CATEGORY", SlotName)])
-    , ("activate_mission_tooltip", readAs ReadName $ effect "EFFECT_ACTIVATES_MISSION" named)
+    , ("activate_mission_tooltip", entry $ effect "EFFECT_ACTIVATES_MISSION" named)
     , ("unlock_tactic", readAs ReadName $ effect "UNLOCK_TACTIC_EFFECT" named)
-    , ("unlock_decision_category_tooltip", readAs ReadName $ effect "EFFECT_UNLOCK_DECISION_CATEGORY" named)
+    , ("unlock_decision_category_tooltip", entry $ effect "EFFECT_UNLOCK_DECISION_CATEGORY" named)
     , ("set_mio_name_key", readAs ReadName $ effect "EFFECT_MIO_SET_NAME_KEY" named)
       -- Releasing a country from the states we own or control frees it, the
       -- same as a plain release; it is not released as a puppet.

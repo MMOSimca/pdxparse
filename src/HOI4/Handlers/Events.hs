@@ -11,6 +11,7 @@ module HOI4.Handlers.Events (
     ,   tabledFocus
     ,   locandid
     ,   tabledLocAndId
+    ,   tabledCategory
     ,   decisionName
     ,   focusShown
     ,   reduceFocusCompletionCost
@@ -25,7 +26,7 @@ import Control.Monad (foldM)
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (iquotes, typewriterText, formatHours)
+import MessageTools (boldText, iquotes, typewriterText, formatHours)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (concatMapM, LocArg (..))
@@ -248,6 +249,15 @@ tabledLocAndId stmt@[pdx| %_ = ?key |] = do
     shown <- decisionShown key
     ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
 tabledLocAndId stmt = preStatement stmt
+
+-- | Handler for a statement that names a decision category, which the
+-- game-text table words: the name is picked out as the game picks it out, and
+-- links to the category's heading.
+tabledCategory :: Monad m => StatementHandler m
+tabledCategory stmt@[pdx| %_ = ?key |] = do
+    shown <- categoryLink key =<< getGameL10n key
+    ownOrScript stmt (facts [(SlotName, LocWiki (boldText shown))]) Nothing
+tabledCategory stmt = preStatement stmt
 
 -- | A decision as the game-text table's wording names it: its name in quotes,
 -- linked to the decision.
