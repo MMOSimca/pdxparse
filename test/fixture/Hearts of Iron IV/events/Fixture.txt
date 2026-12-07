@@ -277,8 +277,8 @@ country_event = {
 		create_equipment_variant = {
 			name = "Fixture Runabout"
 			type = light_tank_chassis_1
-			modules = { main_armament_slot = tank_heavy_machine_gun }
-			upgrades = { tank_armor_upgrade = 2 }
+			modules = { main_armament_slot = tank_heavy_machine_gun special_type_slot_1 = empty special_type_slot_2 = tank_heavy_machine_gun }
+			upgrades = { tank_armor_upgrade = 2 tank_engine_upgrade = 0 }
 		}
 		create_equipment_variant = { type = light_tank_chassis_1 }
 		add_equipment_to_stockpile = { type = infantry_equipment amount = 1500 producer = FRA }
@@ -304,6 +304,9 @@ country_event = {
 				NOT = { has_equipment = { infantry_equipment < 50 } }
 				has_resources_in_collection = { collection = collection:faction_members resource = steel amount > 10 }
 				collection_size = { input = collection:faction_members value > 2 }
+				collection_size = { input = { input = game:all_states operators = { limit = { is_coastal = yes } } name = COLLECTION_FIXTURE_COASTS } value > 4 }
+				collection_size = { input = { input = game:scope operators = { faction_members } } value < 1 }
+				collection_size = { input = { input = game:all_states operators = { limit = { is_coastal = yes } } } value > 4 }
 				has_power_balance = { id = fixture_bop }
 			}
 			build_railway = { level = 2 path = { 10 20 30 } }

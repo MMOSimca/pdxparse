@@ -267,8 +267,8 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* {{icon|Democratic|1}}: '''40%'''
 * Set the rule(s): {{icon|yes}} Can not declare war
 * Create variant '''Fixture Runabout''' based on Light Tank
-:* Heavy Machine Gun
-:* Armor: '''2'''
+:* Modules: 2× Heavy Machine Gun
+:* Upgrades: Armor '''2'''
 * Create a variant based on '''Light Tank'''
 * '''1500''' units of {{flag|France}} Infantry Equipment is added to the national stockpile
 * '''200''' units of Infantry Equipment is removed from the national stockpile
@@ -335,8 +335,12 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 ::* At least '''50''' of '''Infantry Equipment''' stored in stockpile
 ::* At least '''11''' {{icon|steel|1}} in Faction members
 ::* Number of '''Faction members''' is at least '''2'''
+::* Number of '''Coastal states''' is at least '''4'''
+::* Number of '''Faction members''' is at most '''1'''
+::* The collection counts at least '''4'''
 ::* '''Fixture Balance''' is active
 :* Build a level '''2''' {{icon|railway|1}} from province (10) to province (30)
+::* Through province (20)
 :* Add '''100''' {{icon|mastery|1}} to every doctrine
 :* Add '''0.50''' {{icon|mastery|1}} per day for '''30''' days to every doctrine
 :* Add a {{green|+10.00%}} {{icon|mastery|1}} bonus for '''90''' days to every doctrine

@@ -24,6 +24,7 @@ module HOI4.Handlers.Industry (
     ) where
 
 import qualified Data.HashMap.Strict as HM
+import Data.List (nub)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -133,20 +134,22 @@ createEquipmentVariant stmt@[pdx| %_ = @scr |] = do
     typed <- case _typed of
         Just [pdx| %_ = $txt |] -> getGameL10n txt
         _ -> return "<!-- Check Script -->"
+    -- One line for the modules and one for the upgrades, in the order script
+    -- gives them. A slot left empty and an upgrade left at nothing add
+    -- nothing to the design, and a module fitted several times is counted.
     modules <- case _modules of
-        Just [pdx| %_ = @mods |] -> concat <$> sequence
-            [ do
-                slotloc <- getGameL10nIfPresent slot
-                modloc <- getGameL10n modkey
-                return [plainLine (maybe "" (<> ": ") slotloc <> (if T.toLower modkey == "empty" then "''empty''" else modloc)) []]
-            | [pdx| $slot = $modkey |] <- mods ]
+        Just [pdx| %_ = @mods |] -> do
+            fitted <- traverse getGameL10n [ modkey | [pdx| %_ = $modkey |] <- mods, T.toLower modkey /= "empty" ]
+            let counted = [ (if n > 1 then T.pack (show n) <> "× " else "") <> name
+                          | name <- nub fitted, let n = length (filter (== name) fitted) ]
+            return [ plainLine ("Modules: " <> T.intercalate ", " counted) [] | not (null counted) ]
         _ -> return []
     upgrades <- case _upgrades of
-        Just [pdx| %_ = @ups |] -> concat <$> sequence
-            [ do
-                uploc <- getGameL10n up
-                return [plainLine (uploc <> ": " <> boldText (T.pack (show (round n :: Int)))) []]
-            | [pdx| $up = !n |] <- ups, let _ = (n :: Double) ]
+        Just [pdx| %_ = @ups |] -> do
+            levels <- sequence
+                [ (\uploc -> uploc <> " " <> boldText (T.pack (show level))) <$> getGameL10n up
+                | [pdx| $up = !n |] <- ups, let level = round (n :: Double) :: Int, level /= 0 ]
+            return [ plainLine ("Upgrades: " <> T.intercalate ", " levels) [] | not (null levels) ]
         _ -> return []
     said <- ownOr stmt (facts ([ (SlotField "type", LocText typed) ] ++ [ (SlotField "name", LocText name) | Just name <- [mname] ]))
         (MsgCreateEquipmentVariant typed (fromMaybe "<!-- Check Script -->" mname))

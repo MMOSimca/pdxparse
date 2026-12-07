@@ -42,7 +42,7 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
+import HOI4.Handlers.Core (msgToPP, plainLine, preMessage, preStatement, underLast)
 import HOI4.Handlers.GameText (facts, ownOr)
 import HOI4.GameTextTable (Slot (..))
 import HOI4.Handlers.Generic (numericCompare, parseVV, ValueValue (..))
@@ -336,7 +336,12 @@ buildRailway stmt@[pdx| %_ = @scr |]
             Just path@(_:_) -> do
                 from <- getProvinceLoc (round (head path))
                 to <- getProvinceLoc (round (last path))
-                said (ends br from to) . MsgBuildRailwayPath (rail_level br) =<< railwayPathText path
+                line <- said (ends br from to) . MsgBuildRailwayPath (rail_level br) =<< railwayPathText path
+                -- The provinces between the two ends, which the game's line
+                -- has no room for, go under it.
+                between <- traverse (getProvinceLoc . round) (drop 1 (init path))
+                return $ if null between then line
+                    else underLast line [plainLine ("Through " <> T.intercalate ", " between) []]
             _ -> case (rail_start_state br, rail_target_state br,
                        rail_start_province br, rail_target_province br) of
                     (Just start, Just end, _,_) -> said (ends br start end) (MsgBuildRailway (rail_level br) start end)
