@@ -340,6 +340,10 @@ data FieldKind
         -- is known of leaves the statement written as script.
     | FieldDecision
         -- ^ A decision or mission, as a link to it under its name.
+    | FieldShowsModifiers
+        -- ^ Whether the game draws what the decision the block names grants
+        -- while it runs. Set to @yes@, the decision's modifiers are written
+        -- under the line; the line itself says nothing of it.
     | FieldIdeology
         -- ^ An ideology, as the icon the wiki draws the belief with. A pronoun,
         -- which stands for whichever party rules, fills no slot.
@@ -1572,7 +1576,11 @@ gameTextTable = HM.fromList
                 "Has progressed national focus $FOCUS$ at least $VAL|%0$"
                 "Has progressed national focus $FOCUS$ at most $VAL|%0$")
       -- Decisions and missions, named as links to them.
-    , ("unlock_decision_tooltip", readAs (ReadBlock (Just "decision") [Field "decision" FieldDecision, unsaid "show_effect_tooltip"]) $
+      -- What the decision does when taken stays on the decision's own page,
+      -- which the line links to; what it grants while it runs is written
+      -- under the line where script asks the game to show it.
+    , ("unlock_decision_tooltip", readAs (ReadBlock (Just "decision")
+                [Field "decision" FieldDecision, unsaid "show_effect_tooltip", Field "show_modifiers" FieldShowsModifiers]) $
             Plain (Fixed (ours "Unlock the '''$NAME$''' decision" [("NAME", SlotField "decision")])))
     , ("remove_decision_on_cooldown", readAs (ReadBlock (Just "decision") [Field "decision" FieldDecision]) $
             Plain (Fixed (ours "Take Decision ''“$NAME$”'' off cooldown" [("NAME", SlotField "decision")])))
@@ -1775,10 +1783,15 @@ gameTextTable = HM.fromList
                     (Fixed (oursFrom slotBinds text)) (Fixed (oursFrom slotBinds (text <> " (unlocked slots only)")))
                 slotBinds = [("N", SlotField "size"), ("BUILDING", SlotField "building"), ("PROV", SlotField "province")]
         -- Which of the state's provinces count, where the script narrows them.
-        anyProvince comparison = ByKnown (SlotField "provinces")
-            (Fixed (oursFrom provinceBinds ("Any province of the state $WHERE$ has " <> comparison <> " '''$NUM$''' $BUILDING$")))
-            (Fixed (oursFrom provinceBinds ("Any province of the state has " <> comparison <> " '''$NUM$''' $BUILDING$")))
-            where provinceBinds = [("WHERE", SlotField "provinces"), ("NUM", SlotNumber), ("BUILDING", SlotName)]
+        -- That no province has fewer than a number is that every one of them
+        -- has at least it: under a NOT the comparison turns round, and so
+        -- does the "any".
+        anyProvince comparison = ByKnown (SlotField "denied") (provinces "Every") (provinces "Any")
+            where
+                provinces which = ByKnown (SlotField "provinces")
+                    (Fixed (oursFrom provinceBinds (which <> " province of the state $WHERE$ has " <> comparison <> " '''$NUM$''' $BUILDING$")))
+                    (Fixed (oursFrom provinceBinds (which <> " province of the state has " <> comparison <> " '''$NUM$''' $BUILDING$")))
+                provinceBinds = [("WHERE", SlotField "provinces"), ("NUM", SlotNumber), ("BUILDING", SlotName)]
         buildingLevel = [("BUILDING", SlotName), ("LEVEL", SlotNumber), ("WHERE", SlotField "provinces")]
         victoryPoints = [("N", SlotField "value"), ("PROV", SlotField "province")]
         provinceModifier = [("NAME", SlotName), ("WHERE", SlotField "provinces")]

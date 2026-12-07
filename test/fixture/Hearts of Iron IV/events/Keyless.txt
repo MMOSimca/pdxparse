@@ -21,6 +21,7 @@ country_event = {
 			any_province_building_level = { province = 12 building = infrastructure level = 1 }
 			any_province_building_level = { building = infrastructure level > 1 }
 			NOT = { any_province_building_level = { province = { all_provinces = yes } building = infrastructure level > 4 } }
+			NOT = { any_province_building_level = { province = { all_provinces = yes limit_to_border = yes } building = infrastructure level < 3 } }
 		}
 		can_build_railway = { start_state = 1 target_state = 2 }
 		can_build_railway = { start_province = 12 target_province = 13 }
@@ -101,6 +102,8 @@ country_event = {
 		add_popularity = { ideology = communism popularity = keyless_var }
 		unlock_decision_tooltip = fixture_build_bridge
 		unlock_decision_tooltip = { decision = fixture_drain_marsh show_effect_tooltip = yes }
+		unlock_decision_tooltip = { decision = fixture_drain_marsh show_effect_tooltip = no show_modifiers = yes }
+		unlock_decision_tooltip = { decision = fixture_build_bridge show_modifiers = no }
 		add_days_mission_timeout = { mission = fixture_drain_marsh days = 30 }
 		add_days_mission_timeout = { mission = fixture_drain_marsh days = -15 }
 		add_days_mission_timeout = { mission = fixture_drain_marsh days = keyless_var }
@@ -120,6 +123,7 @@ country_event = {
 		add_autonomy_score = { value = keyless_var }
 		add_autonomy_ratio = { value = 0.1 localization = keyless_reason }
 		add_autonomy_ratio = { value = -0.05 }
+		add_autonomy_ratio = { value = 0.1 localization = "KEYLESS_WRITTEN: $VAL|+=2$" }
 		add_autonomy_ratio = { value = keyless_var localization = keyless_reason }
 		diplomatic_relation = { country = FRA relation = non_aggression_pact }
 		diplomatic_relation = { country = FRA relation = non_aggression_pact active = no }

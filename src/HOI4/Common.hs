@@ -280,6 +280,11 @@ blockLookups = BlockLookups
     ,   blBelief = return . beliefIcon
     ,   blFocus = focusShown
     ,   blDecision = \key -> decisionLink key =<< decisionName key
+    ,   blDecisionModifiers = \key -> do
+            mdec <- HM.lookup key <$> getDecisions
+            modifier <- maybe (return []) ppOne (dec_modifier =<< mdec)
+            targeted <- maybe (return []) ppMany (dec_targeted_modifier =<< mdec)
+            return (modifier ++ targeted)
     }
 
 -- | Check that the game-text table and the handler tables here name each

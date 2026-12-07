@@ -131,7 +131,8 @@ tabledBlock look _ fields stmt@[pdx| %_ = @scr |] = do
         Just parts -> do
             let fc = facts (concatMap fst parts ++ leftOn)
             said <- ownOrScript stmt fc { fcCompare = listToMaybe (mapMaybe snd parts) } Nothing
-            underLast said <$> traitsUnder look fields scr
+            under <- (++) <$> traitsUnder look fields scr <*> modifiersUnder look fields scr
+            return (underLast said under)
         Nothing -> preStatement stmt
     where
         -- A flag that is on unless the block says otherwise.
@@ -180,7 +181,21 @@ data BlockLookups m = BlockLookups
         -- ^ A national focus as the wiki names one in a line, if it is known.
     ,   blDecision :: Text -> PPT m Text
         -- ^ A decision or mission as a link to it under its name.
+    ,   blDecisionModifiers :: Text -> PPT m Lines
+        -- ^ What a decision grants while it runs, written out.
     }
+
+-- What the decision a block names grants while it runs, where the block asks
+-- for that to be shown.
+modifiersUnder :: Monad m => BlockLookups m -> [Field] -> GenericScript -> PPT m Lines
+modifiersUnder look fields block
+    | or [ T.toLower yn == "yes"
+         | inner@[pdx| %_ = ?yn |] <- block, Field name FieldShowsModifiers <- fields, matchLhsText name inner ]
+    = concat <$> sequence
+        [ blDecisionModifiers look key
+        | inner <- block, Field name FieldDecision <- fields, matchLhsText name inner
+        , [pdx| %_ = ?key |] <- [inner] ]
+    | otherwise = return []
 
 -- What the traits a block names grant, each in turn.
 traitsUnder :: Monad m => BlockLookups m -> [Field] -> GenericScript -> PPT m Lines
@@ -234,6 +249,8 @@ comparedValue _ _ = Nothing
 -- What a field's value fills its slot with, where it reads as the field's kind.
 fieldValue :: Monad m => BlockLookups m -> Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
 fieldValue _ (Field _ FieldUnsaid) _ = return (Just [])
+fieldValue _ (Field _ FieldShowsModifiers) [pdx| %_ = ?yn |]
+    | T.toLower yn `elem` ["yes", "no"] = return (Just [])
 fieldValue look (Field name FieldFlagOn) stmt = fieldValue look (Field name FieldFlag) stmt
 fieldValue _ (Field _ FieldNameOrAll) [pdx| %_ = ?key |]
     | T.toLower key == "all" = return (Just [])
@@ -257,7 +274,9 @@ fieldValue look (Field name kind) stmt = fmap (\value -> [(SlotField name, value
     (FieldState, [pdx| %_ = $vartag:$var |]) -> fmap LocWiki <$> eGetState (Right (vartag, var))
     (FieldState, [pdx| %_ = !stateid |]) -> Just . LocWiki <$> getStateLoc stateid
     (FieldState, [pdx| %_ = $var |]) -> fmap LocWiki <$> eGetState (Left var)
-    (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
+    -- Script that writes text where a key belongs has it shown as written,
+    -- placeholders and all: it is no localization to fill in.
+    (FieldName, [pdx| %_ = ?key |]) -> Just . LocText . fromMaybe key <$> getGameL10nIfPresent key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
     (FieldCharacter, [pdx| %_ = ?key |]) -> Just . LocText <$> getCharacterName key

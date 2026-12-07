@@ -23,7 +23,8 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 :* Any province of the state on the border and on the coast has fewer than '''3''' {{icon|infrastructure|1}}
 :* Any province of the state (12) has exactly '''1''' {{icon|infrastructure|1}}
 :* Any province of the state has more than '''1''' {{icon|infrastructure|1}}
-:* Any province of the state has at most '''4''' {{icon|infrastructure|1}}
+:* Every province of the state has at most '''4''' {{icon|infrastructure|1}}
+:* Every province of the state on the border has at least '''3''' {{icon|infrastructure|1}}
 * Can build {{icon|railway|1}} from {{state|1}} to {{state|2}}
 * Can build {{icon|railway|1}} from province (12) to province (13)
 * Can build {{icon|railway|1}} through province (12), province (13), province (14)
@@ -86,6 +87,10 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 * Change in popularity of {{icon|Communism|1}}: <tt>keyless_<wbr>var</tt>
 * Unlock the '''{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}''' decision
 * Unlock the '''{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}''' decision
+* Unlock the '''{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}''' decision
+:* MODIFIER_POLITICAL_POWER_GAIN: {{green|+0.10}}
+:* Stability: {{red|−5.00%}}
+* Unlock the '''{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}''' decision
 * Increase the duration of the mission ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' by '''30''' days
 * Decrease the duration of the mission ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' by '''15''' days
 * Increase or decrease the duration of the mission ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' by <tt>keyless_<wbr>var</tt> days
@@ -105,6 +110,7 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 * Add {{icon|Autonomy|1}}: <tt>keyless_<wbr>var</tt>
 * Add {{icon|Autonomy|1}}: {{green|+10.00%}} (''Fixture reasons'')
 * Add {{icon|Autonomy|1}}: {{red|−5.00%}}
+* Add {{icon|Autonomy|1}}: {{green|+10.00%}} (''KEYLESS_WRITTEN: $VAL|+=2$'')
 * Add {{icon|Autonomy|1}}: <tt>keyless_<wbr>var</tt> (''Fixture reasons'')
 * Enters a {{icon|nap|1}} with {{flag|France}}<!-- FRA -->
 * Disbands the {{icon|nap|1}} with {{flag|France}}<!-- FRA -->

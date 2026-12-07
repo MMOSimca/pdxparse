@@ -448,8 +448,11 @@ anyProvinceBuildingLevel :: forall m. Monad m => StatementHandler m
 anyProvinceBuildingLevel stmt@[pdx| %_ = @scr |] = case apb_building apb of
         Just bld -> do
             icon <- buildingIcon bld
+            -- Denied, it is said of every province rather than of any.
+            negated <- getNegated
             ownOrScript stmt (facts (
                     [(SlotName, LocWiki icon), (SlotNumber, LocNum (apb_level apb))]
+                    ++ [ (SlotField "denied", LocText "") | negated ]
                     ++ [ (SlotField "provinces", LocWiki whichProvinces) | not (T.null whichProvinces) ]))
                 { fcCompare = Just (apb_comp apb) } Nothing
         Nothing -> preStatement stmt
