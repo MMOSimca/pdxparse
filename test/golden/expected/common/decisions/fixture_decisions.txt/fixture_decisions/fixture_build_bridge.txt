@@ -30,8 +30,7 @@ The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option '
 |indent = 1}}
 
 | comment = 
-<!-- AI decision factors:
+AI decision factors:
 * Base weight: 5
--->
 }}
 <section end=fixture_build_bridge/>

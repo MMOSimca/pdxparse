@@ -33,7 +33,7 @@ import HOI4.WikiPage ( CountryIndex, buildCountryIndex
                      , ppPageIntro, ppSectionHeader, boxWrapper, requiresDebug)
 import HOI4.EventSources (ppSource)
 import HOI4.Messages -- everything
-import MessageTools (italicText, plainNum, typewriterText)
+import MessageTools (italicText, plainNum, typewriterText, stripLocColours)
 import QQ (pdx)
 import SettingsTypes (Settings (..), hoistErrors)
 import HOI4.GameL10n (getGameInterface, getGameInterfaceIfPresent)
@@ -472,7 +472,7 @@ ppCategorySection (catId, cfs) = do
     cats <- getDecisioncats
     mloc <- maybe id withCategoryIdents (HM.lookup catId cats) $
         getGameL10nIfPresent catId
-    let header = ppSectionHeader (fromMaybe catId mloc) (Just catId)
+    let header = ppSectionHeader (maybe catId stripLocColours mloc) (Just catId)
     return $ header <> PP.line <> boxWrapper (map cfDoc cfs)
 
 -- | Present a parsed decision.
@@ -579,7 +579,7 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
     activation_pp'd <- decNoArg dec_activation ppScript "<!-- activation -->"
     modifier_pp'd <- setIsInEffect True (decNoArg dec_modifier ppStatement "")
     targetedModifier_pp'd <- setIsInEffect True (decNoArg dec_targeted_modifier ppScript "")
-    name_loc <- maybe (dec_name_loc dec) wikifyLocColours <$> getGameL10nIfPresent (dec_name_key dec)
+    name_loc <- stripLocColours . fromMaybe (dec_name_loc dec) <$> getGameL10nIfPresent (dec_name_key dec)
     icon_pp'd <- case dec_icon dec of
         Just (HOI4DecisionIconSimple txt) -> do
             let icond = if not $ "GFX_decision_" `T.isPrefixOf` txt then "GFX_decision_" <> txt else txt
@@ -666,8 +666,8 @@ ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
         (let notes = removeTrigger_note
                         ++ (if targetsDynamic then ["<!-- targets_dynamic = yes -->", PP.line] else [])
                         ++ maybe [] (\awd_pp'd ->
-                                ["<!-- AI decision factors:", PP.line
-                                ,awd_pp'd, PP.line, "-->", PP.line]) mawd_pp'd
+                                ["AI decision factors:", PP.line
+                                ,awd_pp'd, PP.line]) mawd_pp'd
          in if null notes then [] else ["| comment = ", PP.line] ++ notes) ++
         ["}}", PP.line
         ,"<section end=", nameD, "/>", PP.line

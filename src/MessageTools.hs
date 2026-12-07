@@ -45,7 +45,7 @@ module MessageTools (
     ,   iquotes, quotes, bold, boldText, italic, italicText, typewriterText
     ,   softBreakToken
     -- * Wiki colour markup
-    ,   wikifyLocColours, splitTemplate
+    ,   wikifyLocColours, stripLocColours, splitTemplate
     -- * How a line reads
     ,   ClauseShape (..)
     -- * The 'ppNumSep' number formatting method
@@ -495,6 +495,19 @@ wikifyLocColours = go
             -- background, where white in particular is next to invisible, so
             -- they all come out as the emphasis they were meant to be.
             _ -> "'''" <> body <> "'''"
+
+-- | Take the colour templates that a localization's colour codes turn into
+-- off, leaving the words they were around. A title is one such place: the game
+-- draws the title of an event or a decision in the one colour whatever codes
+-- its text holds, and on the wiki a title is a heading, which the table of
+-- contents lists markup and all.
+stripLocColours :: Text -> Text
+stripLocColours t = case T.breakOn "{{color|" t of
+    (before, rest)
+        | T.null rest -> before
+        | otherwise -> case splitTemplate (T.drop 8 rest) of
+            Nothing -> before <> rest
+            Just (_, body, after) -> before <> stripLocColours body <> stripLocColours after
 
 -- | Split the innards of a template, given the text just after its @{{name|@,
 -- into its first argument, the rest of it, and whatever follows the template.

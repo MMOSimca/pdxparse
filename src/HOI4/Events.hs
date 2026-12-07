@@ -37,6 +37,7 @@ import HOI4.WikiPage ( CountryIndex, buildCountryIndex
 import FileIO ( Feature (..), Consolidation (..), ConsolidatedFeature (..)
               , naturalOrder, writeFeaturesWith)
 import HOI4.Messages (imsg2doc, wikifyLocColours)
+import MessageTools (stripLocColours)
 import QQ (pdx)
 import SettingsTypes (Settings (..), hoistErrors)
 import ParseWarnings
@@ -104,7 +105,7 @@ ppEventSection (_, cfs@(cf:rest)) = do
             mtitle <- case [key | HOI4EvtTitleSimple key <- hoi4evt_title (cfFeature cf)] of
                 (key:_) -> withEventIdents eid (getGameL10nIfPresent key)
                 _ -> return Nothing
-            return $ ppSectionHeader (fromMaybe eid mtitle) (Just eid)
+            return $ ppSectionHeader (maybe eid stripLocColours mtitle) (Just eid)
         _ -> return $ ppSectionHeader
                 (eventId cf <> " – " <> eventId (last cfs)) Nothing
     return $ header <> PP.line <> boxWrapper (map cfDoc cfs)
@@ -354,8 +355,8 @@ optionAddEffect (Just effs) stmt = return $ Just (effs ++ [stmt])
 ppTitles :: Monad m => Bool {- ^ Is this a hidden event? -}
                                 -> [HOI4EvtTitle] -> Text -> PPT m Doc
 ppTitles _ [] eid = return $ "| event_name = " <> Doc.strictText eid
-ppTitles False [HOI4EvtTitleSimple key] eid = ("| event_name = " <>) . Doc.strictText . Doc.nl2br . wikifyLocColours <$> getGameL10n key
-ppTitles True [HOI4EvtTitleSimple key]eid  = ("| event_name = (Hidden) " <>) . Doc.strictText . Doc.nl2br . wikifyLocColours <$> getGameL10n key
+ppTitles False [HOI4EvtTitleSimple key] eid = ("| event_name = " <>) . Doc.strictText . Doc.nl2br . stripLocColours <$> getGameL10n key
+ppTitles True [HOI4EvtTitleSimple key]eid  = ("| event_name = (Hidden) " <>) . Doc.strictText . Doc.nl2br . stripLocColours <$> getGameL10n key
 ppTitles True _ eid = return "| event_name = (This event is hidden and has no title.)"
 -- The wiki's event template has no parameter for a conditional title, so the
 -- name it shows has to be one title rather than the conditions between them:
@@ -364,7 +365,7 @@ ppTitles True _ eid = return "| event_name = (This event is hidden and has no ti
 ppTitles _ titles eid = do
     defaultTitle <- case [key | HOI4EvtTitleSimple key <- titles]
                         ++ [key | HOI4EvtTitleConditional _ key <- titles] of
-        (key:_) -> Doc.nl2br . wikifyLocColours <$> getGameL10n key
+        (key:_) -> Doc.nl2br . stripLocColours <$> getGameL10n key
         [] -> return eid
     conditions <- PP.vsep <$> mapM ppTitle titles
     return $ "| event_name = " <> Doc.strictText defaultTitle <> PP.line
@@ -381,7 +382,7 @@ ppTitles _ titles eid = do
         imsg2doc =<< ppMany scr
     fmtTitle key = flip fmap (getGameL10nIfPresent key) $ \case
         Nothing -> Doc.strictText key
-        Just txt -> "''" <> Doc.strictText (Doc.nl2br (wikifyLocColours txt)) <> "''"
+        Just txt -> "''" <> Doc.strictText (Doc.nl2br (stripLocColours txt)) <> "''"
 
 -- | Present an event's description block.
 ppDescs :: Monad m => Bool {- ^ Is this a hidden event? -}
