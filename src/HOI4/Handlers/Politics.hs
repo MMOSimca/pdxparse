@@ -18,13 +18,13 @@ module HOI4.Handlers.Politics (
     ,   setPartyName
     ,   startCivilWar
     ,   setRule
-    ,   addAutonomyRatio
     ,   setPopularities
     ,   powerBalanceRange
     ,   compareAutonomyState
     ,   tabledContestedOwner
     ,   addResistanceTarget
     ,   addPowerBalanceModifier
+    ,   powerBalanceModifier
     ,   addPowerBalanceValue
     ,   powerBalanceId
     ) where
@@ -49,7 +49,7 @@ import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
-import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr, ownOrScript)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Templates
@@ -57,7 +57,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (iconTerm)
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, underLast)
-import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), tabledFlag, tabledState, textValue, TextValue (..))
+import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), tabledFlag, tabledState, TextValue (..))
 import HOI4.Handlers.Modifiers (modifierMSG)
 
 -- | The game keeps two words for every ideology: the one its party and the
@@ -325,19 +325,6 @@ setRule header stmt@[pdx| %_ = @scr |]
         ppRule stmt = warn (UnknownSection "set_rule" stmt) (preStatement stmt)
 setRule _ stmt = preStatement stmt
 
-addAutonomyRatio :: forall m. Monad m =>
-    (Text -> Text -> Double -> ScriptMessage) -> (Text -> Text -> Text -> ScriptMessage) -> StatementHandler m
-addAutonomyRatio valmsg varmsg stmt@[pdx| %_ = @scr |] = case length scr of
-    2 -> textValue "localization" "value" valmsg varmsg tryLocMaybe stmt
-    1 -> do
-        let (_value, _) = extractStmt (matchLhsText "value") scr
-        case _value of
-            Just [pdx| %_ = !num |] -> msgToPP $ valmsg "" "" num
-            Just [pdx| %_ = $var |] -> msgToPP $ varmsg "" "" var
-            _ -> preStatement stmt
-    _ -> preStatement stmt
-addAutonomyRatio _ _ stmt = preStatement stmt
-
 setPopularities :: Monad m => StatementHandler m
 setPopularities stmt@[pdx| %_ = @scr |] = do
     popmsg <- fold <$> traverse getpops scr
@@ -371,8 +358,19 @@ newPBR :: PowerBalanceRange
 newPBR = PowerBalanceRange "<!--Check Script-->" "<!--Check Script-->" 0
 
 powerBalanceRange :: forall m. Monad m => StatementHandler m
-powerBalanceRange stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppPBR =<< foldM addLine newPBR scr
+powerBalanceRange stmt@[pdx| %_ = @scr |] = do
+    pbr <- foldM addLine newPBR scr
+    idloc <- getGameL10n (pbr_id pbr)
+    rangeloc <- getGameL10n (pbr_range pbr)
+    let side
+            | pbr_comp pbr > 0 = "right"
+            | pbr_comp pbr < 0 = "left"
+            | otherwise = "at"
+    ownOrScript stmt (facts
+        [ (SlotField "id", LocWiki (idloc <> "<!--" <> pbr_id pbr <> "-->"))
+        , (SlotName, LocText rangeloc)
+        , (SlotField "range", LocWiki ("<!--" <> pbr_range pbr <> "-->"))
+        , (SlotOption, LocText side) ]) Nothing
     where
         addLine :: PowerBalanceRange -> GenericStatement -> PPT m PowerBalanceRange
         addLine pbr [pdx| id = ?txt |] = return pbr { pbr_id = txt }
@@ -380,11 +378,6 @@ powerBalanceRange stmt@[pdx| %_ = @scr |]
         addLine pbr [pdx| range > ?txt |] = return pbr { pbr_range = txt, pbr_comp = 1 }--right
         addLine pbr [pdx| range < ?txt |] = return pbr { pbr_range = txt, pbr_comp = -1 }--left
         addLine pbr stmt = warn (UnknownSection "powerBalanceRange" stmt) $ return pbr
-        ppPBR :: PowerBalanceRange -> PPT m ScriptMessage
-        ppPBR pbr = do
-            idloc <- getGameL10n (pbr_id pbr)
-            rangeloc <- getGameL10n (pbr_range pbr)
-            return $ MsgIsPowerBalanceInRange idloc rangeloc (pbr_id pbr) (pbr_range pbr) (pbr_comp pbr)
 powerBalanceRange stmt = preStatement stmt
 
 ---------------------------------------
@@ -395,14 +388,14 @@ powerBalanceRange stmt = preStatement stmt
 -- with an @=@ it asks for that level itself.
 compareAutonomyState :: Monad m => StatementHandler m
 compareAutonomyState stmt = case stmt of
-    [pdx| %_ > $lvl |] -> withLevel "more autonomous than" lvl
-    [pdx| %_ < $lvl |] -> withLevel "less autonomous than" lvl
-    [pdx| %_ = $lvl |] -> withLevel "at the autonomy level" lvl
+    [pdx| %_ > $lvl |] -> withLevel More lvl
+    [pdx| %_ < $lvl |] -> withLevel Less lvl
+    [pdx| %_ = $lvl |] -> withLevel Exactly lvl
     _ -> preStatement stmt
     where
-        withLevel comp lvl = do
+        withLevel comparison lvl = do
             loc <- getGameL10n lvl
-            msgToPP (MsgCompareAutonomyState comp loc)
+            ownOrScript stmt (facts [(SlotName, LocText loc)]) { fcCompare = Just comparison } Nothing
 
 -------------------------------------
 -- Handler for the contested owners --
@@ -438,6 +431,21 @@ addResistanceTarget stmt@[pdx| %_ = @scr |] =
         addLine acc stmt = warn (UnknownSection "add_resistance_target" stmt) acc
 addResistanceTarget stmt@[pdx| %_ = !amount |] = msgToPP (MsgAddResistanceTarget amount 0 "")
 addResistanceTarget stmt = preStatement stmt
+
+-- | Handler for a statement naming a balance of power and one of its
+-- modifiers, which the game-text table words. Each is named with its key behind
+-- it for whoever edits the page.
+powerBalanceModifier :: forall m. Monad m => StatementHandler m
+powerBalanceModifier stmt@[pdx| %_ = @scr |] = case parseTA "id" "modifier" scr of
+    TextAtom (Just idpob) (Just modi) -> do
+        idloc <- fromMaybe (typewriterText idpob) <$> tryLoc idpob
+        modloc <- getGameL10n modi
+        ownOrScript stmt (facts
+            [ (SlotField "id", LocWiki (idloc <> "<!--" <> idpob <> "-->"))
+            , (SlotName, LocText modloc)
+            , (SlotField "modifier", LocWiki ("<!--" <> modi <> "-->")) ]) Nothing
+    _ -> preStatement stmt
+powerBalanceModifier stmt = preStatement stmt
 
 --------------------------------------------
 -- Handler for add_power_balance_modifier --

@@ -54,7 +54,7 @@ import HOI4.Handlers -- everything
 import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), TraitSort (..), Wording (Compare, Counted), deniable, gameTextTable, readsOwnWay)
 import HOI4.Localization (buildingIcon, flagText, iconText, isTag, getStateLoc, eGetState
                          , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
-                         , advisorName, mioName, getEventTitle, eventLink)
+                         , advisorName, mioName, getEventTitle, eventLink, decisionLink)
 import HOI4.Types -- everything
 
 -- no particular order from here... TODO: organize this!
@@ -278,6 +278,14 @@ blockLookups = BlockLookups
             LeaderTrait -> getLeaderTraits
             UnitTrait -> getUnitTraits
     ,   blParty = partyIcon
+    ,   blBelief = return . beliefIcon
+    ,   blFocus = focusShown
+    ,   blDecision = \key -> decisionLink key =<< decisionName key
+    ,   blDecisionModifiers = \key -> do
+            mdec <- HM.lookup key <$> getDecisions
+            modifier <- maybe (return []) ppOne (dec_modifier =<< mdec)
+            targeted <- maybe (return []) ppMany (dec_targeted_modifier =<< mdec)
+            return (modifier ++ targeted)
     }
 
 -- | Check that the game-text table and the handler tables here name each
@@ -363,8 +371,8 @@ handlersModifiers = Tr.fromList
         ,("modifier"                      , handleModifier)
         ,("add_state_modifier"            , plainmodifiermsg MsgAddStateModifier)
         ,("add_power_balance_modifier"    , addPowerBalanceModifier)
-        ,("remove_power_balance_modifier" , textAtomKey "id" "modifier" MsgRemovePowerBalanceModifier tryLoc)
-        ,("has_power_balance_modifier"    , textAtomKey "id" "modifier" MsgHasPowerBalanceModifier tryLoc)
+        ,("remove_power_balance_modifier" , powerBalanceModifier)
+        ,("has_power_balance_modifier"    , powerBalanceModifier)
         ,("research_bonus"                , handleResearchBonus)
         ,("targeted_modifier"             , handleTargetedModifier)
         ,("equipment_bonus"               , handleEquipmentBonus)
@@ -596,7 +604,7 @@ handlersSimpleFlag = Tr.fromList
 -- | Handlers for simple generic statements with a flag or "yes"/"no"
 handlersFlagOrYesNo :: Monad m => Trie (StatementHandler m)
 handlersFlagOrYesNo = Tr.fromList
-        [("start_resistance"            , withFlagOrBool MsgStartResistance MsgCountryStartResistance)
+        [("start_resistance"            , tabledStartResistance)
         ]
 
 -- | Handlers for yes/no statements
@@ -612,15 +620,10 @@ handlersYesNo = Tr.fromList
 -- $textvalue
 handlersTextValue :: Monad m => Trie (StatementHandler m)
 handlersTextValue = Tr.fromList
-        [("add_popularity"              , textValue "ideology" "popularity" MsgAddPopularity MsgAddPopularityVar ideologyIconLoc)
-        ,("add_power_balance_value"     , addPowerBalanceValue)
-        ,("add_days_remove"             , textValueKey "decision" "days" MsgAddDaysRemove MsgAddDaysRemoveVar)
-        ,("add_days_mission_timeout"    , textValueKey "mission" "days" MsgAddDaysMissionTimeout MsgAddDaysMissionTimeoutVar)
+        [("add_power_balance_value"     , addPowerBalanceValue)
         ,("core_compliance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreComplianceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("core_resistance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistanceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
-        ,("set_victory_points"          , victoryPoints MsgSetVictoryPoints MsgSetVictoryPointsVar)
-        ,("add_victory_points"          , victoryPoints MsgAddVictoryPoints MsgAddVictoryPointsVar)
         ,("modify_character_flag"       , withNonlocTextValue "flag" "value" MsgCharacterFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_country_flag"         , withNonlocTextValue "flag" "value" MsgCountryFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_global_flag"          , withNonlocTextValue "flag" "value" MsgGlobalFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
@@ -628,7 +631,6 @@ handlersTextValue = Tr.fromList
         ,("has_collaboration"           , tabledTextValueCompare "target" "value" "more than" "less than" MsgHasCollaborationVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("casualties_inflicted_by"     , tabledTextValueCompare "opponent" "thousands" "more than" "fewer than" MsgCasualtiesInflictedByVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("non_damaged_building_level"  , tabledTextValueCompare "building" "level" "more than" "fewer than" MsgNonDamagedBuildingLevelVar tryLocAndIcon SlotName buildingIcon)
-        ,("power_balance_weekly_change" , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceWeeklyChange MsgPowerBalanceWeeklyChangeVar tryLocMaybe)
         ,("set_political_party"         , textValue "ideology" "popularity" MsgSetPoliticalParty MsgSetPoliticalPartyVar partyIconLoc)
         ,("modify_unit_leader_flag"     , withNonlocTextValue "flag" "value" MsgUnitLeaderFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ]
@@ -646,8 +648,8 @@ handlersSpecialComplex = Tr.fromList
         [("add_building_construction"    , addBuildingConstruction)
         ,("construct_building_in_random_province" , constructBuildingInRandomProvince)
         ,("add_doctrine_cost_reduction"  , addDoctrineCostReduction)
-        ,("add_province_modifier"        , addProvinceModifier True)
-        ,("remove_province_modifier"     , addProvinceModifier False)
+        ,("add_province_modifier"        , addProvinceModifier)
+        ,("remove_province_modifier"     , addProvinceModifier)
         ,("add_equipment_to_stockpile"   , addEquipment)
         ,("add_opinion_modifier"         , opinion MsgAddOpinion MsgAddOpinionDur MsgAddTradeOpinion)
         ,("add_relation_modifier"        , relationModifier True)
@@ -677,14 +679,11 @@ handlersSpecialComplex = Tr.fromList
         ,("can_build_railway"            , canBuildRailway)
         ,("has_railway_connection"       , hasRailwayConnection)
         ,("add_intel"                    , addIntel)
-        ,("country_lock_all_division_template" , countryLockAllDivisionTemplate)
-        ,("change_division_template"     , changeDivisionTemplate)
         ,("create_equipment_variant"     , createEquipmentVariant)
         ,("create_wargoal"               , createWargoal)
         ,("create_unit"                  , createUnit)
         ,("country_event"                , triggerEvent True MsgCountryEvent)
         ,("declare_war_on"               , declareWarOn)
-        ,("free_building_slots"          , freeBuildingSlots)
         ,("has_opinion"                  , hasOpinion MsgHasOpinion)
         ,("has_country_leader"           , hasCountryLeader)
         ,("is_power_balance_in_range"    , powerBalanceRange)
@@ -706,13 +705,10 @@ handlersSpecialComplex = Tr.fromList
         ,("create_ship"                  , createShip)
         ,("create_railway_gun"           , createRailwayGun)
         ,("complete_special_project"     , tabledProjectInBlock)
-        ,("set_division_force_allow_recruiting" , setDivisionForceAllowRecruiting)
         ,("collection_size"              , collectionSize)
-        ,("add_history_entry"            , addHistoryEntry)
         ,("generate_scientist_character" , generateScientistCharacter)
         ,("add_equipment_subsidy"        , addEquipmentSubsidy)
         ,("add_equipment_production"     , addEquipmentProduction)
-        ,("create_production_license"    , createProductionLicense)
         ,("add_contested_owner"          , tabledContestedOwner)
         ,("remove_contested_owner"       , tabledContestedOwner)
         ,("has_contested_owner"          , tabledContestedOwner)
@@ -731,11 +727,7 @@ handlersSpecialComplex = Tr.fromList
         ,("remove_from_array"            , arrayValue MsgRemoveFromArray)
 
         -- Focuses
-        ,("complete_national_focus"      , handleFocus MsgCompleteNationalFocus)
-        ,("unlock_national_focus"        , handleFocus MsgUnlockNationalFocus)
         ,("focus"                        , focusPrerequisite) -- used in pre-requisite for focuses
-        ,("focus_progress"               , focusProgress MsgFocusProgress)
-        ,("uncomplete_national_focus"    , focusUncomplete MsgUncompleteNationalFocus)
         ,("reduce_focus_completion_cost" , reduceFocusCompletionCost)
 
         -- Events
@@ -777,25 +769,22 @@ handlersSpecialComplex = Tr.fromList
         -- Decisions
         ,("activate_decision"            , tabledLocAndId)
         ,("remove_decision"              , tabledLocAndId)
-        ,("remove_decision_on_cooldown"  , locandid MsgRemoveDecisionOnCooldown)
         ,("activate_mission"             , tabledLocAndId)
         ,("remove_mission"               , tabledLocAndId)
         ,("has_active_mission"           , tabledLocAndId)
         ,("activate_targeted_decision"   , textAtomKey "target" "decision" MsgActivateTargetedDecision flagMaybeText)
         ,("remove_targeted_decision"     , textAtomKey "target" "decision" MsgRemoveTargetedDecision flagMaybeText)
-        ,("unlock_decision_tooltip"      , unlockDecisionTooltip)
 
         -- Tooltips
         ,("show_unit_leaders_tooltip"    , showUnitLeader)
         ,("character_list_tooltip"       , characterListTooltip)
-        ,("set_division_template_lock"   , setDivisionTemplateLock)
         ,("add_units_to_division_template" , addUnitsToDivisionTemplate)
         ,("mio"                          , mioScope)
         ,("show_mio_tooltip"             , mioTooltip MsgShowMio)
         ,("unlock_military_industrial_organization_tooltip" , mioTooltip MsgUnlockMio)
         ,("unlock_mio_trait_tooltip"     , mioTooltip MsgUnlockMioTrait)
         ,("unlock_mio_policy_tooltip"    , mioTooltip MsgUnlockMioPolicy)
-        ,("complete_mio_trait"           , mioTooltip MsgCompleteMioTrait)
+        ,("complete_mio_trait"           , tabledMioTooltip)
         -- Written inside a modifier block, where 'modifierMSG' handles it; this
         -- is for anywhere else it may turn up.
         ,("custom_modifier_tooltip"      , tooltipWith MsgCustomModifierTooltip)
@@ -820,8 +809,6 @@ handlersIdeas = Tr.fromList
 handlersMisc :: Monad m => Trie (StatementHandler m)
 handlersMisc = Tr.fromList
         [("add_ai_strategy"             , addAiStrategy)
-        ,("add_autonomy_ratio"          , addAutonomyRatio MsgAddAutonomyRatio MsgAddAutonomyRatioVar)
-        ,("add_autonomy_score"          , addAutonomyRatio MsgAddAutonomyScore MsgAddAutonomyScoreVar)
         ,("add_advisor_role"            , addAdvisorRole)
         ,("add_country_leader_role"     , addLeaderRole)
         ,("create_country_leader"       , createLeader)
@@ -836,12 +823,11 @@ handlersMisc = Tr.fromList
         ,("swap_country_leader_traits"  , swapLeaderTrait)
         ,("add_resource"                , addResource)
         ,("date"                        , handleDate "After" "Before")
-        ,("has_start_date"              , handleDate "Game initially started after" "Game initially started before")
+        ,("has_start_date"              , tabledStartDate)
         ,("random"                      , random)
         ,("random_list"                 , randomList)
 
         -- Special
-        ,("diplomatic_relation" , diplomaticRelation)
         ,("has_character"       , tabledCharacter)
         ,("retire_character"    , tabledCharacter)
         ,("has_dlc"             , hasDlc)

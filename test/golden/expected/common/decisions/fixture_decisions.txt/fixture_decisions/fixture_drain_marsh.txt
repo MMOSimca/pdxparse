@@ -24,5 +24,8 @@ The event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' option ''“
 | timeout_effect = 
 * Gain Base {{icon|War Support|1}}: {{red|−5.00%}}
 * {{flag|France}}<!-- FRA -->: Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of our country {{opinion|fixture_opinion|1}}.)
+| modifier =
+* MODIFIER_POLITICAL_POWER_GAIN: {{green|+0.10}}
+* Stability: {{red|−5.00%}}
 }}
 <section end=fixture_drain_marsh/>

@@ -27,7 +27,7 @@ module HOI4.Handlers.Generic (
     ,   tabledCompareCompoundLoc
     ,   withFlag
     ,   withBool
-    ,   withFlagOrBool
+    ,   tabledStartResistance
     ,   tabledLocAtom'
     ,   tabledLocAtom
     ,   tabledBlock
@@ -49,7 +49,6 @@ module HOI4.Handlers.Generic (
     ,   TextValue (..)
     ,   parseTV
     ,   textValue
-    ,   textValueKey
     ,   textValueCompare
     ,   tabledTextValueCompare
     ,   withNonlocTextValue
@@ -133,7 +132,8 @@ tabledBlock look _ fields stmt@[pdx| %_ = @scr |] = do
         Just parts -> do
             let fc = facts (concatMap fst parts ++ leftOn)
             said <- ownOrScript stmt fc { fcCompare = listToMaybe (mapMaybe snd parts) } Nothing
-            underLast said <$> traitsUnder look fields scr
+            under <- (++) <$> traitsUnder look fields scr <*> modifiersUnder look fields scr
+            return (underLast said under)
         Nothing -> preStatement stmt
     where
         -- A flag that is on unless the block says otherwise.
@@ -151,14 +151,14 @@ tabledBlock look _ fields stmt@[pdx| %_ = @scr |] = do
             Field name FieldParty : _ -> case inner of
                 [pdx| %_ = ?key |] -> (\icon -> Just [([(SlotField (within <> name), LocWiki icon)], Nothing)]) <$> blParty look key
                 _ -> return Nothing
-            Field _ (FieldAs name kind) : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
-            Field name kind : _ -> valued <$> fieldValue (Field (within <> name) kind) inner
+            Field _ (FieldAs name kind) : _ -> valued <$> fieldValue look (Field (within <> name) kind) inner
+            Field name kind : _ -> valued <$> fieldValue look (Field (within <> name) kind) inner
             [] | any ((== "*") . fName) known -> return (Just [])
                | otherwise -> warn (UnknownSection "a statement written as a block of fields" inner) (return (Just []))
         valued = fmap (\values -> [(values, Nothing)])
 tabledBlock look (Just bare) fields stmt
     | f : _ <- [ f | f <- fields, fName f == bare ] = do
-        mvalues <- fieldValue f stmt
+        mvalues <- fieldValue look f stmt
         case mvalues of
             Just values -> do
                 said <- ownOrScript stmt (facts values) Nothing
@@ -176,7 +176,27 @@ data BlockLookups m = BlockLookups
         -- ^ What a trait grants, written out.
     ,   blParty :: Text -> PPT m Text
         -- ^ The icon the wiki draws an ideology's party with.
+    ,   blBelief :: Text -> PPT m Text
+        -- ^ The icon the wiki draws an ideology with, as a belief.
+    ,   blFocus :: Text -> PPT m (Maybe Text)
+        -- ^ A national focus as the wiki names one in a line, if it is known.
+    ,   blDecision :: Text -> PPT m Text
+        -- ^ A decision or mission as a link to it under its name.
+    ,   blDecisionModifiers :: Text -> PPT m Lines
+        -- ^ What a decision grants while it runs, written out.
     }
+
+-- What the decision a block names grants while it runs, where the block asks
+-- for that to be shown.
+modifiersUnder :: Monad m => BlockLookups m -> [Field] -> GenericScript -> PPT m Lines
+modifiersUnder look fields block
+    | or [ T.toLower yn == "yes"
+         | inner@[pdx| %_ = ?yn |] <- block, Field name FieldShowsModifiers <- fields, matchLhsText name inner ]
+    = concat <$> sequence
+        [ blDecisionModifiers look key
+        | inner <- block, Field name FieldDecision <- fields, matchLhsText name inner
+        , [pdx| %_ = ?key |] <- [inner] ]
+    | otherwise = return []
 
 -- What the traits a block names grant, each in turn.
 traitsUnder :: Monad m => BlockLookups m -> [Field] -> GenericScript -> PPT m Lines
@@ -228,18 +248,26 @@ comparedValue slot (Statement _ op rhs) = do
 comparedValue _ _ = Nothing
 
 -- What a field's value fills its slot with, where it reads as the field's kind.
-fieldValue :: Monad m => Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
-fieldValue (Field _ FieldUnsaid) _ = return (Just [])
-fieldValue (Field name FieldFlagOn) stmt = fieldValue (Field name FieldFlag) stmt
-fieldValue (Field _ FieldNameOrAll) [pdx| %_ = ?key |]
+fieldValue :: Monad m => BlockLookups m -> Field -> GenericStatement -> PPT m (Maybe [(Slot, LocArg)])
+fieldValue _ (Field _ FieldUnsaid) _ = return (Just [])
+fieldValue _ (Field _ FieldShowsModifiers) [pdx| %_ = ?yn |]
+    | T.toLower yn `elem` ["yes", "no"] = return (Just [])
+fieldValue look (Field name FieldFlagOn) stmt = fieldValue look (Field name FieldFlag) stmt
+fieldValue _ (Field _ FieldNameOrAll) [pdx| %_ = ?key |]
     | T.toLower key == "all" = return (Just [])
-fieldValue (Field name FieldNumberOrAll) stmt = case stmt of
+fieldValue look (Field name FieldNumberOrAll) stmt = case stmt of
     [pdx| %_ = ?key |] | T.toLower key == "all" -> return (Just [])
-    _ -> fieldValue (Field name FieldNumber) stmt
-fieldValue (Field _ (FieldAs name kind)) stmt = fieldValue (Field name kind) stmt
-fieldValue (Field _ FieldFlag) [pdx| %_ = ?yn |]
+    _ -> fieldValue look (Field name FieldNumber) stmt
+fieldValue look (Field _ (FieldAs name kind)) stmt = fieldValue look (Field name kind) stmt
+fieldValue _ (Field _ FieldFlag) [pdx| %_ = ?yn |]
     | T.toLower yn == "no" = return (Just [])
-fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <$> case (kind, stmt) of
+-- A pronoun stands for whichever party rules, which no one icon shows.
+fieldValue _ (Field _ FieldIdeology) [pdx| %_ = ?key |]
+    | isPronoun key = return (Just [])
+fieldValue look (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <$> case (kind, stmt) of
+    (FieldFocus, [pdx| %_ = ?key |]) -> fmap LocWiki <$> blFocus look key
+    (FieldDecision, [pdx| %_ = ?key |]) -> Just . LocWiki <$> blDecision look key
+    (FieldIdeology, [pdx| %_ = ?key |]) -> Just . LocWiki <$> blBelief look key
     (FieldCountry, [pdx| %_ = $vartag:$var |]) -> fmap LocWiki <$> eflag (Just HOI4Country) (Right (vartag, var))
     (FieldCountry, [pdx| %_ = ?who |]) -> do
         whoflag <- flagText (Just HOI4Country) who
@@ -247,7 +275,9 @@ fieldValue (Field name kind) stmt = fmap (\value -> [(SlotField name, value)]) <
     (FieldState, [pdx| %_ = $vartag:$var |]) -> fmap LocWiki <$> eGetState (Right (vartag, var))
     (FieldState, [pdx| %_ = !stateid |]) -> Just . LocWiki <$> getStateLoc stateid
     (FieldState, [pdx| %_ = $var |]) -> fmap LocWiki <$> eGetState (Left var)
-    (FieldName, [pdx| %_ = ?key |]) -> Just . LocText <$> getGameL10n key
+    -- Script that writes text where a key belongs has it shown as written,
+    -- placeholders and all: it is no localization to fill in.
+    (FieldName, [pdx| %_ = ?key |]) -> Just . LocText . fromMaybe key <$> getGameL10nIfPresent key
     (FieldScriptName, [pdx| %_ = ?key |]) -> return (Just (LocWiki (typewriterText key)))
     (FieldText, [pdx| %_ = ?text |]) -> return (Just (LocText text))
     (FieldCharacter, [pdx| %_ = ?key |]) -> Just . LocText <$> getCharacterName key
@@ -659,14 +689,13 @@ boolAtom mmsg stmt@[pdx| %_ = ?yn |] | T.map toLower yn `elem` ["yes","no","fals
              (Nothing, Nothing) -> preStatement stmt
 boolAtom _ _ = return Nothing
 
--- | Handler for statements whose RHS may be "yes"/"no" or a tag.
-withFlagOrBool :: Monad m =>
-    (Bool -> ScriptMessage)
-        -> (Text -> Text -> ScriptMessage)
-        -> StatementHandler m
-withFlagOrBool bmsg _ stmt@[pdx| %_ = yes |] = withBool bmsg stmt
-withFlagOrBool bmsg _ stmt@[pdx| %_ = no  |] = withBool bmsg stmt
-withFlagOrBool _ tmsg stmt = withFlag tmsg stmt
+-- | Handler for @start_resistance@, which the game-text table words: written
+-- @yes@ or @no@ it starts or stops resistance outright, and written with a
+-- country it starts it under that occupier.
+tabledStartResistance :: Monad m => StatementHandler m
+tabledStartResistance stmt@[pdx| %_ = ?yn |]
+    | T.toLower yn `elem` ["yes", "no"] = ownOrScript stmt (facts [(SlotOption, LocText (T.toLower yn))]) Nothing
+tabledStartResistance stmt = tabledFlag stmt
 
 -- | Handler for statements that have a number and an icon.
 numericIcon :: Monad m =>
@@ -835,26 +864,6 @@ textValue whatlabel vallabel valmsg varmsg loc stmt@[pdx| %_ = @scr |]
                 return $ varmsg what_icon what_loc var
             _ -> return $ preMessage stmt
 textValue _ _ _ _ _ stmt = preStatement stmt
-
-textValueKey :: forall m. Monad m =>
-    Text                                             -- ^ Label for "what"
-        -> Text                                      -- ^ Label for "how much"
-        -> (Text -> Text -> Double -> ScriptMessage) -- ^ Message constructor, for value
-        -> (Text -> Text -> Text -> ScriptMessage) -- ^ Message constructor, for var
-        -> StatementHandler m
-textValueKey whatlabel vallabel valmsg varmsg stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_tv (parseTV whatlabel vallabel scr)
-    where
-        pp_tv :: TextValue -> PPT m ScriptMessage
-        pp_tv tv = case (tv_what tv, tv_value tv, tv_var tv) of
-            (Just what, Just value,_) -> do
-                what_loc <- decisionLink what =<< getGameL10n what
-                return $ valmsg what_loc what value
-            (Just what, _, Just var) -> do
-                what_loc <- decisionLink what =<< getGameL10n what
-                return $ varmsg what_loc what var
-            _ -> return $ preMessage stmt
-textValueKey _ _ _ _ stmt = preStatement stmt
 
 textValueCompare :: forall m. Monad m =>
     Text                                             -- ^ Label for "what"

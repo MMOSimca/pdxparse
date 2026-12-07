@@ -30,8 +30,8 @@ import qualified Doc
 import MessageTools (boldText, plainNumMin, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
-import StatementUtils -- everything
 import SettingsTypes (LocArg (..))
+import StatementUtils -- everything
 
 import HOI4.Localization
 import HOI4.Messages -- everything
@@ -39,7 +39,7 @@ import HOI4.Types -- everything
 import HOI4.WikiTables (doctrineFolderIds, doctrineFolders)
 
 import HOI4.GameTextTable (Slot (..))
-import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.Handlers.GameText (facts, ownOr, ownOrScript)
 import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink, underLast)
 
 --------------------
@@ -365,8 +365,8 @@ masteryTarget (kind, theid) = doctrineLink kind theid
 -- does not say which kind of part it names, so the grand doctrines are tried
 -- first and anything else is taken for a subdoctrine.
 hasDoctrine :: Monad m => StatementHandler m
-hasDoctrine [pdx| %_ = $theid |] = do
+hasDoctrine stmt@[pdx| %_ = $theid |] = do
     mgrand <- doctrineLocLookup "grand_doctrine" theid
     link <- doctrineLink (maybe "subdoctrine" (const "grand_doctrine") mgrand) theid
-    msgToPP (MsgHasDoctrine link)
+    ownOrScript stmt (facts [(SlotName, LocWiki link)]) Nothing
 hasDoctrine stmt = preStatement stmt

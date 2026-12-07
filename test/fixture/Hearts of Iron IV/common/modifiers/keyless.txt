@@ -1,0 +1,3 @@
+keyless_static = {
+	stability_factor = 0.1
+}

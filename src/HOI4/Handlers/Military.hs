@@ -6,19 +6,15 @@ Handlers for the sizes of the armed forces, divisions and their
 templates, ships, aces, and what moves or damages units.
 -}
 module HOI4.Handlers.Military (
-        countryLockAllDivisionTemplate
-    ,   changeDivisionTemplate
-    ,   damageUnits
+        damageUnits
     ,   numDivisionsInStates
     ,   createRailwayGun
     ,   numPlanesStationedInRegions
-    ,   setDivisionForceAllowRecruiting
     ,   divisionTemplate
     ,   createUnit
     ,   deleteUnits
     ,   teleportArmies
     ,   navalStrengthComparison
-    ,   setDivisionTemplateLock
     ,   createShip
     ,   addUnitsToDivisionTemplate
     ,   transferUnitsFraction
@@ -38,41 +34,21 @@ import qualified Doc -- everything
 import MessageTools (boldText, typewriterText, plainNum, plainPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
+import SettingsTypes (LocArg (..))
 import StatementUtils -- everything
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
+import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (bareInt, joinClauses, msgToPP, preStatement, statedFrom, underLast)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOrScript)
 
 -- | Handler for @gain_xp@, which hands experience to whoever the surrounding
 -- scope is about. The trigger of the same name, which asks about a combat, is a
 -- block and is left to fall through.
---------------------------------------------------------
--- handlers for the country-wide division template locks --
---------------------------------------------------------
-
-countryLockAllDivisionTemplate :: forall m. Monad m => StatementHandler m
--- The reason the lock is given is a localization key the game shows in place of
--- the wording it would otherwise use, which says nothing of what changes.
-countryLockAllDivisionTemplate [pdx| %_ = @scr |] =
-    msgToPP $ MsgLockDivision (null [() | [pdx| is_locked = no |] <- scr])
-countryLockAllDivisionTemplate [pdx| %_ = no |] = msgToPP $ MsgLockDivision False
-countryLockAllDivisionTemplate [pdx| %_ = yes |] = msgToPP $ MsgLockDivision True
-countryLockAllDivisionTemplate stmt = preStatement stmt
-
--- | Which template a division is built to. Script writes the name either bare
--- or in a field of a block.
-changeDivisionTemplate :: forall m. Monad m => StatementHandler m
-changeDivisionTemplate stmt@[pdx| %_ = @scr |] =
-    case fst (extractStmt (matchLhsText "division_template") scr) of
-        Just [pdx| %_ = ?tmpl |] -> msgToPP $ MsgChangeDivisionTemplate tmpl
-        _ -> preStatement stmt
-changeDivisionTemplate [pdx| %_ = ?tmpl |] = msgToPP $ MsgChangeDivisionTemplate tmpl
-changeDivisionTemplate stmt = preStatement stmt
-
 -------------------------------
 -- handler for damage_units  --
 -------------------------------
@@ -170,25 +146,14 @@ numPlanesStationedInRegions stmt@[pdx| %_ = @scr |] = do
         _ -> return []
     let whereloc = if null regionlocs then "the regions named"
                    else T.intercalate ", " regionlocs
+        planes num comparison = ownOrScript stmt
+            (facts [(SlotNumber, LocNum num), (SlotName, LocText whereloc)]) { fcCompare = Just comparison } Nothing
     case mvalue of
-        Just [pdx| %_ > !num |] -> msgToPP $ MsgNumPlanesStationedInRegions "more than" num whereloc
-        Just [pdx| %_ < !num |] -> msgToPP $ MsgNumPlanesStationedInRegions "fewer than" num whereloc
-        Just [pdx| %_ = !num |] -> msgToPP $ MsgNumPlanesStationedInRegions "exactly" num whereloc
+        Just [pdx| %_ > !num |] -> planes num More
+        Just [pdx| %_ < !num |] -> planes num Less
+        Just [pdx| %_ = !num |] -> planes num Exactly
         _ -> preStatement stmt
 numPlanesStationedInRegions stmt = preStatement stmt
-
--------------------------------------------------------
--- handler for set_division_force_allow_recruiting    --
--------------------------------------------------------
-
-setDivisionForceAllowRecruiting :: forall m. Monad m => StatementHandler m
-setDivisionForceAllowRecruiting stmt@[pdx| %_ = @scr |] = do
-    let (mtemplate, rest) = extractStmt (matchLhsText "division_template") scr
-        allowed = null [() | [pdx| force_allow_recruiting = no |] <- rest]
-    case mtemplate of
-        Just [pdx| %_ = ?tmpl |] -> msgToPP $ MsgSetDivisionForceAllowRecruiting tmpl allowed
-        _ -> preStatement stmt
-setDivisionForceAllowRecruiting stmt = preStatement stmt
 
 -----------------------------------
 -- Handler for division_template --
@@ -299,21 +264,28 @@ teleportArmies stmt = preStatement stmt
 data NavalStrengthComparison = NavalStrengthComparison
         {   nsc_other :: Text
         ,   nsc_ratio :: Double
-        ,   nsc_comp :: Text
+        ,   nsc_comp :: Maybe Comparison
         ,   nsc_sub_unit_def_weights :: [(Text,Double)]
         }
 
 newNSC :: NavalStrengthComparison
-newNSC = NavalStrengthComparison "<!--Check Script-->" 0 "<!--Check Script-->" []
+newNSC = NavalStrengthComparison "<!--Check Script-->" 0 Nothing []
 
 navalStrengthComparison :: forall m. Monad m => StatementHandler m
-navalStrengthComparison stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppNSC =<< foldM addLine newNSC scr
+navalStrengthComparison stmt@[pdx| %_ = @scr |] = do
+    nsc <- foldM addLine newNSC scr
+    case nsc_comp nsc of
+        Just comparison -> do
+            (otherflag, weighttext) <- ppNSC nsc
+            ownOrScript stmt (facts
+                [(SlotNumber, LocNum (nsc_ratio nsc)), (SlotCountry, LocWiki otherflag), (SlotField "weights", LocText weighttext)])
+                { fcCompare = Just comparison } Nothing
+        Nothing -> preStatement stmt
     where
         addLine :: NavalStrengthComparison -> GenericStatement -> PPT m NavalStrengthComparison
         addLine nsc [pdx| other = ?txt |] = return nsc { nsc_other = txt }
-        addLine nsc [pdx| ratio > !amt |] = return nsc { nsc_ratio = amt, nsc_comp = "more" }--right
-        addLine nsc [pdx| ratio < !amt |] = return nsc { nsc_ratio = amt, nsc_comp = "less" }--left
+        addLine nsc [pdx| ratio > !amt |] = return nsc { nsc_ratio = amt, nsc_comp = Just More }
+        addLine nsc [pdx| ratio < !amt |] = return nsc { nsc_ratio = amt, nsc_comp = Just Less }
         addLine nsc [pdx| sub_unit_def_weights = @scr |] = return $ foldl' addLine' nsc scr
         addLine nsc stmt = warn (UnknownSection "navalStrengthComparison" stmt) $ return nsc
         addLine' :: NavalStrengthComparison -> GenericStatement -> NavalStrengthComparison
@@ -322,7 +294,7 @@ navalStrengthComparison stmt@[pdx| %_ = @scr |]
             nsc { nsc_sub_unit_def_weights = oldweight ++ [(shiptype, weight)]}
         addLine' nsc stmt = warn (UnknownSection "navalStrengthComparison weights" stmt) nsc
 
-        ppNSC :: NavalStrengthComparison -> PPT m ScriptMessage
+        ppNSC :: NavalStrengthComparison -> PPT m (Text, Text)
         ppNSC nsc = do
             otherflag <- flagText (Just HOI4Country) (nsc_other nsc)
             weighttext <- case nsc_sub_unit_def_weights nsc of
@@ -335,22 +307,8 @@ navalStrengthComparison stmt@[pdx| %_ = @scr |]
                         return $ weighttxt <> " for " <> shiploc)
                         weights
                     return $ " with weight " <> T.intercalate ", " weightype
-            return $ MsgavalStrengthComparison (nsc_ratio nsc) (nsc_comp nsc) otherflag weighttext
+            return (otherflag, weighttext)
 navalStrengthComparison stmt = preStatement stmt
-
--- | Handler for @set_division_template_lock@, which stops a template being edited
--- and its divisions being trained or disbanded, or lets them be again.
-setDivisionTemplateLock :: Monad m => StatementHandler m
-setDivisionTemplateLock stmt@[pdx| %_ = @scr |] = case (template, locked) of
-    (Just name, Just yn) -> msgToPP (MsgSetDivisionTemplateLock name yn)
-    _ -> preStatement stmt
-    where
-        (template, locked) = foldl' addLine (Nothing, Nothing) scr
-        addLine (t, l) [pdx| division_template = ?name |] = (Just name, l)
-        addLine (t, l) [pdx| is_locked = yes |] = (t, Just True)
-        addLine (t, l) [pdx| is_locked = no |] = (t, Just False)
-        addLine acc stmt = warn (UnknownSection "set_division_template_lock" stmt) acc
-setDivisionTemplateLock stmt = preStatement stmt
 
 ----------------------------
 -- Handler for create_ship --
@@ -403,7 +361,7 @@ addUnitsToDivisionTemplate stmt@[pdx| %_ = @scr |] =
     case foldl' addLine (Nothing, []) scr of
         (Just name, units@(_:_)) -> do
             unitlocs <- traverse getGameL10n units
-            msgToPP (MsgAddUnitsToDivisionTemplate name (joinClauses unitlocs))
+            ownOrScript stmt (facts [(SlotName, LocText name), (SlotField "units", LocText (joinClauses unitlocs))]) Nothing
         _ -> preStatement stmt
     where
         addLine (n, us) [pdx| template_name = ?nm |] = (Just nm, us)

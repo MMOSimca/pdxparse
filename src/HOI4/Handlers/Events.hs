@@ -7,16 +7,13 @@ national focus.
 -}
 module HOI4.Handlers.Events (
         triggerEvent
-    ,   focusProgress
-    ,   handleFocus
     ,   focusPrerequisite
     ,   tabledFocus
-    ,   focusUncomplete
     ,   loadFocusTree
-    ,   addHistoryEntry
     ,   locandid
     ,   tabledLocAndId
-    ,   unlockDecisionTooltip
+    ,   decisionName
+    ,   focusShown
     ,   reduceFocusCompletionCost
     ) where
 
@@ -29,7 +26,7 @@ import Control.Monad (foldM)
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (iquotes, typewriterText, plainPc, reducedNum, formatHours)
+import MessageTools (iquotes, typewriterText, formatHours)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (concatMapM, LocArg (..))
@@ -179,36 +176,8 @@ focusIconKeyLoc nf = do
             nf_loc <- getGameL10n nfKey
             return $ Just (nfIcon, nfKey, nf_loc)
 
-focusProgress :: Monad m =>
-    (Text -> Text -> ScriptMessage)
-        -> StatementHandler m
-focusProgress msg stmt@[pdx| $lhs = @compa |] = do
-    let nf = fromMaybe "<!-- Check Script -->" (getfoc compa)
-        compare = fromMaybe "<!-- Check Script -->" (getcomp compa)
-    mfoc <- focusShown nf
-    case mfoc of
-        Nothing -> preStatement stmt
-        Just shown -> msgToPP (msg shown compare)
-    where
-        getfoc :: [GenericStatement] -> Maybe Text
-        getfoc [] = Nothing
-        getfoc (stmt@[pdx| focus = $id |] : _) = Just id
-        getfoc (_ : ss) = getfoc ss
-        getcomp :: [GenericStatement] -> Maybe Text
-        getcomp [] = Nothing
-        getcomp (stmt@[pdx| progress > !num |] : _)
-            = Just $ "more than " <> Doc.doc2text (reducedNum plainPc num)
-        getcomp (stmt@[pdx| progress < !num |] : _)
-            = Just $ "less than " <> Doc.doc2text (reducedNum plainPc num)
-        getcomp (_ : ss) = getcomp ss
-focusProgress _ stmt = preStatement stmt
-
-handleFocus :: Monad m =>
-    (Text -> ScriptMessage)
-        -> StatementHandler m
-handleFocus msg stmt = focusAtom (Just msg) stmt stmt
-
--- | As 'handleFocus', for a statement the game-text table words in every form.
+-- | Handler for a statement naming a national focus, bare or in the @focus@
+-- field of a block, which the game-text table words in every form.
 tabledFocus :: Monad m => StatementHandler m
 tabledFocus stmt = focusAtom Nothing stmt stmt
 
@@ -267,35 +236,6 @@ focusPrerequisite stmt@[pdx| %_ = $nf |] = do
             msgToPP (MsgFocus shown)
 focusPrerequisite stmt = preStatement stmt
 
-data UncFoc = UncFoc
-        {   uf_focus :: Text
-        ,   uf_uncomplete_children :: Bool
-        }
-
-newUF :: UncFoc
-newUF = UncFoc "<!-- Check Game Script -->" False
-
-focusUncomplete :: Monad m =>
-    (Text -> Bool -> ScriptMessage)
-        -> StatementHandler m
-focusUncomplete msg stmt@[pdx| $lhs = @scr |] = do
-    msgToPP =<< ppuf (foldl' addLine newUF scr)
-    where
-        addLine :: UncFoc -> GenericStatement -> UncFoc
-        addLine uf [pdx| focus = ?what |] = uf { uf_focus =  what }
-        addLine uf [pdx| uncomplete_children = %rhs |]
-            | GenericRhs "yes" [] <- rhs = uf { uf_uncomplete_children = True }
-            | GenericRhs "no"  [] <- rhs = uf { uf_uncomplete_children = False }
-        addLine uf [pdx| refund_political_power = %_ |] = uf
-        addLine uf scr = warn (UnknownSection "uncomplete_national_focus" scr) uf
-
-        ppuf uf = do
-            mfoc <- focusShown (uf_focus uf)
-            case mfoc of
-                Nothing -> return $ preMessage stmt -- unknown national focus
-                Just shown -> return $ msg shown (uf_uncomplete_children uf)
-focusUncomplete _ stmt = preStatement stmt
-
 ---------------------------------
 -- Handler for load_focus_tree --
 ---------------------------------
@@ -308,17 +248,6 @@ loadFocusTree stmt@[pdx| %_ = @scr |] = case extractStmt (matchLhsText "keep_com
         (Just tree,_) -> withNonlocAtom MsgLoadFocusTree tree
         _-> preStatement stmt
 loadFocusTree stmt = preStatement stmt
-
------------------------------------
--- handler for add_history_entry --
------------------------------------
-
-addHistoryEntry :: forall m. Monad m => StatementHandler m
-addHistoryEntry stmt@[pdx| %_ = @scr |] =
-    case fst (extractStmt (matchLhsText "key") scr) of
-        Just [pdx| %_ = ?key |] -> msgToPP . MsgAddHistoryEntry =<< getGameL10n key
-        _ -> preStatement stmt
-addHistoryEntry stmt = preStatement stmt
 
 locandid :: Monad m =>
     (Text -> Text -> ScriptMessage) -> StatementHandler m
@@ -346,17 +275,6 @@ decisionName key = do
     withRootIdent mthis $
         withFromIdent (decTargetIdent =<< HM.lookup key decs) $
             getGameL10n key
-
--- unlock decision tooltip
-
-unlockDecisionTooltip :: forall m. Monad m => StatementHandler m
-unlockDecisionTooltip stmt@[pdx| %_ = $_ |] = locandid MsgUnlockDecisionTooltip stmt
-unlockDecisionTooltip stmt@[pdx| %_ = @scr |] = do
-    let (mname, _) = extractStmt (matchLhsText "decision") scr
-    case mname of
-        Just stmt@[pdx| %_ = ?txt |] -> locandid MsgUnlockDecisionTooltip stmt
-        _ -> preStatement stmt
-unlockDecisionTooltip stmt = preStatement stmt
 
 -------------------------------------
 -- Handler for national focus costs --

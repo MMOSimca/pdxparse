@@ -37,8 +37,8 @@ import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (getbaretraits, joinClauses, msgToPP, plainLine, preStatement, thisContext)
-import HOI4.Handlers.GameText (Facts (..), facts, ownLines, ownOr, ownOrScript)
+import HOI4.Handlers.Core (getbaretraits, joinClauses, plainLine, preStatement, thisContext)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownLines, ownOr, ownOrScript)
 import HOI4.Handlers.Generic (parseTA, TextAtom (..))
 import HOI4.Handlers.Industry (mioTooltip)
 import HOI4.Handlers.Characters (getLeaderTraits)
@@ -52,12 +52,13 @@ amountTakenIdeas :: forall m. Monad m => StatementHandler m
 amountTakenIdeas stmt@[pdx| %_ = @scr |] = case foldl' addLine (Nothing, []) scr of
     (Just (comp, amt), slots@(_:_)) -> do
         slotlocs <- traverse getGameL10n slots
-        msgToPP $ MsgAmountTakenIdeas comp amt (joinClauses slotlocs)
+        ownOrScript stmt (facts [(SlotNumber, LocNum amt), (SlotName, LocText (joinClauses slotlocs))])
+            { fcCompare = Just comp } Nothing
     _ -> preStatement stmt
     where
-        addLine (amt, slots) [pdx| amount > !n |] = (Just ("more than", n), slots)
-        addLine (amt, slots) [pdx| amount < !n |] = (Just ("fewer than", n), slots)
-        addLine (amt, slots) [pdx| amount = !n |] = (Just ("exactly", n), slots)
+        addLine (amt, slots) [pdx| amount > !n |] = (Just (More, n), slots)
+        addLine (amt, slots) [pdx| amount < !n |] = (Just (Less, n), slots)
+        addLine (amt, slots) [pdx| amount = !n |] = (Just (Exactly, n), slots)
         -- The slots are named one after another with nothing between them, or
         -- written out bare where there is only the one to name.
         addLine (amt, slots) [pdx| slots = @scr |] = (amt, slots ++ mapMaybe slotName scr)

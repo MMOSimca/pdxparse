@@ -130,10 +130,10 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
             Nothing -> return Nothing
             Just (pick, saysNot, signed) -> do
                 -- A loss is said by its own words, of the number without its sign.
-                let said = case pick of
-                        BySign slot _ _ | Just (LocNum n) <- lookup slot (fcValues signed), n < 0 ->
-                            signed { fcValues = (slot, LocNum (abs n)) : fcValues signed }
-                        _ -> signed
+                let said = signed { fcValues =
+                        [ (slot, LocNum (abs n)) | slot <- signSlots pick
+                        , Just (LocNum n) <- [lookup slot (fcValues signed)], n < 0 ]
+                        ++ fcValues signed }
                 mtext <- maybe (return Nothing) (renderSentence said) =<< resolvePick signed pick
                 case mtext of
                     Just (key, text) | not (T.null text) -> do
@@ -215,6 +215,14 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
                 Exactly -> Nothing
         headingShape (Header _) = Just Heading
         headingShape _ = Nothing
+        -- The slots a pick chooses between a gain and a loss by, wherever in it
+        -- that choice is made.
+        signSlots p = case p of
+            BySign slot _ _ -> [slot]
+            ByWord _ alts other -> concatMap (signSlots . snd) alts ++ signSlots other
+            ByKnown _ known other -> signSlots known ++ signSlots other
+            ByGiven _ given other -> signSlots given ++ signSlots other
+            _ -> []
 
 -- | The facts with what the statement stands in added to them, where that is
 -- one country, one state or one special project that is known: something no
@@ -280,6 +288,9 @@ resolvePick fc (BySign slot gain loss) = return . Just $ case lookup slot (fcVal
     _ -> gain
 resolvePick fc (ByKnown slot known other) =
     resolvePick fc (if isJust (lookup slot (fcValues fc)) then known else other)
+resolvePick fc (ByGiven slot given other) = resolvePick fc $ case lookup slot (fcValues fc) of
+    Just (LocNum _) -> given
+    _ -> other
 
 -- | Look a name up among alternatives, whatever its case.
 lookupNamed :: Maybe Text -> [(Text, a)] -> Maybe a
