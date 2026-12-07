@@ -61,6 +61,9 @@ data ScriptChunk
     | TooltipEffectChunk GenericStatement GenericScript
       -- ^ The tooltip saying in a sentence what a run of effects comes to,
       --   and the body of the @effect_tooltip@ standing for those effects.
+    | HeadedChunk GenericStatement ScriptChunk
+      -- ^ A tooltip whose text ends by announcing what comes next, and the
+      --   tooltip and effects it announces.
     | AnnouncedChunk ScriptChunk GenericStatement
       -- ^ An @event_option_tooltip@, and whatever script writes just before
       --   it, under which the effects it stands for are listed.
@@ -70,7 +73,29 @@ data ScriptChunk
 
 -- | Split a script into the chunks that are shown as a whole.
 chunkScript :: Monad m => GenericScript -> PPT m [ScriptChunk]
-chunkScript scr = chunkStates =<< (chunkOptionTooltips . chunkIdeaSlots . chunkTooltipEffects) <$> chunkDynModVars scr
+chunkScript scr = chunkStates =<< chunkHeadings . chunkOptionTooltips . chunkIdeaSlots . chunkTooltipEffects =<< chunkDynModVars scr
+
+-- | Group a tooltip that ends in a colon with the tooltip and
+-- @effect_tooltip@ written right after it. Script writes the three where what
+-- the effects come to only happens later or on some condition: the first
+-- tooltip says when ("When the National Spirit is removed:"), and the pair
+-- says what. The colon is the game's own way of saying the line heads what
+-- follows it, and the pair is the one thing after it that is plainly written
+-- to be read with it, so no more than that is stood under it.
+chunkHeadings :: Monad m => [ScriptChunk] -> PPT m [ScriptChunk]
+chunkHeadings (chunk : pair@(TooltipEffectChunk _ _) : rest)
+    | Just tt@[pdx| custom_effect_tooltip = $key |] <- loneTooltip chunk = do
+        heads <- T.isSuffixOf ":" . T.strip <$> getGameL10n key
+        if heads then (HeadedChunk tt pair :) <$> chunkHeadings rest
+                 else (chunk :) <$> chunkHeadings (pair : rest)
+    where
+        loneTooltip (PlainStmt stmt) = Just stmt
+        -- A tooltip taken for one announcing a slot's ideas by its key
+        -- ("remove_spirit_effect"), which went on to announce none.
+        loneTooltip (IdeaSlotChunk stmt []) = Just stmt
+        loneTooltip _ = Nothing
+chunkHeadings (chunk : rest) = (chunk :) <$> chunkHeadings rest
+chunkHeadings [] = return []
 
 -- | Group a tooltip with the @effect_tooltip@ that follows it. Script writes
 -- the pair where the game is to say in one sentence what a run of effects comes
@@ -110,8 +135,16 @@ chunkOptionTooltips = reverse . foldl' addChunk []
 ppTooltipEffectChunk :: Monad m =>
     GenericStatement -> GenericScript -> PPT m Lines
 ppTooltipEffectChunk tt scr = do
-    ttmsg <- ppOne tt
-    underLast ttmsg <$> ppMany scr
+    -- Where the effects open by changing a dynamic modifier, the tooltip is
+    -- the one announcing which modifier that is, as it would be had script
+    -- written the changes right after it rather than inside the block, and
+    -- the two are shown the way that is.
+    announced <- chunkDynModVars (tt : scr)
+    case announced of
+        DynModChunk (_:_) _ _ _ : _ -> ppMany (tt : scr)
+        _ -> do
+            ttmsg <- ppOne tt
+            underLast ttmsg <$> ppMany scr
 
 -- | Group each run of consecutive state scopes that come to the same thing, so
 -- that what befalls all of them is said once with the states named together,

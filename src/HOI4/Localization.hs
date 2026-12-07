@@ -130,15 +130,21 @@ eventLink eid shown = do
 -- ('focusPageTag') and the focus's id, and gets the picture, the name and the
 -- row to link to out of the modules "HOI4.FocusModules" writes. A focus on no
 -- page of the wiki is left as the words given.
-focusLink :: Monad m => Text -> Text -> PPT m Text
-focusLink fid shown = do
+--
+-- The template draws the picture large, as suits a focus standing on a line of
+-- its own among what another focus requires. In running text that is taller
+-- than the line, so there the template is told to draw it at the height of
+-- one.
+focusLink :: Monad m => Bool -> Text -> Text -> PPT m Text
+focusLink inline fid shown = do
     focuses <- getNationalFocus
     return $ case HM.lookup fid focuses of
         -- A tag none of those modules holds would only draw the template's
         -- error.
         Just nf | Just page <- focusPage focuses nf
                 , Just _ <- focusModuleOf (focusPageTag page) ->
-            "{{Focus|" <> focusPageTag page <> "|" <> nf_id nf <> "}}"
+            "{{Focus|" <> focusPageTag page <> "|" <> nf_id nf
+                <> (if inline then "|size=22px" else "") <> "}}"
         _ -> shown
 
 -- | As 'eventLink', for a decision or a mission, through the wiki's

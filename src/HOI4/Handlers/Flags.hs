@@ -41,9 +41,9 @@ import HOI4.Handlers.Generic (withMaybelocAtom2)
 
 hasDlc :: Monad m => StatementHandler m
 hasDlc stmt@[pdx| %_ = ?dlc |]
-    -- The game names the expansion, and the wiki shows its icon along with the
-    -- name wherever it has one.
-    = ownOrScript stmt (facts [(SlotDlc, LocWiki (if T.null dlc_icon then dlc else dlc_icon <> " " <> dlc))]) Nothing
+    -- The game names the expansion, and the wiki shows its icon wherever it
+    -- has one, which writes the name out beside the picture itself.
+    = ownOrScript stmt (facts [(SlotDlc, LocWiki (if T.null dlc_icon then dlc else dlc_icon))]) Nothing
     where
         -- Script does not always spell an expansion's name the way its store
         -- page does ("Peace For Our Time"), and the difference is never more

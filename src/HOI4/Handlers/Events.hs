@@ -212,7 +212,7 @@ focusShown nf = do
     mfoc <- focusIconKeyLoc nf
     case mfoc of
         Nothing -> return Nothing
-        Just (icon, key, loc) -> Just <$> focusLink key
+        Just (icon, key, loc) -> Just <$> focusLink True key
             ("[[File:" <> icon <> ".png|28px]] <!-- " <> key <> " -->" <> Doc.doc2text (iquotes loc))
 
 -- | A focus named as what another focus needs. Where the tree is on no page of
@@ -228,7 +228,7 @@ focusPrerequisite stmt@[pdx| %_ = $nf |] = do
         Nothing -> preStatement stmt -- unknown national focus
         Just (icon, key, loc) -> do
             let anchor = maybe loc focusAnchor (HM.lookup nf nfs)
-            shown <- focusLink key $ mconcat
+            shown <- focusLink False key $ mconcat
                 [ "[[File:", icon, ".png|x36px|alt=", loc, "|link=#", anchor, "]]"
                 , " <!-- ", key, " -->", Doc.doc2text (iquotes loc) ]
             msgToPP (MsgFocus shown)

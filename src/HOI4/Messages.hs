@@ -2082,13 +2082,17 @@ instance RenderMessage Script ScriptMessage where
             -> mconcat
                 [ "Gains a "
                 , toMessage (italicText _what)
-                , " {{icon|cb|1}} "
+                , " {{icon|cb|1}}"
                 , _state
                 , " against "
                 , _whom
-                , " for "
-                , toMessage (plainNumMin _amt)
-                , " days"
+                -- A war goal set to run out after no days at all is one that
+                -- never runs out.
+                , if _amt <= 0 then " indefinitely" else mconcat
+                    [ " for "
+                    , toMessage (plainNumMin _amt)
+                    , plural _amt " day" " days"
+                    ]
                 ]
         MsgRegion {scriptMessageRegion = _region}
             -> mconcat

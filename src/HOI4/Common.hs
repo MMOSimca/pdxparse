@@ -116,6 +116,7 @@ ppChunk (PlainStmt stmt) = ppOne stmt
 ppChunk (DynModChunk tts dmods isSet mods) = ppDynModChunk tts dmods isSet mods
 ppChunk (IdeaSlotChunk tt ideas) = ppIdeaSlotChunk tt ideas
 ppChunk (TooltipEffectChunk tt scr) = ppTooltipEffectChunk tt scr
+ppChunk (HeadedChunk tt chunk) = underLastWritten <$> ppOne tt <*> ppChunk chunk
 ppChunk (AnnouncedChunk before opt) = underLast <$> ppChunk before <*> ppOne opt
 ppChunk (StateChunk states block_pp) = return [Line (MsgState states) block_pp]
 

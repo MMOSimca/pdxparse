@@ -226,7 +226,7 @@ ideasAtom addIdea mmsg stmt@[pdx| $lhs = %idea |] = case idea of
         ideaLine :: Text -> PPT m Lines
         ideaLine name = do
             mslot <- ideaSlot name
-            mfound <- handleIdea addIdea name
+            mfound <- if isJust mmsg then handleIdea addIdea name else askedIdea name
             case mfound of
                 Nothing -> preStatement stmt
                 Just (category, shown, key, loc, meffectbox) -> do
@@ -245,7 +245,13 @@ getbareidea _ = "<!-- Check Script -->"
 handleIdea :: Monad m =>
         Bool -> Text ->
            PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
-handleIdea = handleIdea' False
+handleIdea = handleIdea' False True
+
+-- | As 'handleIdea', for a condition asking after an idea rather than an
+-- effect handing one out or taking one away.
+askedIdea :: Monad m =>
+        Text -> PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
+askedIdea = handleIdea' False False False
 
 -- | As 'handleIdea', for an idea named for what it grants rather than to say
 -- which one it is. A national spirit says what it grants wherever it turns up,
@@ -255,7 +261,7 @@ handleIdea = handleIdea' False
 handleIdeaWithEffects :: Monad m =>
         Bool -> Text ->
            PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
-handleIdeaWithEffects = handleIdea' True
+handleIdeaWithEffects = handleIdea' True True
 
 -- | The category an idea is filed under, or the slot an advisor's idea fills,
 -- as script names them, which is what the game picks its words for the idea
@@ -275,9 +281,9 @@ lookupAnyCase name table = HM.lookup name table <|>
     listToMaybe [v | (k, v) <- HM.toList table, T.toLower k == T.toLower name]
 
 handleIdea' :: Monad m =>
-        Bool -> Bool -> Text ->
+        Bool -> Bool -> Bool -> Text ->
            PPT m (Maybe (Text, Text, Text, Text, Maybe Lines))
-handleIdea' always addIdea ide = do
+handleIdea' always effect addIdea ide = do
     ides <- getIdeas
     charto <- getCharToken
     let midea = lookupAnyCase ide ides
@@ -285,15 +291,30 @@ handleIdea' always addIdea ide = do
         Just iidea -> do
             let ideaKey = id_id iidea
                 ideaname = id_name iidea
-            ideaIcon <- getIdeaIcon iidea
+                -- An idea filed under @hidden_ideas@ is one no screen of the
+                -- game lists: script's way of having a country carry
+                -- modifiers out of sight.
+                hidden = id_category iidea == "hidden_ideas"
+            -- Such an idea is seldom given a picture, there being nowhere
+            -- for the game to draw it, and one the game does not have is not
+            -- asked for.
+            ideaIcon <- if hidden then fromMaybe "" <$> getIdeaIconIfPresent iidea
+                                  else getIdeaIcon iidea
             -- The idea's name and what it grants are drawn for the country
             -- gaining it, which is the current scope, whose own ROOT it is.
             idea_loc <- thisContext $ getGameL10n ideaname
-            category <- if id_category iidea == "country" then getGameL10n "FE_COUNTRY_SPIRIT" else getGameL10n $ id_category iidea
+            category <- if id_category iidea == "country" then getGameL10n "FE_COUNTRY_SPIRIT"
+                -- The game has no name for the category either.
+                else if hidden then return "hidden national spirit"
+                else getGameL10n $ id_category iidea
             -- What an idea grants is never a condition, whatever the statement
             -- naming the idea stands under.
             effectbox <- withNegated False $ thisContext $ modmessage iidea idea_loc ideaKey ideaIcon
-            effectboxNS <- if addIdea && (always || id_category iidea == "country")
+            -- A hidden idea's name is often that of something else the
+            -- country has, or no name at all, so what it grants is the one
+            -- thing that says which it is -- as much where it is taken away
+            -- as where it is handed out.
+            effectboxNS <- if (addIdea && (always || id_category iidea == "country")) || (effect && hidden)
                               then return $ Just effectbox else return Nothing
             -- The wiki has an icon of its own for each of the country's laws,
             -- keyed by the law's name, and shows a law by that rather than by
@@ -319,6 +340,14 @@ handleIdea' always addIdea ide = do
                     _ -> getGameL10n $ adv_idea_token cchat
                 slot <- getGameL10n (adv_advisor_slot cchat)
                 return $ Just (slot, "", namekey, name_loc, Nothing)
+
+-- | The picture the game shows an idea with, where it has one.
+getIdeaIconIfPresent :: Monad m => HOI4Idea -> PPT m (Maybe Text)
+getIdeaIconIfPresent iidea = do
+    micon <- getGameInterfaceIfPresent ("GFX_idea_" <> id_id iidea)
+    case micon of
+        Nothing -> getGameInterfaceIfPresent (id_picture iidea)
+        Just idicon -> return (Just idicon)
 
 -- | The picture the game shows an idea with, falling back on the generic one.
 getIdeaIcon :: Monad m => HOI4Idea -> PPT m Text
