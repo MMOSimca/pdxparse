@@ -26,17 +26,21 @@ import qualified Data.Text as T
 import Control.Monad (foldM)
 
 import Abstract -- everything
-import MessageTools (typewriterText)
+import qualified Doc
+import MessageTools (boldText, plainNumMin, typewriterText)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import StatementUtils -- everything
+import SettingsTypes (LocArg (..))
 
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 import HOI4.WikiTables (doctrineFolderIds, doctrineFolders)
 
-import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink)
+import HOI4.GameTextTable (Slot (..))
+import HOI4.Handlers.GameText (facts, ownOr)
+import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preMessage, preStatement, sectionLink, underLast)
 
 --------------------
 -- add_tech_boost --
@@ -93,7 +97,12 @@ addTechBonus stmt@[pdx| %_ = @scr |]
                     (_, Just ahead) ->
                         MsgAddTechBonusAhead ahead techcat uses
                     _ -> warn (BadValue "add_technology_bonus" stmt) $ preMessage stmt
-            msgToPP tbmsg
+                values = usesValues uses ++ [ (SlotField "list", LocWiki techcat) ]
+                    ++ [ (SlotField "bonus", LocNum bonus) | Just bonus <- [tb_bonus atb] ]
+                    ++ [ (SlotField "ahead_reduction", LocNum ahead) | Just ahead <- [tb_ahead_reduction atb] ]
+            case (tb_bonus atb, tb_ahead_reduction atb) of
+                (Nothing, Nothing) -> msgToPP tbmsg
+                _ -> ownOr stmt (facts values) tbmsg
 addTechBonus stmt = preStatement stmt
 
 -------------------------------------
@@ -152,11 +161,24 @@ addDoctrineCostReduction stmt@[pdx| %_ = @scr |]
         -- What the reduction covers is said in the same breath as the
         -- reduction itself, however many doctrines that is.
         pp_dcr :: DoctrineCostReduction -> PPT m Lines
-        pp_dcr dcr = msgToPP $ MsgAddDoctrineCostReduction
+        pp_dcr dcr = ownOr stmt (facts values) $ MsgAddDoctrineCostReduction
             (dcr_uses dcr)
             (dcr_cost_reduction dcr)
-            (joinClauses (dcr_category dcr ++ dcr_technology dcr))
+            what
+            where
+                what = joinClauses (dcr_category dcr ++ dcr_technology dcr)
+                values = usesValues (dcr_uses dcr)
+                    ++ [ (SlotField "cost_reduction", LocNum (dcr_cost_reduction dcr)), (SlotField "list", LocWiki what) ]
 addDoctrineCostReduction stmt = preStatement stmt
+
+-- | How many times a limited-use bonus can be used: the number itself, and the
+-- text that goes in front of a line that names the bonus. The game puts text
+-- of its own there that is not in its localization, so ours stands in: the
+-- number in bold with an "x" behind it, as pdxparse has always written it.
+usesValues :: Double -> [(Slot, LocArg)]
+usesValues uses =
+    [ (SlotField "uses", LocNum uses)
+    , (SlotField "uses_prefix", LocWiki (boldText (Doc.doc2text (plainNumMin uses) <> "x") <> " ")) ]
 
 setTechnology :: forall m. Monad m => StatementHandler m
 setTechnology stmt@[pdx| %_ = @scr |] =
@@ -259,7 +281,13 @@ masteryStmt :: forall m. Monad m =>
     -> StatementHandler m
 masteryStmt amtlabel what mkmsg stmt@[pdx| %_ = @scr |] =
     case mkmsg amount days of
-        Just msg -> masteryTargets msg targets
+        Just msg -> do
+            (target, under) <- masteryTargetsText targets
+            let values = [ (SlotField "target", LocWiki target) ]
+                    ++ [ (SlotField amtlabel, LocNum n) | Just n <- [amount] ]
+                    ++ [ (SlotField "days", LocNum n) | Just n <- [days] ]
+            said <- ownOr stmt (facts values) (msg target)
+            return (underLast said under)
         _ -> preStatement stmt
     where
         (amount, days, targets) = foldl' addLine (Nothing, Nothing, []) scr
@@ -313,6 +341,15 @@ masteryTargets msg conds = do
         conditionText "sub_doctrine" link = "Have the " <> link <> " subdoctrine"
         conditionText "track" link = "Are of type " <> link
         conditionText _ link = link
+
+-- | As 'masteryTargets', the part of the tree as words to go into a line, and
+-- the lines that go under it where it takes more than one condition to say.
+masteryTargetsText :: Monad m => [(Text, Text)] -> PPT m (Text, Lines)
+masteryTargetsText conds = do
+    said <- masteryTargets MsgUnprocessed conds
+    return $ case said of
+        [Line (MsgUnprocessed target) under] -> (target, under)
+        _ -> ("every doctrine", [])
 
 -- | How one way of narrowing down where the mastery goes is written out on its
 -- own. A track holds a run of subdoctrines rather than being one thing, so it is

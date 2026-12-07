@@ -232,6 +232,15 @@ country_event = {
 				level = 1
 				instant_build = yes
 			}
+			add_building_construction = {
+				type = arms_factory
+				level = 2
+			}
+			add_building_construction = {
+				type = infrastructure
+				level = 1
+				province = { all_provinces = yes limit_to_border = yes }
+			}
 			set_demilitarized_zone = no
 			add_compliance = 15
 			set_resistance = 0
@@ -248,6 +257,9 @@ country_event = {
 			remove_from_tech_sharing_group = fixture_group
 			event_option_tooltip = fixture.2.a
 			add_opinion_modifier = { target = GER modifier = fixture_opinion }
+			add_opinion_modifier = { target = GER modifier = fixture_opinion years = 2 }
+			reverse_add_opinion_modifier = { target = GER modifier = fixture_opinion }
+			remove_opinion_modifier = { target = GER modifier = fixture_opinion }
 		}
 		custom_effect_tooltip = fixture_custom_tt
 	}
@@ -255,6 +267,56 @@ country_event = {
 		name = fixture.1.b
 		trigger = { has_idea = fixture_spirit }
 		add_war_support = -0.02
+		add_tech_bonus = { name = fixture_spirit bonus = 0.5 uses = 2 category = infantry_weapons }
+		add_tech_bonus = { ahead_reduction = 1 category = infantry_weapons }
+		add_tech_bonus = { bonus = 1 ahead_reduction = 0.5 uses = 1 category = infantry_weapons }
+		add_doctrine_cost_reduction = { cost_reduction = 0.5 uses = 1 category = land_doctrine }
+		set_politics = { ruling_party = fascism elections_allowed = no election_frequency = 48 }
+		set_popularities = { fascism = 60 democratic = 40 }
+		set_rule = { can_not_declare_war = yes }
+		create_equipment_variant = {
+			name = "Fixture Runabout"
+			type = light_tank_chassis_1
+			modules = { main_armament_slot = tank_heavy_machine_gun special_type_slot_1 = empty special_type_slot_2 = tank_heavy_machine_gun }
+			upgrades = { tank_armor_upgrade = 2 tank_engine_upgrade = 0 }
+		}
+		create_equipment_variant = { type = light_tank_chassis_1 }
+		add_equipment_to_stockpile = { type = infantry_equipment amount = 1500 producer = FRA }
+		add_equipment_to_stockpile = { type = infantry_equipment amount = -200 }
+		add_equipment_production = { equipment = { type = infantry_equipment creator = FRA version_name = "Fixture Rifle" } requested_factories = 2 progress = 0.5 }
+		send_equipment = { equipment = infantry_equipment amount = 500 target = FRA old_prioritised = yes }
+		send_equipment = { type = infantry_equipment amount = 100 target = FRA }
+		add_timed_idea = { idea = fixture_spirit days = 90 }
+		add_timed_idea = { idea = fixture_spirit months = 6 }
+		modify_timed_idea = { idea = fixture_spirit days = -30 }
+		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit_two }
+		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit_two days = 100 }
+		swap_ideas = { remove_idea = fixture_spirit add_idea = fixture_spirit add_days = 20 }
+		add_country_leader_role = { character = GER_fixture_general promote_leader = yes country_leader = { ideology = nazism traits = { fixture_trait_old } } }
+		add_country_leader_role = { country_leader = { ideology = nazism } }
+		add_advisor_role = { character = GER_fixture_general advisor = { slot = air_chief } activate = yes }
+		deactivate_advisor = GER_fixture_general
+		swap_ruler_traits = { remove = fixture_trait_old add = fixture_trait_new }
+		swap_country_leader_traits = { remove = fixture_trait_old add = fixture_trait_old }
+		if = {
+			limit = {
+				has_equipment = { infantry_equipment > 99 }
+				NOT = { has_equipment = { infantry_equipment < 50 } }
+				has_resources_in_collection = { collection = collection:faction_members resource = steel amount > 10 }
+				collection_size = { input = collection:faction_members value > 2 }
+				collection_size = { input = { input = game:all_states operators = { limit = { is_coastal = yes } } name = COLLECTION_FIXTURE_COASTS } value > 4 }
+				collection_size = { input = { input = game:scope operators = { faction_members } } value < 1 }
+				collection_size = { input = { input = game:all_states operators = { limit = { is_coastal = yes } } } value > 4 }
+				has_power_balance = { id = fixture_bop }
+			}
+			build_railway = { level = 2 path = { 10 20 30 } }
+			add_mastery = { amount = 100 }
+			add_daily_mastery = { amount = 0.5 days = 30 }
+			add_mastery_bonus = { bonus = 0.1 days = 90 }
+			remove_power_balance = { id = fixture_bop }
+			add_power_balance_value = { id = fixture_bop value = -0.05 tooltip_side = fixture_bop_left }
+			add_power_balance_value = { id = fixture_bop value = 0.1 }
+		}
 		if = {
 			limit = { has_completed_focus = fixture_focus_army }
 			add_manpower = 5000

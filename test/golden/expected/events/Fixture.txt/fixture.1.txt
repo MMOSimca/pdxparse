@@ -210,6 +210,8 @@
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place
 * {{state|1}}:
 :* Add {{green|1}} {{icon|infrastructure|1}}
+:* Start construction of {{green|2}} {{icon|mic|1}}
+:* Start construction of {{green|1}} {{icon|infrastructure|1}}, on all provinces, on a border province
 :* Will no longer be a demilitarized zone
 :* Compliance: {{green|+15.0%}}
 :* Set Resistance: '''0%'''
@@ -228,6 +230,9 @@
 ::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
 ::* Activate decision: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
 :* Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
+:* Gains {{opinion|fixture_opinion|0}} for 2 years ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
+:* {{flag|German Reich}} gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of them changed by {{opinion|fixture_opinion|1}}.)
+:* Loses {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
 * The bridge will stand for a century.
 | trigger = always
 | aichance = 
@@ -244,6 +249,99 @@
 | option_text = Let them wait.
 | effect =
 * Gain Base {{icon|War Support|1}}: {{red|−2.00%}}
+* '''2x''' {{green|50%}} Research bonus for: [[Infantry Weapons]]
+* '''1x''' {{green|1.0}} years of ahead of time penalty reduction for: [[Infantry Weapons]]
+* Reduce ahead of time penalty by {{green|0.5}} years and give a {{green|100%}} research bonus. Valid for the next '''1''' researches of these technologies: [[Infantry Weapons]]
+* '''1x''' {{green|50%}} Doctrine Cost reduction for: [[Land doctrine|Land Doctrine]]
+* Politics will change:
+:* {{icon|Fascist|1}} becomes the ruling party
+:* Public elections will not be held
+:* Elections will take place every '''4 years'''
+* Party Popularities will change:
+:* {{icon|Fascism|1}}: '''60%'''
+:* {{icon|Democratic|1}}: '''40%'''
+* Set the rule(s): {{icon|yes}} Can not declare war
+* Create variant '''Fixture Runabout''' based on Light Tank
+:* Modules: 2× Heavy Machine Gun
+:* Upgrades: Armor '''2'''
+* Create a variant based on '''Light Tank'''
+* '''1500''' units of {{flag|France}} Infantry Equipment is added to the national stockpile
+* '''200''' units of Infantry Equipment is removed from the national stockpile
+* Add a production line of Infantry Equipment (''Fixture Rifle'')
+:* Factories: '''2'''
+:* Designed by {{flag|France}}
+:* Already '''50%''' built
+* Send '''500''' of '''Infantry Equipment''' to {{flag|France}}. Old ones go first
+* Send '''100''' of '''Infantry Equipment''' to {{flag|France}}
+* Gains [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' for '''90 days'''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* Gains [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' for '''6 months'''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* Decrease duration of [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' by '''30 days'''
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* Replace [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' with [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
+{{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
+|modifiers=
+* Political Power Gain: {{red|−10.0%}}
+* Construction Speed: {{red|−5.00%}}
+|indent = 1}}
+
+* Replace [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' with [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”'' and set a duration of '''100''' days for new idea
+{{effectbox|Flood Damage <!-- fixture_spirit_two -->|file=idea_fixture_spirit_two|
+|modifiers=
+* Political Power Gain: {{red|−10.0%}}
+* Construction Speed: {{red|−5.00%}}
+|indent = 1}}
+
+* Modify the duration of [[File:idea_generic_goods_red_bonus.png|28px]] <!-- fixture_spirit -->''“River Trade”'' by '''20''' days and modify the idea
+{{effectbox|River Trade <!-- fixture_spirit -->|file=idea_generic_goods_red_bonus|Barges carry everything.
+|modifiers=
+* Stability: {{green|+5.00%}}
+* Consumer Goods Factories: '''−2.0%'''
+|indent = 1}}
+
+* '''Fixture Generalissimo''' becomes leader for the {{icon|Fascist|1}} party
+:* '''Old Guard'''
+* Becomes a member of the {{icon|Fascist|1}} party
+* '''Fixture Generalissimo''' becomes a Air Chief and is directly hired, with the effect:
+* Remove advisor '''Fixture Generalissimo'''
+* Replace country leader trait '''Old Guard''' with '''New Order'''
+:* '''New Order'''
+* Modify country leader trait '''Old Guard'''
+:* '''Old Guard'''
+* If:
+:* Limited to:
+::* At least '''100''' of '''Infantry Equipment''' stored in stockpile
+::* At least '''50''' of '''Infantry Equipment''' stored in stockpile
+::* At least '''11''' {{icon|steel|1}} in Faction members
+::* Number of '''Faction members''' is at least '''2'''
+::* Number of '''Coastal states''' is at least '''4'''
+::* Number of '''Faction members''' is at most '''1'''
+::* The collection counts at least '''4'''
+::* '''Fixture Balance''' is active
+:* Build a level '''2''' {{icon|railway|1}} from province (10) to province (30)
+::* Through province (20)
+:* Add '''100''' {{icon|mastery|1}} to every doctrine
+:* Add '''0.50''' {{icon|mastery|1}} per day for '''30''' days to every doctrine
+:* Add a {{green|+10.00%}} {{icon|mastery|1}} bonus for '''90''' days to every doctrine
+:* '''Fixture Balance''' ends
+:* The '''Fixture Balance''' moves {{icon|bop left}} '''5.0%''' towards the side of '''Old Ways'''
+:* The '''Fixture Balance''' moves {{icon|bop right}} '''10.0%'''
 * If has completed focus [[File:goal_unknown.png|28px]] <!-- fixture_focus_army -->''“Border Guard”'': {{icon|Manpower|1}}: {{green|+5000}}
 * Otherwise: {{icon|Army Exp|1}}: {{green|+10}}
 * {{flag|France}}<!-- FRA -->:

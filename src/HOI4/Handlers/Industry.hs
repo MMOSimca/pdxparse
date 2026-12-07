@@ -23,6 +23,7 @@ module HOI4.Handlers.Industry (
     ) where
 
 import qualified Data.HashMap.Strict as HM
+import Data.List (nub)
 import Data.Maybe
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -34,13 +35,17 @@ import qualified Doc -- everything
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import StatementUtils -- everything
+import MessageTools (boldText, italicText, typewriterText)
+import SettingsTypes (LocArg (..))
 
 import {-# SOURCE #-} HOI4.Common (ppMany)
 import HOI4.Localization
 import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
-import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom)
+import HOI4.GameTextTable (Slot (..))
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
+import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom, underLast)
 import HOI4.Handlers.Generic (numericCompare)
 
 -- | Handler for a resource's own name used as a trigger, which compares how
@@ -99,21 +104,54 @@ hasResourcesInCollection stmt@[pdx| %_ = @scr |] =
         ResourceCheck (Just res) (Just (comp, amt)) qualifier (Just coll) -> do
             let collkey = fromMaybe coll (T.stripPrefix "collection:" coll)
             collloc <- getGameL10n ("COLLECTION_" <> T.toUpper collkey)
-            msgToPP $ MsgHasResourcesInCollection qualifier comp amt (iconText res) collloc
+            -- The game's words say nothing of where the resources come from.
+            let comparing = case comp of
+                    "at least" -> Just AtLeast
+                    "less than" -> Just Less
+                    _ -> Nothing
+                values = [ (SlotField "amount", LocNum amt), (SlotField "resource", LocWiki (iconText res)), (SlotField "collection", LocText collloc) ]
+                msg = MsgHasResourcesInCollection qualifier comp amt (iconText res) collloc
+            if T.null qualifier && isJust comparing
+                then ownOr stmt (facts values) { fcCompare = comparing } msg
+                else msgToPP msg
         _ -> preStatement stmt
 hasResourcesInCollection stmt = preStatement stmt
 
+-- | Handler for @create_equipment_variant@, which the game-text table words.
+-- What modules and upgrades the variant is built with is written under its
+-- line.
 createEquipmentVariant :: forall m. Monad m => StatementHandler m
 createEquipmentVariant stmt@[pdx| %_ = @scr |] = do
     let (_name, _) = extractStmt (matchLhsText "name") scr
         (_typed, _) = extractStmt (matchLhsText "type") scr
-    name <- case _name of
-        Just [pdx| %_ = ?txt |] -> return txt
-        _ -> return "<!-- Check Script -->"
+        (_modules, _) = extractStmt (matchLhsText "modules") scr
+        (_upgrades, _) = extractStmt (matchLhsText "upgrades") scr
+        mname = case _name of
+            Just [pdx| %_ = ?txt |] -> Just txt
+            _ -> Nothing
     typed <- case _typed of
         Just [pdx| %_ = $txt |] -> getGameL10n txt
         _ -> return "<!-- Check Script -->"
-    msgToPP $ MsgCreateEquipmentVariant typed name
+    -- One line for the modules and one for the upgrades, in the order script
+    -- gives them. A slot left empty and an upgrade left at nothing add
+    -- nothing to the design, and a module fitted several times is counted.
+    modules <- case _modules of
+        Just [pdx| %_ = @mods |] -> do
+            fitted <- traverse getGameL10n [ modkey | [pdx| %_ = $modkey |] <- mods, T.toLower modkey /= "empty" ]
+            let counted = [ (if n > 1 then T.pack (show n) <> "× " else "") <> name
+                          | name <- nub fitted, let n = length (filter (== name) fitted) ]
+            return [ plainLine ("Modules: " <> T.intercalate ", " counted) [] | not (null counted) ]
+        _ -> return []
+    upgrades <- case _upgrades of
+        Just [pdx| %_ = @ups |] -> do
+            levels <- sequence
+                [ (\uploc -> uploc <> " " <> boldText (T.pack (show level))) <$> getGameL10n up
+                | [pdx| $up = !n |] <- ups, let level = round (n :: Double) :: Int, level /= 0 ]
+            return [ plainLine ("Upgrades: " <> T.intercalate ", " levels) [] | not (null levels) ]
+        _ -> return []
+    said <- ownOr stmt (facts ([ (SlotField "type", LocText typed) ] ++ [ (SlotField "name", LocText name) | Just name <- [mname] ]))
+        (MsgCreateEquipmentVariant typed (fromMaybe "<!-- Check Script -->" mname))
+    return (underLast said (modules ++ upgrades))
 createEquipmentVariant stmt = preStatement stmt
 
 --------------------------------
@@ -124,14 +162,15 @@ data SendEquipment = SendEquipment
         ,   se_amount :: Text
         ,   se_old_prioritised :: Bool
         ,   se_target :: Maybe Text
+        ,   se_sort :: Maybe Text
         }
 
 newSE :: SendEquipment
-newSE = SendEquipment undefined undefined False Nothing
+newSE = SendEquipment undefined undefined False Nothing Nothing
 
 sendEquipment  :: forall m. Monad m => StatementHandler m
 sendEquipment stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_se =<< foldM addLine newSE scr
+    = pp_se =<< foldM addLine newSE scr
     where
         addLine :: SendEquipment -> GenericStatement -> PPT m SendEquipment
         addLine se [pdx| equipment = $txt |] = do
@@ -146,8 +185,8 @@ sendEquipment stmt@[pdx| %_ = @scr |]
         addLine se [pdx| amount = $amt |] =
             return se { se_amount = amt }
         addLine se [pdx| old_prioritised = %rhs |]
-            | GenericRhs "yes" [] <- rhs = return se { se_old_prioritised = True }
-            | GenericRhs "no"  [] <- rhs = return se { se_old_prioritised = False }
+            | GenericRhs "yes" [] <- rhs = return se { se_old_prioritised = True, se_sort = Just "old" }
+            | GenericRhs "no"  [] <- rhs = return se { se_old_prioritised = False, se_sort = Just "new" }
         addLine se [pdx| target = $vartag:$var |] = do
             flagd <- eflag (Just HOI4Country) (Right (vartag,var))
             return se { se_target = flagd }
@@ -158,7 +197,14 @@ sendEquipment stmt@[pdx| %_ = @scr |]
             = warn (UnknownSection "send_equipment" stmt) $ return se
         pp_se se = do
             let target = fromMaybe "<!-- Check Script -->" (se_target se)
-            return $ MsgSendEquipment (se_amount se) (se_equipment se) target (se_old_prioritised se)
+                amount = maybe (LocWiki (typewriterText (se_amount se))) LocNum (readNumber (se_amount se))
+                values = [ (SlotField "amount", amount), (SlotField "type", LocText (se_equipment se)) ]
+                    ++ [ (SlotField "target", LocWiki t) | Just t <- [se_target se] ]
+                    ++ [ (SlotField "sort", LocText sort) | Just sort <- [se_sort se] ]
+            ownOr stmt (facts values) $ MsgSendEquipment (se_amount se) (se_equipment se) target (se_old_prioritised se)
+        readNumber t = case reads (T.unpack t) of
+            [(n, "")] -> Just (n :: Double)
+            _ -> Nothing
 sendEquipment stmt = preStatement stmt
 
 ------------------------------
@@ -221,7 +267,7 @@ newAE = AddEquipment undefined Nothing Nothing Nothing Nothing
 
 addEquipment  :: forall m. Monad m => StatementHandler m
 addEquipment stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppAe =<< foldM addLine newAE scr
+    = ppAe =<< foldM addLine newAE scr
     where
         addLine :: AddEquipment -> GenericStatement -> PPT m AddEquipment
         addLine ae [pdx| type = ?txt |] = return ae { ae_type = txt }
@@ -238,11 +284,26 @@ addEquipment stmt@[pdx| %_ = @scr |]
                 _ -> return Nothing
             let flagloc = fromMaybe "" flaglocm
             equiploc <- getGameL10n $ ae_type ae
+            let -- Script takes equipment away by adding a negative amount,
+                -- which is said in words of its own, of the amount without
+                -- its sign.
+                values amount = case amount of
+                        LocNum n | n < 0 -> (SlotField "removed", LocText "") : common (LocNum (abs n))
+                        _ -> common amount
+                common amount = [ (SlotField "amount", amount), (SlotField "type", LocWiki (variantNamed equiploc variant)) ]
+                    ++ [ (SlotField "producer", LocWiki flagloc) | not (T.null flagloc) ]
             case (ae_amount ae, ae_amountvar ae) of
-                    (Just amount, _) -> return $ MsgAddEquipmentToStockpile amount flagloc equiploc variant
-                    (_, Just amountvar) -> return $ MsgAddEquipmentToStockpileVar amountvar flagloc equiploc variant
-                    _ -> return $ preMessage stmt
+                    (Just amount, _) -> ownOr stmt (facts (values (LocNum amount))) (MsgAddEquipmentToStockpile amount flagloc equiploc variant)
+                    (_, Just amountvar) -> ownOr stmt (facts (values (LocWiki (typewriterText amountvar)))) (MsgAddEquipmentToStockpileVar amountvar flagloc equiploc variant)
+                    _ -> preStatement stmt
 addEquipment stmt = preStatement stmt
+
+-- | Equipment, with the name of the variant of it script names where it names
+-- one.
+variantNamed :: Text -> Text -> Text
+variantNamed equiploc variant
+    | T.null variant = equiploc
+    | otherwise = equiploc <> " (" <> italicText variant <> ")"
 
 -- | Whether anyone holds the rights to a state's resources. The receiver and
 -- the state may each be left out where the scope already names one of them.
@@ -357,7 +418,13 @@ addEquipmentProduction stmt@[pdx| %_ = @scr |] = case aep_type aep of
         Just eqtype -> do
             eqloc <- T.strip <$> getGameL10n eqtype
             creator <- traverse (flagText (Just HOI4Country)) (aep_creator aep)
-            msgToPP $ MsgAddEquipmentProduction
+            let values = [ (SlotField "equipment", LocWiki (variantNamed eqloc (fromMaybe "" (aep_version aep))))
+                         , (SlotField "requested_factories", LocNum (fromMaybe 1 (aep_factories aep))) ]
+                    ++ [ (SlotField "creator", LocWiki c) | Just c <- [creator] ]
+                    ++ [ (SlotField "name", LocText n) | Just n <- [aep_name aep] ]
+                    ++ [ (SlotField "progress", LocNum n) | Just n <- [aep_progress aep], n > 0 ]
+                    ++ [ (SlotField "efficiency", LocNum n) | Just n <- [aep_efficiency aep], n > 0 ]
+            ownOr stmt (facts values) $ MsgAddEquipmentProduction
                         (fromMaybe 1 (aep_factories aep)) eqloc
                         (fromMaybe "" (aep_version aep)) (fromMaybe "" creator)
                         (fromMaybe "" (aep_name aep))

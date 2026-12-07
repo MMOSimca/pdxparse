@@ -145,23 +145,15 @@ Numbers in brackets are uses in vanilla script.
 
 ### 2c. A key exists, but the statement needs something the table does not have yet
 
-| Statement | Key | What is missing |
-|---|---|---|
-| `add_building_construction` (5,307) | `EFFECT_ADD_BUILDING_CONSTRUCTION[_INSTANT][_PROVINCE]` | province lists and "all provinces" forms; the biggest single prize |
-| `add_opinion_modifier` (2,276), `reverse_add_opinion_modifier` (94), `remove_opinion_modifier` (155) | `EFFECT_ADD_OPINION`, `EFFECT_REVERSE_ADD_OPINION`, `EFFECT_REMOVE_OPINION` | `$TRUST$` is the modifier's value, which the wiki's opinion template supplies today |
-| `add_tech_bonus` (1,988), `add_doctrine_cost_reduction` (500) | `EFFECT_ADD_TECH_BONUS*`, `EFFECT_ADD_DOCTRINE_COST_REDUCTION` | `$USES$` prefix and a list of categories and technologies |
-| `set_politics` (1,067), `set_popularities` (519), `set_rule` (521) | `EFFECT_SET_POLITICS` + four line keys, `EFFECT_SET_POPULARITIES`, `EFFECT_SET_RULE` | a heading with one line per field; `Listed` does this for fixed fields, these have open-ended ones |
-| `create_equipment_variant` (1,452) | eight `EFFECT_CREATE_EQUIPMENT_VARIANT*` keys | module lists under the line |
-| `add_equipment_to_stockpile` (1,504), `add_equipment_production` (1,176), `send_equipment` (111) | `EFFECT_ADD_EQUIPMENT_TO_STOCKPILE[_FOREIGN_PRODUCER]`, `EFFECT_ADD_EQUIPMENT_PRODUCTION`, `EFFECT_SEND_EQUIPMENT_*` | equipment variant naming |
-| `add_timed_idea` (1,783), `modify_timed_idea` (29), `swap_ideas` (2,333) | `EFFECT_ADD_TIMED_IDEA`, `EFFECT_MODIFY_TIMED_IDEA_*`, eight `EFFECT_SWAP_IDEAS_*` | the idea's effects written under the line; dates |
-| `add_country_leader_role` (914), `add_advisor_role` (19), `activate_advisor` / `deactivate_advisor` (65) | `EFFECT_ADD_COUNTRY_LEADER_ROLE[_PROMOTE]`, `EFFECT_ADD_ADVISOR_ROLE[_APPOINT]`, `EFFECT_DEACTIVATE_ADVISOR` | they define the role as well as announce it |
-| `swap_ruler_traits` (58), `swap_country_leader_traits` (84) | `EFFECT_SWAP_RULER_TRAITS_REPLACE` / `_MODIFY` | "is it the same trait" logic |
-| `has_equipment` (473) | `TRIGGER_AT_LEAST_HAS_EQUIPMENT` / `AT_MOST` | the field's name is the equipment |
-| `has_resources_in_collection` (88), `collection_size` (122) | `TRIGGER_HAVE_RESOURCES_IN_COLLECTION`, `TRIGGER_COLLECTION_SIZE[_INLINE]` | collections described in words |
-| `build_railway` (228) | `EFFECT_BUILD_RAILWAY[_IN_STATE]` | province paths |
-| `add_mastery` (58), `add_daily_mastery` (25), `add_mastery_bonus` (279) | `ADD_MASTERY_EFFECT`, `ADD_DAILY_MASTERY_EFFECT`, `ADD_MASTERY_BONUS_EFFECT` | which part of the doctrine tree is meant |
-| `add_power_balance_value` (196), `has_power_balance` (189), `remove_power_balance` (21) | `EFFECT_ADD_POWER_BALANCE_VALUE`, `TRIGGER_HAS_POWER_BALANCE`, `EFFECT_REMOVE_POWER_BALANCE` | the keys carry `[root.GetName]` and predicted values |
-| `add_intel` (11), `add_resistance_target` (37), `damage_building` (316), `add_equipment_subsidy` (300), `generate_scientist_character` (3) | keys exist | looked at on 2026-12-01 and left on their handlers |
+Done on 2026-12-06. The new capability is a reader, `entryFilling` (`ReadHandlerFilling`): the statement keeps its own handler, which fills named slots, and the startup check holds the wording to those names. What a statement defines (an idea's or role's effects, a variant's modules, a production line's details) goes as lines under the game's line. Moved: `add_building_construction`, the three opinion modifier effects, `add_tech_bonus`, `add_doctrine_cost_reduction`, `set_politics`, `set_popularities`, `set_rule`, `create_equipment_variant`, `add_equipment_to_stockpile`, `add_equipment_production`, `send_equipment`, `add_timed_idea`, `modify_timed_idea`, `swap_ideas`, `add_country_leader_role`, `add_advisor_role`, `deactivate_advisor`, `swap_ruler_traits`, `swap_country_leader_traits`, `has_equipment`, `has_resources_in_collection`, `collection_size`, `build_railway`, the three mastery effects, `add_power_balance_value`, `has_power_balance`, `remove_power_balance`.
+
+Guesses, marked in the table's comments: the province keys are used for every way of naming provinces; how `send_equipment`'s sort maps onto its three keys; `swap_country_leader_traits` shares the ruler trait keys (it has none of its own); the variant keys are the `LEGACY` ones; the balance of power arrow uses the `bop left` / `bop right` icons as `bopicon` does. `collection_size` with `>` or `<` reads as "at least" / "at most", as the game documents it.
+
+Still on their handlers:
+
+- `activate_advisor` (`EFFECT_ACTIVATE_ADVISOR` does not exist).
+- `add_intel` (11): `EFFECT_ADD_INTEL` has one `$INTEL$` value, and the statement gives civilian, army, navy and air intel separately.
+- `damage_building` (316), `add_resistance_target` (37), `add_equipment_subsidy` (300), `generate_scientist_character` (3): looked at on 2026-12-01 and again now, and left because the game's line says less than ours (where the damage falls and how it repairs; how long a resistance target lasts and its tooltip; the seller trigger; the scientist's skill in each specialization).
 
 Looked at before and left because the game's line says less than ours: `create_wargoal` (1,817), `declare_war_on` (349), `start_civil_war` (355), `set_autonomy` (585), `num_divisions_in_states` (9), `has_country_leader` (2,359), `can_be_country_leader` (37), `has_resources_amount` (172), `construct_building_in_random_province` (41).
 

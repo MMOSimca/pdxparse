@@ -24,6 +24,7 @@ module HOI4.Handlers.Generic (
     ,   numericCompare
     ,   numericCompareCompound
     ,   numericCompareCompoundLoc
+    ,   tabledCompareCompoundLoc
     ,   withFlag
     ,   withBool
     ,   withFlagOrBool
@@ -85,7 +86,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, preStatementText', underLast)
-import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOrScript)
+import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, gameSentence, ownOr, ownOrScript)
 
 -- | Generic handler for a statement whose RHS is a localizable atom.
 -- with the ability to transform the localization key
@@ -286,7 +287,11 @@ withLocAtomName msg = withLocAtom' msg (<> "_name")
 -- monadic lookup: a character's name, a wiki link, an organization's name.
 withLookupAtom :: Monad m =>
     (Text -> PPT m Text) -> (Text -> ScriptMessage) -> StatementHandler m
-withLookupAtom look msg [pdx| %_ = ?key |] = msgToPP . msg =<< look key
+withLookupAtom look msg stmt@[pdx| %_ = ?key |] = do
+    -- What the lookup gives fills the game's words where the game-text table
+    -- has an entry for the statement.
+    shown <- look key
+    ownOr stmt (facts [(SlotName, LocText shown)]) (msg shown)
 withLookupAtom _ _ stmt = preStatement stmt
 
 -- | As 'withLookupAtom', for a statement the game-text table words in every
@@ -557,6 +562,31 @@ numericCompareCompoundLoc gt lt msg msgvar stmt@[pdx| %_ = %rhs |] = case rhs of
         comparisons -> concat <$> traverse (numericCompareLoc gt lt msg msgvar) comparisons
     _ -> preStatement stmt
 numericCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
+
+-- | As 'numericCompareCompoundLoc', for a statement the game-text table words:
+-- each comparison is the thing compared, by the localized name its field is
+-- written with, and the number it is compared with, filling the slots @type@
+-- and @amount@.
+tabledCompareCompoundLoc :: Monad m =>
+    Text -> Text ->
+    (Double -> Text -> Text -> ScriptMessage) ->
+    (Text -> Text -> Text -> ScriptMessage)
+        -> StatementHandler m
+tabledCompareCompoundLoc gt lt msg msgvar stmt@[pdx| %_ = %rhs |] = case rhs of
+    CompoundRhs scr -> case snd (extractStmt (matchLhsText "show_current") scr) of
+        [] -> preStatement stmt
+        comparisons -> concat <$> traverse each comparisons
+    _ -> preStatement stmt
+    where
+        each comparison@(Statement (GenericLhs txt []) _ _) = case comparedValue (SlotField "amount") comparison of
+            Just (values, comparing) -> do
+                loc <- getGameL10n txt
+                own <- numericCompareLoc gt lt msg msgvar comparison
+                tabled <- gameSentence stmt (facts ((SlotField "type", LocText loc) : values)) { fcCompare = comparing }
+                return (fromMaybe own tabled)
+            Nothing -> numericCompareLoc gt lt msg msgvar comparison
+        each comparison = numericCompareLoc gt lt msg msgvar comparison
+tabledCompareCompoundLoc _ _ _ _ stmt = preStatement stmt
 
 -- | Handler for a statement referring to a country. Use a flag.
 withFlag :: Monad m =>

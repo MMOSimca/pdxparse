@@ -26,6 +26,7 @@ module HOI4.Handlers.Politics (
     ,   addResistanceTarget
     ,   addPowerBalanceModifier
     ,   addPowerBalanceValue
+    ,   powerBalanceId
     ) where
 
 import Data.Char (toUpper)
@@ -41,7 +42,7 @@ import Debug.Trace
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (iquotes, typewriterText, colourPc, reducedNum)
+import MessageTools (formatMonths, iquotes, typewriterText, colourPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (LocArg (..))
@@ -55,7 +56,7 @@ import HOI4.Templates
 import HOI4.Types -- everything
 import HOI4.WikiTables (iconTerm)
 
-import HOI4.Handlers.Core (msgToPP, preMessage, preStatement)
+import HOI4.Handlers.Core (msgToPP, preMessage, preStatement, underLast)
 import HOI4.Handlers.Generic (numericCompare, parseTA, parseTV, TextAtom (..), tabledFlag, tabledState, textValue, TextValue (..))
 import HOI4.Handlers.Modifiers (modifierMSG)
 
@@ -194,16 +195,19 @@ setAutonomy _ stmt = preStatement stmt
 data SetPolitics = SetPolitics
         {   sp_ruling_party :: Text
         ,   sp_ruling_partyvar :: Maybe Text
+        ,   sp_elections_allowed :: Maybe Text
         ,   sp_election_frequency :: Maybe Double
         ,   sp_election_frequencyvar :: Maybe Text
         }
 
 newSP :: SetPolitics
-newSP = SetPolitics "<!-- Check Script -->" Nothing Nothing Nothing
+newSP = SetPolitics "<!-- Check Script -->" Nothing Nothing Nothing Nothing
 
+-- | Handler for @set_politics@, which the game-text table words as a heading
+-- with a line under it for each thing the script sets.
 setPolitics :: forall m. Monad m => StatementHandler m
 setPolitics stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_sp =<< foldM addLine newSP scr
+    = pp_sp =<< foldM addLine newSP scr
     where
         addLine :: SetPolitics -> GenericStatement -> PPT m SetPolitics
         addLine sp [pdx| ruling_party = $txt |] = return sp { sp_ruling_party = txt }
@@ -211,7 +215,7 @@ setPolitics stmt@[pdx| %_ = @scr |]
         -- group; there is no name to localize, only the variable to show.
         addLine sp [pdx| ruling_party = $vartag:$var |] =
             return sp { sp_ruling_partyvar = Just (vartag <> ":" <> var) }
-        addLine sp [pdx| elections_allowed = %_ |] = return sp
+        addLine sp [pdx| elections_allowed = ?yn |] = return sp { sp_elections_allowed = Just (T.toLower yn) }
         addLine sp [pdx| last_election = %_ |] = return sp
         addLine sp [pdx| election_frequency = $txt |] =
             return sp { sp_election_frequencyvar = Just txt }
@@ -228,9 +232,14 @@ setPolitics stmt@[pdx| %_ = @scr |]
                 Nothing -> do
                     party <- getGameL10n (sp_ruling_party sp)
                     return (iconText party, party)
-            case sp_election_frequencyvar sp of
-                Just freqvar -> return $ MsgSetPoliticsVar partyicon party freqvar
-                _ -> return $ MsgSetPolitics partyicon party freq
+            let msg = case sp_election_frequencyvar sp of
+                    Just freqvar -> MsgSetPoliticsVar partyicon party freqvar
+                    _ -> MsgSetPolitics partyicon party freq
+                values = [ (SlotField "ruling_party", LocWiki (if T.null partyicon then party else partyicon)) ]
+                    ++ [ (SlotField "elections_allowed", LocText yn) | Just yn <- [sp_elections_allowed sp] ]
+                    ++ [ (SlotField "election_frequency", LocText (formatMonths n)) | Just n <- [sp_election_frequency sp], n > 0 ]
+                    ++ [ (SlotField "election_frequency", LocWiki (typewriterText v)) | Just v <- [sp_election_frequencyvar sp] ]
+            ownOr stmt (facts values) msg
 setPolitics stmt = preStatement stmt
 
 ------------------------------------
@@ -288,7 +297,7 @@ startCivilWar stmt = preStatement stmt
 setRule :: forall m. Monad m =>
     (Double -> ScriptMessage) -- ^ Message to use as the block header
     -> StatementHandler m
-setRule header [pdx| %_ = @scr |]
+setRule header stmt@[pdx| %_ = @scr |]
     = do
         -- @desc@ names a piece of text the game shows in place of the wording a
         -- rule would otherwise be given. It is not a rule and is not one of the
@@ -296,7 +305,8 @@ setRule header [pdx| %_ = @scr |]
         let (_, rules) = extractStmt (matchLhsText "desc") scr
         rules_pp'd <- ppRules rules
         let numrules = fromIntegral $ length rules
-        return [Line (header numrules) rules_pp'd]
+        heading <- ownOr stmt (facts []) (header numrules)
+        return (underLast heading rules_pp'd)
     where
         ppRules :: GenericScript -> PPT m Lines
         ppRules scr = concat <$> mapM ppRule scr
@@ -329,17 +339,18 @@ addAutonomyRatio valmsg varmsg stmt@[pdx| %_ = @scr |] = case length scr of
 addAutonomyRatio _ _ stmt = preStatement stmt
 
 setPopularities :: Monad m => StatementHandler m
-setPopularities [pdx| %_ = @scr |] = do
+setPopularities stmt@[pdx| %_ = @scr |] = do
     popmsg <- fold <$> traverse getpops scr
-    return [Line MsgSetPopularities popmsg]
+    heading <- ownOr stmt (facts []) MsgSetPopularities
+    return (underLast heading popmsg)
     where
-        getpops stmt@[pdx| $ideo = !num |] = do
+        getpops [pdx| $ideo = !num |] = do
             ideoloc <- getGameL10n ideo
             msgToPP $ MsgSetPopularity (beliefIcon ideo) ideoloc num
-        getpops stmt@[pdx| $ideo = ?txt |] = do
+        getpops [pdx| $ideo = ?txt |] = do
             ideoloc <- getGameL10n ideo
             msgToPP $ MsgSetPopularityVar (beliefIcon ideo) ideoloc txt
-        getpops stmt = preStatement stmt
+        getpops other = preStatement other
 setPopularities stmt = preStatement stmt
 
 --------------------------------------------
@@ -470,7 +481,12 @@ addPowerBalanceValue stmt@[pdx| %_ = @scr |] = do
     case (tv_what tv, tv_value tv, tv_var tv) of
         (Just what, Just value, _) -> do
             wloc <- getGameL10n what
-            msgToPP $ case msideloc of
+            -- The game words the move by the side it goes towards, with an
+            -- arrow for which way that is, and the share without its sign.
+            let values = [ (SlotField "id", LocText wloc), (SlotField "trend", LocWiki (bopArrow value))
+                         , (SlotField "value", LocNum (abs value)) ]
+                    ++ [ (SlotField "tooltip_side", LocText side) | Just side <- [msideloc] ]
+            ownOr stmt (facts values) $ case msideloc of
                 Just side -> MsgAddPowerBalanceValueSide wloc what side value
                 Nothing -> MsgAddPowerBalanceValue wloc what value
         (Just what, _, Just var) -> do
@@ -478,6 +494,25 @@ addPowerBalanceValue stmt@[pdx| %_ = @scr |] = do
             msgToPP $ MsgAddPowerBalanceValueVar wloc what var
         _ -> preStatement stmt
 addPowerBalanceValue stmt = preStatement stmt
+
+-- | The arrow the wiki draws a balance of power's move with, by which way it
+-- goes: right for a gain, left for a loss.
+bopArrow :: Double -> Text
+bopArrow value
+    | value < 0 = "{{icon|bop left}} "
+    | value > 0 = "{{icon|bop right}} "
+    | otherwise = ""
+
+-- | Handler for @has_power_balance@ and @remove_power_balance@, which name a
+-- balance of power in a block, filling the slot @id@ of the game-text table's
+-- words with its name.
+powerBalanceId :: Monad m => (Text -> ScriptMessage) -> StatementHandler m
+powerBalanceId msg stmt@[pdx| %_ = @scr |] = case scr of
+    [[pdx| id = ?key |]] -> do
+        loc <- getGameL10n key
+        ownOr stmt (facts [(SlotField "id", LocText loc)]) (msg loc)
+    _ -> preStatement stmt
+powerBalanceId _ stmt = preStatement stmt
 
 -- | Handler for an ideology's own name used as a trigger, which compares how
 -- popular the ideology is. The wiki's icon template knows each ideology by its

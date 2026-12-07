@@ -32,6 +32,8 @@ module HOI4.GameTextTable (
     ,   statIcons
     ,   sentence
     ,   entry
+    ,   entryFilling
+    ,   readsOwnWay
     ,   readAs
     ,   pickSentences
     ,   wordingSentences
@@ -257,6 +259,12 @@ data Reader
         -- ^ Read by a handler of its own, named for the statement in the
         -- handler table in "HOI4.Common", because reading it takes something
         -- only code can say.
+    | ReadHandlerFilling [Text]
+        -- ^ As 'ReadHandler', for a handler that works out values no slot of
+        -- its own stands for -- a province list, an opinion modifier's value,
+        -- the time an idea lasts -- and hands each over as the 'SlotField' of
+        -- the name given here, which its wording fills in. The startup check
+        -- holds the wording to these names as it holds a block's to its fields.
 
 -- | One field of a statement written as a block.
 data Field = Field
@@ -1591,9 +1599,255 @@ gameTextTable = HM.fromList
                 (Just (ByKnown (SlotField "from")
                     (Fixed (sentence "TRIGGER_HAS_NOT_LICENSE_FROM" [("EQUIPMENT", SlotField "equipment.type"), ("COUNTRY", SlotField "from")]))
                     (Fixed (ours "Does ''not'' have a license for ''$NAME$''" [("NAME", SlotField "equipment.type")])))))
+      -- Statements read by handlers of their own, which work out what fills
+      -- the game's words: a list of provinces, an opinion modifier's value,
+      -- how long an idea lasts.
+      --
+      -- A building put up in provinces the script names. The game says only
+      -- "in a province in the state", where our words say which (a guess that
+      -- the game uses these keys for every choice of province, never checked
+      -- in the game).
+    , ("add_building_construction", entryFilling ["level", "type", "provinces", "instant"] $
+            Plain (ByKnown (SlotField "instant")
+                (construction "EFFECT_ADD_BUILDING_CONSTRUCTION_INSTANT" "Add")
+                (construction "EFFECT_ADD_BUILDING_CONSTRUCTION" "Start construction of")))
+      -- Opinion modifiers, named and valued by the wiki's opinion template.
+      -- How many years one lasts the game's words do not say. A modifier
+      -- that moves trade, not opinion, the handler words its own way.
+    , ("add_opinion_modifier", entryFilling opinionFields $ Plain (ByKnown (SlotField "years")
+            (Fixed (opinionOf (override "EFFECT_ADD_OPINION" opinionBinds Corrected
+                { gameSays = "Gains $NAME|H$ (Opinion of @$TAG$$TARGET|Y$ $TRUST$.)"
+                , weSay = "Gains $NAME|H$ for $YEARS$ years (Opinion of @$TAG$$TARGET|Y$ $TRUST$.)" })))
+            (Fixed (opinionOf (sentence "EFFECT_ADD_OPINION" (take 3 opinionBinds))))))
+    , ("reverse_add_opinion_modifier", entryFilling opinionFields $ Plain (ByKnown (SlotField "years")
+            (Fixed (opinionOf (override "EFFECT_REVERSE_ADD_OPINION" opinionBinds Corrected
+                { gameSays = "@$TAG$$TARGET|UY$ gains $NAME|H$ (Opinion of them changed by $TRUST$.)"
+                , weSay = "@$TAG$$TARGET|UY$ gains $NAME|H$ for $YEARS$ years (Opinion of them changed by $TRUST$.)" })))
+            (Fixed (opinionOf (sentence "EFFECT_REVERSE_ADD_OPINION" (take 3 opinionBinds))))))
+    , ("remove_opinion_modifier", entryFilling opinionFields $
+            Plain (Fixed (opinionOf (sentence "EFFECT_REMOVE_OPINION" (take 3 opinionBinds)))))
+      -- Bonuses good for so many uses. The game fills $USES$ with text it
+      -- keeps out of its localization; "2x" in bold stands in for it.
+    , ("add_tech_bonus", entryFilling ["uses", "uses_prefix", "list", "bonus", "ahead_reduction"] $
+            Plain (ByKnown (SlotField "bonus")
+                (ByKnown (SlotField "ahead_reduction")
+                    (Fixed (sentence "EFFECT_ADD_TECH_BONUS"
+                        [("AHEAD", SlotField "ahead_reduction"), ("BONUS", SlotField "bonus"), ("USES", SlotField "uses"), ("LIST", SlotField "list")]))
+                    (Fixed (sentence "EFFECT_ADD_TECH_BONUS_BONUS_ONLY"
+                        [("USES", SlotField "uses_prefix"), ("BONUS", SlotField "bonus"), ("LIST", SlotField "list")])))
+                (Fixed (sentence "EFFECT_ADD_TECH_BONUS_AHEAD_ONLY"
+                    [("USES", SlotField "uses_prefix"), ("AHEAD", SlotField "ahead_reduction"), ("LIST", SlotField "list")]))))
+    , ("add_doctrine_cost_reduction", entryFilling ["uses", "uses_prefix", "cost_reduction", "list"] $
+            effect "EFFECT_ADD_DOCTRINE_COST_REDUCTION"
+                [("USES", SlotField "uses_prefix"), ("REDUCTION", SlotField "cost_reduction"), ("LIST", SlotField "list")])
+      -- A heading with a line under it for each thing set. The game's line
+      -- for how often elections are held says "years" of what script gives in
+      -- months; ours gives the time it comes to.
+    , ("set_politics", entryFilling ["ruling_party", "elections_allowed", "election_frequency"] $
+            Listed (Fixed (sentence "EFFECT_SET_POLITICS" []))
+                [ (SlotField "ruling_party", Fixed (sentence "EFFECT_SET_POLITICS_RULING_PARTY" [("PARTY", SlotField "ruling_party")]))
+                , (SlotField "elections_allowed", ByWord (SlotField "elections_allowed")
+                    [ ("yes", Fixed (sentence "EFFECT_SET_POLITICS_ELECTIONS" []))
+                    , ("no", Fixed (sentence "EFFECT_SET_POLITICS_NO_ELECTIONS" [])) ]
+                    (Fixed (sentence "EFFECT_SET_POLITICS_ELECTIONS" [])))
+                , (SlotField "election_frequency", Fixed (override "EFFECT_SET_POLITICS_ELECTION_FREQUENCY" [("MONTHS", SlotField "election_frequency")] Corrected
+                    { gameSays = "Elections will take place every $MONTHS|H$ years.", weSay = "Elections will take place every $MONTHS|H$" })) ])
+      -- Headings, with the handler's own lines under them for whatever
+      -- script names: each party, each rule.
+    , ("set_popularities", entry $ Header (Fixed (sentence "EFFECT_SET_POPULARITIES" [])))
+    , ("set_rule", entry $ Header (Fixed (sentence "EFFECT_SET_RULE" [])))
+      -- Equipment, named with the variant script names where it names one.
+      -- The game's "on gaining technology" lines are for a type not yet
+      -- researched, which only the running game can tell; and its role lines
+      -- name a role it picks for itself. These are written with the plain
+      -- lines, with the modules and upgrades under them in words of ours.
+    , ("create_equipment_variant", entryFilling ["name", "type"] $ Plain (ByKnown (SlotField "name")
+            (Fixed (sentence "EFFECT_CREATE_EQUIPMENT_VARIANT_LEGACY" [("NAME", SlotField "name"), ("TYPE", SlotField "type")]))
+            (Fixed (sentence "EFFECT_CREATE_EQUIPMENT_VARIANT_LEGACY_NO_NAME" [("TYPE", SlotField "type")]))))
+      -- Script takes equipment away by adding a negative amount, which the
+      -- game's line would write as added.
+    , ("add_equipment_to_stockpile", entryFilling ["amount", "type", "producer", "removed"] $ Plain (ByKnown (SlotField "removed")
+            (stockpile "removed from")
+            (stockpile "added to")))
+    , ("add_equipment_production", entryFilling ["equipment", "requested_factories", "creator", "name", "progress", "efficiency"] $
+            Listed (Fixed (sentence "EFFECT_ADD_EQUIPMENT_PRODUCTION" [("EQUIPMENT", SlotField "equipment")]))
+                [ (SlotField "requested_factories", Fixed (ours "Factories: '''$NUM$'''" [("NUM", SlotField "requested_factories")]))
+                , (SlotField "creator", Fixed (ours "Designed by $COUNTRY$" [("COUNTRY", SlotField "creator")]))
+                , (SlotField "name", Fixed (ours "Named ''$NAME$''" [("NAME", SlotField "name")]))
+                , (SlotField "progress", Fixed (ours "Already $NUM|%0H$ built" [("NUM", SlotField "progress")]))
+                , (SlotField "efficiency", Fixed (ours "Production efficiency: $NUM|%0H$" [("NUM", SlotField "efficiency")])) ])
+      -- Which equipment goes first is a guess from the keys' names: old
+      -- first where script says so, new first where it says not, and the
+      -- game's own order where it says nothing.
+    , ("send_equipment", entryFilling ["amount", "type", "target", "sort"] $ Plain (ByWord (SlotField "sort")
+            [ ("old", Fixed (sentence "EFFECT_SEND_EQUIPMENT_OLD" sent))
+            , ("new", Fixed (sentence "EFFECT_SEND_EQUIPMENT_NEW" sent)) ]
+            (Fixed (sentence "EFFECT_SEND_EQUIPMENT_NO_SORT" sent))))
+      -- Ideas held for a time. The game writes what an idea grants inside
+      -- its line, and here that is written under it; it gives the date a
+      -- run ends on, which script does not.
+    , ("add_timed_idea", entryFilling ["idea", "time", "shortened"] $ Plain (Fixed (override "EFFECT_ADD_TIMED_IDEA"
+            [("IDEA", SlotField "idea"), ("TIME_DESC", SlotField "time")] Corrected
+            { gameSays = "Gains '$IDEA|H$' which grants ($DESC$) for $TIME_DESC$.\n", weSay = "Gains $IDEA|H$ for $TIME_DESC|H$" })))
+    , ("modify_timed_idea", entryFilling ["idea", "time", "shortened"] $ Plain (ByKnown (SlotField "shortened")
+            (Fixed (override "EFFECT_MODIFY_TIMED_IDEA_DECREASE" [("IDEA", SlotField "idea"), ("TIME_DESC", SlotField "time")] Corrected
+                { gameSays = "Decrease duration of '$IDEA|H$' until $DATE$ (§H-§!$TIME_DESC$).\n"
+                , weSay = "Decrease duration of $IDEA|H$ by $TIME_DESC|H$" }))
+            (Fixed (override "EFFECT_MODIFY_TIMED_IDEA_INCREASE" [("IDEA", SlotField "idea"), ("TIME_DESC", SlotField "time")] Corrected
+                { gameSays = "Increase duration of '$IDEA|H$' until $DATE$ (§H+§!$TIME_DESC$).\n"
+                , weSay = "Increase duration of $IDEA|H$ by $TIME_DESC|H$" }))))
+      -- One idea swapped for another, or for a version of itself. What the
+      -- new one grants is written under the line in full, which is more than
+      -- the change the game's "Effective change" and "modify it by" announce;
+      -- and the length a run comes to the game works out as it goes.
+    , ("swap_ideas", entryFilling ["remove_idea", "add_idea", "same", "days", "add_days", "clear_days"] $ Plain (ByKnown (SlotField "same")
+            (swapped
+                ("EFFECT_SWAP_IDEAS_MODIFY", "Modify $REMOVE|Y$ by", "Modify $REMOVE|Y$")
+                ("EFFECT_SWAP_IDEAS_MODIFY_AND_SET_DURATION", "Set a duration of $DAYS|H$ days for $REMOVE|Y$ and modify it by"
+                    , "Set a duration of $DAYS|H$ days for $REMOVE|Y$ and modify it")
+                ("EFFECT_SWAP_IDEAS_MODIFY_AND_REMOVE_DURATION", "Remove the duration of $REMOVE|Y$ and modify it by"
+                    , "Remove the duration of $REMOVE|Y$ and modify it")
+                ("EFFECT_SWAP_IDEAS_MODIFY_AND_ADD_DURATION"
+                    , "Modify the duration of $REMOVE|Y$ by $DAYS_MODIFIED|H$ days (to $DAYS|H$ days) and modify the idea by"
+                    , "Modify the duration of $REMOVE|Y$ by $DAYS_MODIFIED|H$ days and modify the idea"))
+            (swapped
+                ("EFFECT_SWAP_IDEAS_REPLACE", "Replace $REMOVE|Y$ with $ADD|Y$\nEffective change:", "Replace $REMOVE|Y$ with $ADD|Y$")
+                ("EFFECT_SWAP_IDEAS_REPLACE_AND_SET_DURATION"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and set a duration of $DAYS|H$ days for new idea.\nEffective change:"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and set a duration of $DAYS|H$ days for new idea")
+                ("EFFECT_SWAP_IDEAS_REPLACE_AND_CLEAR_DURATION"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and remove its duration.\nEffective change:"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and remove its duration")
+                ("EFFECT_SWAP_IDEAS_REPLACE_AND_ADD_DURATION"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and modify the idea duration by $DAYS_MODIFIED|H$ days (to $DAYS|H$ days).\nEffective change:"
+                    , "Replace $REMOVE|Y$ with $ADD|Y$ and modify the idea duration by $DAYS_MODIFIED|H$ days"))))
+      -- Roles given to a character, the character named where script names
+      -- one and otherwise the one the statement stands in, named by the line
+      -- above. What the role grants is written under the line, where the game
+      -- writes it inside.
+    , ("add_country_leader_role", entryFilling ["character", "ideology", "promote_leader"] $ Plain (ByKnown (SlotField "promote_leader")
+            (leaderRole "EFFECT_ADD_COUNTRY_LEADER_ROLE_PROMOTE" "becomes leader for")
+            (leaderRole "EFFECT_ADD_COUNTRY_LEADER_ROLE" "becomes a member of")))
+    , ("add_advisor_role", entryFilling ["character", "slot", "activate"] $ Plain (ByKnown (SlotField "activate")
+            (advisorRole "EFFECT_ADD_ADVISOR_ROLE_APPOINT" "$TYPE$ with the effect:\n$DESC$\nand is directly hired.\n"
+                "$TYPE$ and is directly hired, with the effect:")
+            (advisorRole "EFFECT_ADD_ADVISOR_ROLE" "$TYPE$ with the effect:\n$DESC$\n" "$TYPE$ with the effect:")))
+      -- What the advisor stops granting is not written.
+    , ("deactivate_advisor", entry $ Plain (Fixed (override "EFFECT_DEACTIVATE_ADVISOR" named Corrected
+            { gameSays = "Remove advisor $NAME|H$ losing the effect\n$DESC$\n", weSay = "Remove advisor $NAME|H$" })))
+      -- The game names the leader, who is whoever leads the country the
+      -- statement stands in. What the new trait grants is written under the
+      -- line in full, which is more than the change the game announces. That
+      -- swap_country_leader_traits shares the game's keys with
+      -- swap_ruler_traits is a guess: it has none of its own.
+    , ("swap_ruler_traits", swapTraits)
+    , ("swap_country_leader_traits", swapTraits)
+      -- Equipment in the stockpile, the field's name being the equipment.
+      -- The game has words for at least and at most.
+    , ("has_equipment", entryFilling ["amount", "type"] $ Counted (SlotField "amount") Nothing Nothing
+            (Just (Fixed (sentence "TRIGGER_AT_LEAST_HAS_EQUIPMENT" [("AMOUNT", SlotField "amount"), ("TYPE", SlotField "type")])))
+            (Just (Fixed (sentence "TRIGGER_AT_MOST_HAS_EQUIPMENT" [("AMOUNT", SlotField "amount"), ("TYPE", SlotField "type")])))
+            Nothing)
+      -- Collections, named by the game's name for each. The game counts a
+      -- size compared with ">" as at least it, and its line gives the size
+      -- now, which a wiki page cannot.
+    , ("has_resources_in_collection", entryFilling ["amount", "resource", "collection"] $ comparedIn $ \(word, _) -> Fixed
+            ((sentence "TRIGGER_HAVE_RESOURCES_IN_COLLECTION"
+                [("AMOUNT", SlotField "amount"), ("RESOURCE", SlotField "resource"), ("COLLECTION", SlotField "collection")])
+                { sParts = [("SIGN", label word)] }))
+    , ("collection_size", entryFilling ["input", "value"] $ comparedIn $ \(word, text) -> Fixed
+            ((override "TRIGGER_COLLECTION_SIZE_INLINE" [("COLLECTION", SlotField "input")] Corrected
+                { gameSays = "Number of $COLLECTION|H$ ($VALUE|H$) is $CONSTRAINT$", weSay = "Number of $COLLECTION|H$ is $CONSTRAINT$ $SIZE|H$" })
+                { sBinds = [("COLLECTION", SlotField "input"), ("SIZE", SlotField "value")]
+                , sParts = [("CONSTRAINT", override word [] Corrected { gameSays = text, weSay = T.toLower text })] }))
+      -- A railway from where it starts to where it ends; one that runs along
+      -- a path, from the first province of it to the last.
+    , ("build_railway", entryFilling ["level", "from", "to"] $ Plain (Fixed
+            ((sentence "EFFECT_BUILD_RAILWAY" [("LEVEL", SlotField "level"), ("FROM", SlotField "from"), ("TO", SlotField "to")])
+                { sIcons = [("railway", "railway")] })))
+      -- Mastery, and which part of the doctrine tree it goes to, which the
+      -- game's words leave out. The game draws mastery with an icon of its
+      -- own, where the wiki draws its icon template.
+    , ("add_mastery", entryFilling ["amount", "days", "target"] $ Plain (Fixed (mastery "ADD_MASTERY_EFFECT"
+            "Add $AMOUNT|H0$ £doctrine_mastery §HMastery§!" "Add $AMOUNT|H0$ §HMastery§! to $TARGET$"
+            [("AMOUNT", SlotField "amount")])))
+    , ("add_daily_mastery", entryFilling ["amount", "days", "target"] $ Plain (Fixed (mastery "ADD_DAILY_MASTERY_EFFECT"
+            "Add $AMOUNT|H2$ £doctrine_mastery §HMastery§! per day for $DAYS|H$ days"
+            "Add $AMOUNT|H2$ §HMastery§! per day for $DAYS|H$ days to $TARGET$"
+            [("AMOUNT", SlotField "amount"), ("DAYS", SlotField "days")])))
+    , ("add_mastery_bonus", entryFilling ["bonus", "days", "target"] $ Plain (Fixed (mastery "ADD_MASTERY_BONUS_EFFECT"
+            "Add a $BONUS|+=%2$ £doctrine_mastery §HMastery§! bonus for $DAYS|H$ days"
+            "Add a $BONUS|+=%2$ §HMastery§! bonus for $DAYS|H$ days to $TARGET$"
+            [("BONUS", SlotField "bonus"), ("DAYS", SlotField "days")])))
+      -- Balances of power. The game names the country they are in, which is
+      -- the one the statement stands in, and works out where a move leaves
+      -- the balance, which only the running game can.
+    , ("has_power_balance", entryFilling ["id"] $ polar
+            (override "TRIGGER_HAS_POWER_BALANCE" [("POWER_BALANCE", SlotField "id")] Corrected
+                { gameSays = "$POWER_BALANCE|Y$ is active in [root.GetName]", weSay = "$POWER_BALANCE|Y$ is active" })
+            (override "TRIGGER_HAS_NOT_POWER_BALANCE" [("POWER_BALANCE", SlotField "id")] Corrected
+                { gameSays = "$POWER_BALANCE|Y$ is not active in [root.GetName]", weSay = "$POWER_BALANCE|Y$ is not active" }))
+    , ("remove_power_balance", entryFilling ["id"] $ Plain (Fixed
+            (override "EFFECT_REMOVE_POWER_BALANCE" [("POWER_BALANCE", SlotField "id")] Corrected
+                { gameSays = "$POWER_BALANCE|Y$ ends in [root.GetName]", weSay = "$POWER_BALANCE|Y$ ends" })))
+    , ("add_power_balance_value", entryFilling ["id", "trend", "value", "tooltip_side"] $ Plain (ByKnown (SlotField "tooltip_side")
+            (Fixed (balanceMoved "The $POWER_BALANCE|Y$ moves $TREND$$PERCENT|%1Y$ towards the side of $SIDE|Y$"
+                [("SIDE", SlotField "tooltip_side")]))
+            (Fixed (balanceMoved "The $POWER_BALANCE|Y$ moves $TREND$$PERCENT|%1Y$" []))))
     ]
     where
         yesNo holds fails = polar (sentence holds []) (sentence fails [])
+        sent = [("AMOUNT", SlotField "amount"), ("EQUIPMENT_NAME", SlotField "type"), ("COUNTRY", SlotField "target")]
+        stockpile way = ByKnown (SlotField "producer")
+            (Fixed (stocked "EFFECT_ADD_EQUIPMENT_TO_STOCKPILE_FOREIGN_PRODUCER" "$AMOUNT|Y*$ units of $PRODUCER$ $EQUIPMENT|Y$ is " way
+                [("AMOUNT", SlotField "amount"), ("PRODUCER", SlotField "producer"), ("EQUIPMENT", SlotField "type")]))
+            (Fixed (stocked "EFFECT_ADD_EQUIPMENT_TO_STOCKPILE" "$AMOUNT|Y*$ units of $EQUIPMENT|Y$ is " way
+                [("AMOUNT", SlotField "amount"), ("EQUIPMENT", SlotField "type")]))
+        stocked key opening way binds
+            | way == ("added to" :: Text) = sentence key binds
+            | otherwise = override key binds Corrected
+                { gameSays = opening <> "added to the national stockpile.", weSay = opening <> way <> " the national stockpile." }
+        -- A swap of ideas: plain, with a run set, with its run taken off, and
+        -- with its run made longer or shorter.
+        swapped plain setDays clearDays addDays =
+            ByKnown (SlotField "days") (swapLine setDays)
+                (ByKnown (SlotField "clear_days") (swapLine clearDays)
+                    (ByKnown (SlotField "add_days") (swapLine addDays) (swapLine plain)))
+        swapLine (key, game, ours') = Fixed (override key (filter (namedIn ours') swapBinds) Corrected { gameSays = game, weSay = ours' })
+        namedIn text (placeholder, _) = ("$" <> placeholder <> "|") `T.isInfixOf` text
+        swapBinds =
+            [ ("REMOVE", SlotField "remove_idea"), ("ADD", SlotField "add_idea")
+            , ("DAYS", SlotField "days"), ("DAYS_MODIFIED", SlotField "add_days") ]
+        leaderRole key verb = ByKnown (SlotField "character")
+            (Fixed (sentence key [("NAME", SlotField "character"), ("IDEOLOGY", SlotField "ideology")]))
+            (Fixed (override key [("IDEOLOGY", SlotField "ideology")] Corrected
+                { gameSays = "$NAME|Y$ " <> verb <> " the $IDEOLOGY|Y$ party.", weSay = T.toTitle (T.take 1 verb) <> T.drop 1 verb <> " the $IDEOLOGY|Y$ party" }))
+        advisorRole key gameRest ourRest = ByKnown (SlotField "character")
+            (Fixed (override key [("NAME", SlotField "character"), ("TYPE", SlotField "slot")] Corrected
+                { gameSays = "$NAME|H$ becomes a " <> gameRest, weSay = "$NAME|H$ becomes a " <> ourRest }))
+            (Fixed (override key [("TYPE", SlotField "slot")] Corrected
+                { gameSays = "$NAME|H$ becomes a " <> gameRest, weSay = "Becomes a " <> ourRest }))
+        swapTraits = entryFilling ["remove", "add", "same"] $ Plain (ByKnown (SlotField "same")
+            (Fixed (override "EFFECT_SWAP_RULER_TRAITS_MODIFY" [("REMOVE", SlotField "remove")] Corrected
+                { gameSays = "$LEADER|Y$: Modify trait $REMOVE|Y$ by", weSay = "Modify country leader trait $REMOVE|Y$" }))
+            (Fixed (override "EFFECT_SWAP_RULER_TRAITS_REPLACE" [("REMOVE", SlotField "remove"), ("ADD", SlotField "add")] Corrected
+                { gameSays = "$LEADER|Y$: Replace trait $REMOVE|Y$ with $ADD|Y$\nEffective change:"
+                , weSay = "Replace country leader trait $REMOVE|Y$ with $ADD|Y$" })))
+        mastery key game ours' binds = (override key (binds ++ [("TARGET", SlotField "target")]) Corrected { gameSays = game, weSay = ours' })
+            { sIcons = [("Mastery", "mastery")] }
+        balanceMoved ours' binds = override "EFFECT_ADD_POWER_BALANCE_VALUE"
+            ([("POWER_BALANCE", SlotField "id"), ("TREND", SlotField "trend"), ("PERCENT", SlotField "value")] ++ binds) Corrected
+            { gameSays = "The $POWER_BALANCE|Y$ moves $TREND$$PERCENT|%1Y$ towards the side of $SIDE|Y$ (result: $PREDICTED_VALUE|%1Y$ on the side of $PREDICTED_SIDE|Y$)"
+            , weSay = ours' }
+        opinionFields = ["modifier", "value", "target", "years"]
+        opinionBinds = [("NAME", SlotField "modifier"), ("TARGET", SlotField "target"), ("TRUST", SlotField "value"), ("YEARS", SlotField "years")]
+        opinionOf s = s { sIcons = [("Opinion", "Opinion")] }
+        construction key verb = ByKnown (SlotField "provinces")
+            (Fixed (override (key <> "_PROVINCE") (built ++ [("PROVINCES", SlotField "provinces")]) Corrected
+                { gameSays = verb <> " $NUMBER|+$ $BUILDING|Y$ in a province in the state."
+                , weSay = verb <> " $NUMBER|+$ $BUILDING|Y$$PROVINCES$" }))
+            (Fixed (sentence key built))
+            where built = [("NUMBER", SlotField "level"), ("BUILDING", SlotField "type")]
         forced way = readAs (ReadBlock Nothing [Field "occupier" FieldCountry, unsaid "occupied", unsaid "clear"]) $
             Plain (ByKnown (SlotField "occupier")
                 (Fixed (ours ("Resistance is forced " <> way <> " in the state while it is occupied by $COUNTRY$") [("COUNTRY", SlotField "occupier")]))
@@ -1823,6 +2077,18 @@ readAs reader wording = GameTextEntry reader wording Nothing
 -- | An entry for a statement that has a handler of its own in "HOI4.Common".
 entry :: Wording -> GameTextEntry
 entry = readAs ReadHandler
+
+-- | An entry for a statement that has a handler of its own in "HOI4.Common",
+-- which fills the named slots of its wording.
+entryFilling :: [Text] -> Wording -> GameTextEntry
+entryFilling = readAs . ReadHandlerFilling
+
+-- | Whether an entry leaves its reading to a handler of its own in
+-- "HOI4.Common".
+readsOwnWay :: Reader -> Bool
+readsOwnWay ReadHandler = True
+readsOwnWay (ReadHandlerFilling _) = True
+readsOwnWay _ = False
 
 -- | Every sentence a pick can come to.
 pickSentences :: Pick -> [Sentence]
