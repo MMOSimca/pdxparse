@@ -13,7 +13,7 @@ module HOI4.Types (
     ,   getCurrentCharacter, withCurrentCharacter
     ,   getCurrentProject, withCurrentProject
     ,   getRootIdent, withRootIdent, getFromIdent, withFromIdent
-    ,   getThisIdent, withThisIdent, getPrevIdent
+    ,   getThisIdent, getThisIdentHeaded, withThisIdent, getPrevIdent
     ,   getNegated, withNegated
     ,   getInAIWeight, withAIWeight, equalityWord
     ,   getJunction, withJunction, getPendingJunction, withPendingJunction
@@ -352,6 +352,12 @@ withFromIdent mv = local $ \st -> st { hoi4fromIdent = mv }
 -- | What the current scope (@THIS@) stands for, where known.
 getThisIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
 getThisIdent = asks $ join . listToMaybe . hoi4identStack
+
+-- | Whether the current scope was entered by a block of script, which is
+-- written under a heading that names what it stands for, rather than being
+-- the one the file as a whole stands in, which no line above names.
+getThisIdentHeaded :: Monad m => PPT m Bool
+getThisIdentHeaded = asks $ (> 1) . length . hoi4identStack
 
 -- | Say what the scope just entered stands for, for the length of the given
 -- action. Use just inside 'scope', which pushes an unknown; this fills it in.

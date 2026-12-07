@@ -557,8 +557,8 @@ gameTextTable = HM.fromList
       -- Conditions on a country or state named in them. Left to our own
       -- messages: has_border_war_with and has_annex_war_goal, whose game text
       -- names the scope; is_on_same_continent_as, whose game text never says
-      -- what the scope is on the same continent as; and is_lend_leasing, which
-      -- the game has no text for.
+      -- what the scope is on the same continent as; and is_lend_leasing, whose
+      -- keys have no text.
     , ("has_full_control_of_state", readAs ReadState $ polar
             (sentence "TRIGGER_FULL_CONTROLS_STATE" state)
             (sentence "TRIGGER_NOT_FULL_CONTROLS_STATE" state))
@@ -954,11 +954,18 @@ gameTextTable = HM.fromList
     , ("is_in_home_area", readAs ReadYesNo $ oursYesNo "Has a direct land connection to the owner's capital" "Does ''not'' have a direct land connection to the owner's capital")
     , ("is_locked", readAs ReadYesNo $ oursYesNo "The template is locked" "The template is ''not'' locked")
     , ("is_tutorial", readAs ReadYesNo $ oursYesNo "The tutorial is running" "The tutorial is ''not'' running")
-    , ("is_debug", readAs ReadYesNo $ oursYesNo "The game is running in debug mode" "The game is not running in debug mode")
+      -- The game has no key for this one: it writes these words of its own,
+      -- in English whatever the language.
+    , ("is_debug", readAs ReadYesNo $ oursYesNo "Game is in debug mode" "Game is not in debug mode")
     , ("is_historical_focus_on", readAs ReadYesNo $ oursYesNo "Historical Focus is '''on'''" "Historical Focus is '''off'''")
       -- Effects that turn something on or off:
     , ("set_border_war", readAs ReadYesNo $ Toggle (Fixed (sentence "EFFECT_BORDER_WAR" [])) (Fixed (sentence "EFFECT_END_BORDER_WAR" [])))
-    , ("set_faction_military_unlocked", readAs ReadYesNo $ Toggle (Fixed (ours "The faction may change its research section" [])) (Fixed (ours "The faction may ''not'' change its research section" [])))
+      -- The game names the faction screen's tab in the line it writes for
+      -- locking or unlocking it.
+    , ("set_faction_research_unlocked", readAs ReadYesNo $ factionTab "FACTION_ACCESS_TAB_REASEARCH")
+    , ("set_faction_military_unlocked", readAs ReadYesNo $ factionTab "FACTION_ACCESS_TAB_MILITARY")
+    , ("has_faction_research_unlocked", readAs ReadYesNo $ hasFactionTab "FACTION_ACCESS_TAB_REASEARCH")
+    , ("has_faction_military_unlocked", readAs ReadYesNo $ hasFactionTab "FACTION_ACCESS_TAB_MILITARY")
       -- Effects that take nothing to say what they do:
     , ("drop_cosmetic_tag", readAs ReadAlways $ Plain (Fixed (ours "Remove cosmetic tag" [])))
     , ("kill_country_leader", readAs ReadAlways $ Plain (Fixed (ours "Kill the current country leader" [])))
@@ -969,8 +976,12 @@ gameTextTable = HM.fromList
     , ("random_select_amount", readAs ReadNumber $ Plain (Fixed (ours "Only $VAL|H$ of them, picked at random" amount)))
     , ("harm_operative_leader", readAs ReadNumber $ Plain (Fixed (ours "The operative is harmed by $VAL|H$" amount)))
       -- Conditions on a country named in them, and effects on one:
+      -- The game looks up keys for lend-lease that have no text in any
+      -- language, so the key itself is what it shows.
+    , ("is_lend_leasing", readAs ReadCountry $ polar
+            (override "TRIGGER_IS_LEND_LEASING" country Unworded { weSay = "Is lend-leasing to $COUNTRY$" })
+            (override "TRIGGER_IS_NOT_LEND_LEASING" country Unworded { weSay = "Is ''not'' lend-leasing to $COUNTRY$" }))
     , ("captured_by", readAs ReadCountry $ polar (ours "Is a prisoner of $COUNTRY$" country) (ours "Is ''not'' a prisoner of $COUNTRY$" country))
-    , ("is_lend_leasing", readAs ReadCountry $ polar (ours "Is lend-leasing to $COUNTRY$" country) (ours "Is ''not'' lend-leasing to $COUNTRY$" country))
     , ("change_tag_from", readAs ReadCountry $ effect "CHANGE_TAG_EFFECT" country)
     , ("copy_tag", readAs ReadCountry $ Plain (Fixed (ours "Take on the appearance of $COUNTRY$" country)))
     , ("add_nationality", readAs ReadCountry $ Plain (Fixed (ours "Operative gains $COUNTRY$ nationality" country)))
@@ -1253,9 +1264,16 @@ gameTextTable = HM.fromList
             effect "EFFECT_SET_CAPITAL" [("STATE", SlotField "state")])
     , ("create_faction_from_template", readAs (ReadBlock (Just "template")
                 [Field "template" FieldScriptName, Field "name" FieldName, Field "icon" FieldUnsaid, Field "color" FieldUnsaid]) $
-            Plain (ByKnown (SlotField "name")
-                (Fixed (ours "Create the faction '''$NAME$''' from the template $TEMPLATE$" [("NAME", SlotField "name"), ("TEMPLATE", SlotField "template")]))
-                (Fixed (ours "Create the faction from the template $TEMPLATE$" [("TEMPLATE", SlotField "template")]))))
+            -- The game writes create_faction's line for it, which names the
+            -- faction; one named after its template has a name only the
+            -- template knows. The game's line leaves the template out, and
+            -- it goes under the line.
+            Listed (ByKnown (SlotField "name")
+                    (Fixed (sentence "EFFECT_CREATE_FACTION" [("NAME", SlotField "name")]))
+                    (Fixed (ours "Create the faction from the template $TEMPLATE$" [("TEMPLATE", SlotField "template")])))
+                [ (SlotField "template", ByKnown (SlotField "name")
+                    (Fixed (ours "From the template $TEMPLATE$" [("TEMPLATE", SlotField "template")]))
+                    (Fixed (ours "" []))) ])
       -- Things counted. The game has words for "at least" and "at most" of
       -- most of them and for nothing else.
     , ("has_navy_size", readAs (ReadBlock Nothing
@@ -1444,6 +1462,9 @@ gameTextTable = HM.fromList
             { gameSays = "Remove $NAME|Y$ Faction.", weSay = "Disband the faction" })))
     , ("set_faction_leader", readAs ReadAlways $ Plain (Fixed (override "EFFECT_SET_FACTION_LEADER" [] Corrected
             { gameSays = "Set as leader of $NAME|Y$ Faction.", weSay = "Set as leader of the faction" })))
+      -- The game writes remove_from_faction's line for it.
+    , ("leave_faction", entry $ Plain (standsIn SlotScopeCountry "COUNTRY" "EFFECT_REMOVE_FROM_FACTION" []
+            "$COUNTRY|UY$ leaves faction." "Leaves faction"))
     , ("retire", entry $ Plain (Fixed (override "EFFECT_RETIRE_COUNTRY_LEADER" [] Corrected
             { gameSays = "$NAME|Y$ retires.", weSay = "Retires" })))
     , ("retire_character", entry $ Plain (ByKnown SlotScopeCountry
@@ -1451,7 +1472,6 @@ gameTextTable = HM.fromList
             (Fixed (override "EFFECT_RETIRE_CHARACTER" named Corrected
                 { gameSays = "Retire $NAME|H$ from $COUNTRY|Y$", weSay = "Retire $NAME|H$" }))))
       -- Simple statements the game has no words for, or none that say as much.
-    , ("leave_faction", entry $ Plain (Fixed (ours "Leave faction" [])))
     , ("teleport_railway_guns_to_deploy_province", entry $ Plain (Fixed
             (ours "Teleport the railway guns to the province they are deployed to" [])))
     , ("is_on_same_continent_as", readAs ReadState $ polar
@@ -1462,9 +1482,13 @@ gameTextTable = HM.fromList
     , ("faction_influence_ratio", readAs ReadCompared $ oursCompared value
             "Holds more than $VALUE|H%0$ of the faction's influence" "Holds less than $VALUE|H%0$ of the faction's influence"
             "Holds at least $VALUE|H%0$ of the faction's influence" "Holds at most $VALUE|H%0$ of the faction's influence")
-    , ("casualties_k", readAs ReadCompared $ oursCompared value
-            "Has suffered more than $VALUE|H$ thousand casualties in its wars" "Has suffered fewer than $VALUE|H$ thousand casualties in its wars"
-            "Has suffered at least $VALUE|H$ thousand casualties in its wars" "Has suffered at most $VALUE|H$ thousand casualties in its wars")
+      -- The game writes casualties' lines for it, which count casualties
+      -- one by one where script counts thousands.
+    , ("casualties_k", readAs ReadCompared $ Compare
+            { wMore = Fixed (thousandCasualties "CASUALTIES_GREATER_THEN" "more than")
+            , wLess = Fixed (thousandCasualties "CASUALTIES_LESS_THEN" "fewer than")
+            , wAtLeast = Just (Fixed (thousandCasualties "CASUALTIES_LESS_THEN" "at least"))
+            , wAtMost = Just (Fixed (thousandCasualties "CASUALTIES_GREATER_THEN" "at most")) })
     , ("num_of_civilian_factories_available_for_projects", readAs ReadCompared $ oursCompared value
             "Has more than $VALUE|H$ {{icon|Cic|1}} that can be used for projects" "Has less than $VALUE|H$ {{icon|Cic|1}} that can be used for projects"
             "Has at least $VALUE|H$ {{icon|Cic|1}} that can be used for projects" "Has at most $VALUE|H$ {{icon|Cic|1}} that can be used for projects")
@@ -2188,6 +2212,19 @@ gameTextTable = HM.fromList
                 (Fixed (override key [("STATE", SlotState)] (ourWords noCountry))))
             where ourWords text = Corrected { gameSays = gameText, weSay = text }
         relation = [("NAME", SlotName), ("TARGET", SlotCountry)]
+        -- casualties_k in the words of casualties, counted in thousands.
+        thousandCasualties key how = override key value Corrected
+            { gameSays = "Has suffered " <> (if key == "CASUALTIES_GREATER_THEN" then "more" else "fewer")
+                <> " than $VALUE|Y$ casualties in the current wars"
+            , weSay = "Has suffered " <> how <> " $VALUE|Y$ thousand casualties in the current wars" }
+        -- Locking or unlocking a tab of the faction screen, which the game
+        -- names in the line.
+        factionTab tab = Toggle
+            (Fixed ((sentence "FACTION_ACCESS_TAB_UNLOCK" []) { sParts = [("NAME", label tab)] }))
+            (Fixed ((sentence "FACTION_ACCESS_TAB_LOCK" []) { sParts = [("NAME", label tab)] }))
+        hasFactionTab tab = polar
+            ((sentence "TRIGGER_HAS_FACTION_TAB_UNLOCKED" []) { sParts = [("TAB", label tab)] })
+            ((sentence "TRIGGER_HAS_NOT_FACTION_TAB_UNLOCKED" []) { sParts = [("TAB", label tab)] })
         -- The wiki draws a war goal as its icon.
         warGoal s = s { sIcons = [("war goal", "war goal")] }
         -- A sentence of our own, with no key of the game's behind it.

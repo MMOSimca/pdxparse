@@ -10,47 +10,39 @@ How candidate keys were looked for: a search of every `localisation/english` key
 
 ### 1a. No key found: the list to hunt
 
-Nothing records a reason for our wording here other than that no key turned up.
+**Hunted again on 2026-12-06**, against 1.20.1 (every file under `localisation/english`, 131,811 keys, and the strings in `hoi4.exe`).
 
-| Statement | What we write | Closest thing found |
+How the exe was read: a statement's name sits in a pool of names, nowhere near its keys, so the name's neighbours say nothing. The keys sit in a separate block, one cluster per trigger or effect class, each opening with a vtable fragment and holding that class's own literals: its error strings first, then its keys, the negated one first. The script documentation strings run in mostly the same order as the classes, which tells whose class is whose. Literals are pooled, so a key two classes use shows up only in the first, and a class with no strings of its own may be using the class before it's keys. A key in a class whose error strings name the statement is strong evidence; a key in the class the documentation order gives the statement is good; a sibling class with no strings, whose neighbour's key fits, is a guess.
+
+**Switched:**
+
+| Statement | Key | Evidence |
 |---|---|---|
-| `is_dynamic_country` | Is a dynamically created country | nothing |
-| `is_locked` | The template is locked | nothing |
-| `is_tutorial` | The tutorial is running | nothing |
-| `is_debug` | The game is running in debug mode | nothing |
-| `is_historical_focus_on` | Historical Focus is **on** / **off** | nothing |
-| `is_lend_leasing` | Is lend-leasing to X | nothing (table comment: the game has no text) |
-| `captured_by` | Is a prisoner of X | `TRIGGER_HAS_GENERAL_CAPTURED_BY` "Has any Commander captured by X" reads like another trigger |
-| `has_advisor_role` | Is hired as X | nothing (`TRIGGER_HAS_CHARACTER_SLOT` is the slot trigger's) |
-| `has_cosmetic_tag` | Has cosmetic tag X | nothing |
-| `has_scientist_level` | Is a scientist of more than level N in X | only `SCIENTIST_SKILL_LEVEL*` interface keys |
-| `casualties_k` | (thousands of casualties compared) | `CASUALTIES_GREATER_THEN` / `LESS_THEN` are `casualties`'s |
-| `set_faction_military_unlocked` | The faction may change its research section | nothing |
-| `drop_cosmetic_tag` | Remove cosmetic tag | only `EFFECT_SET_COSMETIC_TAG` |
-| `copy_tag` | Take on the appearance of X | nothing |
-| `reserve_dynamic_country` | Keep this country in play rather than letting the game do away with it | nothing |
-| `random_select_amount` | Only N of them, picked at random | nothing |
-| `retire_ideology_leader` | The leader of the X party retires | nothing |
-| `kill_ideology_leader` | The leader of the X party is killed, and the next in line takes their place | nothing |
-| `set_occupation_law` | Set the occupation law to X | only the trigger's `TRIGGER_OCCUPATION_LAW` |
-| `set_occupation_law_where_available` | Set the occupation law to X wherever it is available | same |
-| `transfer_ship` | Transfer a X, by preference Y, to Z | nothing |
-| `create_faction_from_template` | Create the faction X from the template Y | only `EFFECT_CREATE_FACTION` |
-| `teleport_railway_guns_to_deploy_province` | Teleport the railway guns to the province they are deployed to | nothing |
-| `force_enable_resistance` / `force_disable_resistance` | (resistance forced on or off under an occupier) | nothing |
-| `leave_faction` | Leave faction | only `DIPLOMACY_LEAVE_FACTION_*` interface keys |
-| `set_country_leader_name` | The country leader is renamed "X" | nothing |
+| `set_faction_military_unlocked` | `FACTION_ACCESS_TAB_UNLOCK` / `FACTION_ACCESS_TAB_LOCK`, with `FACTION_ACCESS_TAB_MILITARY` in `$NAME$` | its class holds only the tab's name, the lock keys being pooled into `set_faction_research_unlocked`'s class just before; documentation order matches one to one |
+| `set_faction_research_unlocked` (new to the table) | the same, with `FACTION_ACCESS_TAB_REASEARCH` | as above |
+| `has_faction_research_unlocked`, `has_faction_military_unlocked` (new to the table) | `TRIGGER_HAS_FACTION_TAB_UNLOCKED` / `TRIGGER_HAS_NOT_FACTION_TAB_UNLOCKED`, with the tab in `$TAB$` | the only keys of their class |
+| `is_lend_leasing` | `TRIGGER_IS_LEND_LEASING` / `TRIGGER_IS_NOT_LEND_LEASING`, which have no text in any language (`Unworded`; our words stay) | its own class, between `is_ai`'s and `is_puppet`'s |
+| `is_debug` | none: the game writes "Game is in debug mode" / "Game is not in debug mode", in English, from the exe | the only hard-coded pair of its kind in the trigger block; our words are now the game's |
+| `leave_faction` | `EFFECT_REMOVE_FROM_FACTION` "$COUNTRY$ leaves faction.", without the name where the country is not known | its class is empty, just after `remove_from_faction`'s, which holds this key (a guess, but the only fit) |
+| `create_faction_from_template` with a `name` | `EFFECT_CREATE_FACTION` "Create Faction: $NAME$." | its class holds only "Failed to find faction template", just after `create_faction`'s (a guess). With no name the line stays ours, since the faction's name is then the template's |
+| `casualties_k` | `CASUALTIES_GREATER_THEN` / `CASUALTIES_LESS_THEN`, with "thousand" put in | one of two empty classes just after `casualties`'s (a guess) |
 
-Single forms of otherwise game-worded statements:
+**A key exists, and ours stays:**
 
-| Statement and form | What we write | Note |
+| Statement | Key | Why ours stays |
 |---|---|---|
-| `has_army_manpower`, `divisions_in_state`, `strength_ratio` compared with `=` | Exactly N ... | the game has at-least and at-most keys only |
-| `has_license` with no `from` | Has a license for X | `TRIGGER_HAS_ANY_LICENSE` names no equipment |
-| `remove_wargoal` with `type = all` | Remove all war goals on X | `EFFECT_REMOVE_WARGOAL` wants a name |
-| `transfer_navy` to a government in exile | Transfer the entire navy to X as a government in exile | `EFFECT_TRANSFER_NAVY` says nothing of exile |
+| `is_locked` | `EFFECT_DISABLE_TEMPLATE_EDITTING` / `EFFECT_ENABLE_TEMPLATE_EDITTING` (strong) | it is a field of `set_division_template_lock`, not a statement; that handler's message is already these keys' words by hand. Switching it belongs with `set_division_template_lock` (2d). `set_division_templates_lock` has `EFFECT_DISABLE_ALL_TEMPLATE_EDITING` / `EFFECT_ENABLE_ALL_TEMPLATE_EDITING` |
+| `has_advisor_role` | `TRIGGER_HAS_CHARACTER_SLOT` / `TRIGGER_HAS_NOT_CHARACTER_SLOT` (strong; `is_character_slot` is its alias, and the string `has_character_slot` is not in the exe) | the line names the character, as `is_character_slot`'s does: belongs with 1c's "names a character" group |
+| `force_enable_resistance` | `EFFECT_FORCE_ADD_RESISTANCE` "Adds resistance to $STATE$", `_CLEAR` "Removes resistance from $STATE$" (medium); `force_disable_resistance` is an empty sibling class (weak) | the game's line leaves out the occupier, which is what the statement turns on |
+| `retire_ideology_leader`, `kill_ideology_leader` | perhaps `EFFECT_RETIRE_COUNTRY_LEADER` / `EFFECT_KILL_COUNTRY_LEADER` (weak; their classes could not be placed) | too weak to switch, and those keys name the leader |
 
-Script internals, where the game most likely shows the player nothing, so there may be nothing to find: `has_variable`, `save_event_target_as`, `save_global_event_target_as`, `clear_global_event_target`, `clear_array`, `clear_temp_array`, `round_variable`, `round_temp_variable`, `clear_variable`, `get_highest_scored_country`.
+**Nothing to find:** `captured_by` is no statement of the game's: it is only a field of `capture_operative` and `free_random_operative`, and the "captured_by effect" errors beside `EFFECT_CAPTURE_GENERAL` are `capture_by`'s, which the table already writes with that key. The game's own documentation says `set_country_leader_name` writes no tooltip. No key, and no class strings of their own beyond errors: `is_dynamic_country`, `is_tutorial`, `is_historical_focus_on` (the last two are two empty classes after `days_since_capitulated`'s), `has_cosmetic_tag`, `drop_cosmetic_tag`, `has_scientist_level`, `copy_tag` (a field of `create_dynamic_country`, which has no key either), `reserve_dynamic_country`, `random_select_amount`, `set_occupation_law` and `set_occupation_law_where_available` (errors only), `transfer_ship`, `teleport_railway_guns_to_deploy_province`.
+
+Single forms: no "exactly" key for `has_army_manpower`, `divisions_in_state` or `strength_ratio` (their classes hold at-least/at-most or more/less keys only); no key for `has_license` without `from`; none for `remove_wargoal` with `type = all`; `transfer_navy`'s class has an error about exile but only the one key. All stay ours.
+
+Script internals: no key-like string in the exe has VARIABLE, ARRAY, SCORED or ROUND in it, and the only EVENT_TARGET one is `has_event_target`'s. Nothing to find.
+
+Seen on the way, keys the engine names that the English localisation lacks: `TRIGGER_IS_FEMALE` / NOT, `TRIGGER_AVERAGE_UNIT_LEADER_STAT`, `TRIGGER_ATTACK_LEVEL`, `TRIGGER_DEFENSE_LEVEL`, `TRIGGER_PLANNING_LEVEL`, `TRIGGER_LOGISTICS_LEVEL`, `TRIGGER_STATE_STRATEGIC_VALUE`, `TRIGGER_IS_OUTSIDE_INFLUENCE_RANGE`, `TRIGGER_EQ_IDEOLOGY_SUPPORT`, `EFFECT_REMOVE_OPERATIVE_LEADER`, `EFFECT_FREE_OPERATIVE`, `EFFECT_SWAP_IDEAS_MODIFY_AND_CLEAR_DURATION`, `EFFECT_RAID_DAMAGE`, `ADD_UNIT_MEDAL_DIV_EFFECT`.
 
 ### 1b. A key turned up that seems to fit, and nothing says why it is not used
 

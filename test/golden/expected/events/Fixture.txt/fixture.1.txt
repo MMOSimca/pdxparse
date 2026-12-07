@@ -13,13 +13,13 @@
 :* More {{icon|political power|1}} than '''100'''
 * {{flag|France}}<!-- FRA -->: Exists
 * {{flag|France}}<!-- FRA -->:
-:* '''France''' is not AI controlled
-:* '''France''' has annex war goal against {{flag|German Reich}}<!-- GER -->
-:* '''France''' has a border war with {{flag|German Reich}}<!-- GER -->
-:* '''France''' is not in <tt>fixture_<wbr>template</tt> faction
+:* Is not AI controlled
+:* Has annex war goal against {{flag|German Reich}}<!-- GER -->
+:* Has a border war with {{flag|German Reich}}<!-- GER -->
+:* Is not in <tt>fixture_<wbr>template</tt> faction
 * {{state|2}}:
-:* {{state|2}} is demilitarized
-:* {{state|2}} is not in border conflict
+:* Is demilitarized
+:* Is not in border conflict
 * Is AI controlled
 * Has annex war goal against {{flag|France}}<!-- FRA -->
 * Any owned state: Is not demilitarized
@@ -27,7 +27,7 @@
 * Is not a puppet
 * Opinion of {{flag|France}} at least '''25'''
 * Historical Focus is '''on'''
-* The game is not running in debug mode
+* Game is not in debug mode
 * Does not have a border war with {{flag|France}}<!-- FRA -->
 * Current Occupation Law is '''Fixture Rule'''
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
@@ -46,7 +46,12 @@
 * Has been at war with {{flag|France}}<!-- FRA --> for at most '''3''' months
 * Is on the same continent as {{state|2}}
 * Holds more than '''50%''' of the faction's influence
-* Has suffered at most '''100''' thousand casualties in its wars
+* Has suffered at most '''100''' thousand casualties in the current wars
+* Has suffered more than '''50''' thousand casualties in the current wars
+* Is lend-leasing to {{flag|France}}<!-- FRA -->
+* Is ''not'' lend-leasing to {{flag|German Reich}}<!-- GER -->
+* Has unlocked '''Faction Military Operations''' in their faction
+* Does not have '''Faction Research''' unlocked in their faction
 * Is a scientist of more than level '''0''' in ''Fixture Rule''
 * Estimated army strength ratio of '''150%''' or more compared to {{flag|France}}<!-- FRA -->
 * Estimated army strength ratio of '''80%''' or less compared to {{flag|France}}<!-- FRA -->
@@ -161,7 +166,9 @@
 * {{state|1}}: Remove {{red|1}} {{icon|building slot|1}}
 * Gain '''3''' experience
 * Disband the faction
-* Leave faction
+* Leaves faction
+* Unlock '''Faction Military Operations''' for your Faction
+* Lock '''Faction Research''' for your Faction
 * Retire '''Fixture Rule'''
 * Add {{green|+5%}} '''Faction Influence''' for our country in our faction
 * Special project '''Fixture Rule''': Add '''10.00%''' progress to special project '''Fixture Rule'''
@@ -199,7 +206,8 @@
 * Save the country that scores highest by <tt>fixture_<wbr>scorer</tt> in the variable <tt>highest_scored_country</tt>
 * Add '''150''' mines to Region9
 * Moves capital to {{state|2}}
-* Create the faction '''Fixture Rule''' from the template <tt>fixture_<wbr>template</tt>
+* Create Faction: '''Fixture Rule'''
+:* From the template <tt>fixture_<wbr>template</tt>
 * Create the faction from the template <tt>fixture_<wbr>template</tt>
 * Clear variable <tt>fixture_<wbr>counter</tt>
 * Joins '''fixture_group_name''' research sharing group
@@ -220,11 +228,11 @@
 :* {{flag|German Reich}}<!-- GER --> joins France's faction
 :* {{flag|German Reich}}<!-- GER --> leaves France's faction
 :* {{flag|German Reich}}<!-- GER --> becomes a puppet of '''France'''
-:* '''France''' removes puppet from {{flag|German Reich}}<!-- GER -->
-:* France will receive default major status in the world
-:* '''France''' will be known as <tt>FRA_<wbr>fixture_<wbr>empire</tt>
+:* Removes puppet from {{flag|German Reich}}<!-- GER -->
+:* Will receive default major status in the world
+:* Will be known as <tt>FRA_<wbr>fixture_<wbr>empire</tt>
 :* Remove all Fixture Rule ideas from France
-:* '''France''' leaves '''fixture_group_name''' research sharing group
+:* Leaves '''fixture_group_name''' research sharing group
 ::* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 ::* One random owned state: Local Population: {{green|+1000}}
 ::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}

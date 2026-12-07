@@ -115,19 +115,31 @@ ownLines fc render = do
 -- enough to fill that in.
 gameSentence :: Monad m =>
     GenericStatement -> Facts -> PPT m (Maybe Lines)
-gameSentence stmt given = sentenceFrom stmt =<< withScopeCountry given
+gameSentence stmt given = do
+    headed <- getThisIdentHeaded
+    sentenceFromUnder headed stmt =<< withScopeCountry given
 
 -- | As 'gameSentence', from facts that have had added to them what no handler
--- works out.
-sentenceFrom :: Monad m =>
-    GenericStatement -> Facts -> PPT m (Maybe Lines)
-sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
+-- works out, and told whether the statement stands under a heading that
+-- names the country or state it stands in. A line that would open with that
+-- name again under such a heading -- "France: France leaves faction" -- is
+-- written without it wherever the entry has words for that, so that it reads
+-- on from the heading.
+sentenceFromUnder :: Monad m =>
+    Bool -> GenericStatement -> Facts -> PPT m (Maybe Lines)
+sentenceFromUnder headed stmt fc = statementEntry stmt >>= \mentry -> case mentry of
     Nothing -> return Nothing
     Just e -> do
         negated <- getNegated
         weighing <- getInAIWeight
         case wanted negated weighing (gtWording e) of
             Nothing -> return Nothing
+            Just (pick, _, signed) | headed -> do
+                opens <- maybe (return False) opensWithScope =<< resolvePick signed pick
+                unnamed <- if opens
+                    then sentenceFromUnder False stmt fc { fcValues = filter (not . scopeSlot . fst) (fcValues fc) }
+                    else return Nothing
+                maybe (sentenceFromUnder False stmt fc) (return . Just) unnamed
             Just (pick, saysNot, signed) -> do
                 -- A loss is said by its own words, of the number without its sign.
                 let said = signed { fcValues =
@@ -145,6 +157,14 @@ sentenceFrom stmt fc = statementEntry stmt >>= \mentry -> case mentry of
                         return (Just (underLast said' under))
                     _ -> return Nothing
     where
+        scopeSlot slot = slot `elem` [SlotScopeCountry, SlotScopeState]
+        -- Whether the sentence's first word is the country or state the
+        -- statement stands in.
+        opensWithScope s = do
+            mraw <- composedText S.getGameL10nRaw s
+            return $ case T.stripPrefix "$" . T.stripStart . dropFlagMarkers =<< mraw of
+                Just rest -> any (\(name, slot) -> scopeSlot slot && T.takeWhile (`notElem` ("|$" :: String)) rest == name) (allBinds s)
+                Nothing -> False
         -- A line under the statement's own, where there is a value for its
         -- slot and its words can be filled in.
         lineUnder said (slot, pick)
