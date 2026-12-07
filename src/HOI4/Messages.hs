@@ -339,7 +339,6 @@ data ScriptMessage
     | MsgRelationRuleOverrideDesc {scriptMessageWhat :: Text}
     | MsgActivateAdvisor {scriptMessageWho :: Text}
     | MsgDeactivateAdvisor {scriptMessageWho :: Text}
-    | MsgHasResourcesInCountry {scriptMessageWhat :: Text, scriptMessageComp :: Text, scriptMessageAmt :: Double, scriptMessageIcon :: Text}
     | MsgHasPowerBalance {scriptMessageWhat :: Text}
     | MsgRemoveOpinionMod {scriptMessageModid :: Text, scriptMessageWhat :: Text, scriptMessageWhom :: Text}
     | MsgCountryEvent
@@ -434,15 +433,10 @@ data ScriptMessage
     | MsgClampTempVariableVarVar { scriptMessageWhat :: Text, scriptMessageVar :: Text, scriptMessageVar2 :: Text}
     | MsgEquVariable { scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgEquVariableVal { scriptMessageVar :: Text, scriptMessageAmt :: Double}
-    | MsgActivateTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
-    | MsgRemoveTargetedDecision { scriptMessageWho :: Text, scriptMessageLoc :: Text, scriptMessage_what_key :: Text, scriptMessageAtomKey :: Text }
     | MsgCreateIntelligenceAgency {scriptMessageWhat :: Text}
     | MsgAgencyUpgradesVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgLoadFocusTree { scriptMessageWhat :: Text }
-    | MsgLoadFocusTreeKeep {scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageYesNo :: Text }
     | MsgCoreComplianceVar { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
     | MsgCoreResistanceVar { scriptMessage_icon :: Text, scriptMessageWho :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
-    | MsgPowerBalanceValue { scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double }
     | MsgPowerBalanceValueVar { scriptMessage_icon :: Text, scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmtText :: Text }
     | MsgHasGovernment {scriptMessageIcon :: Text, scriptMessageWhat :: Text}
     | MsgAmountResearchSlotsVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -459,8 +453,6 @@ data ScriptMessage
     | MsgIdeologyPopularity {scriptMessageIcon :: Text, scriptMessageAmt :: Double, scriptMessageCompare :: Text}
     | MsgIdeologyPopularityVar {scriptMessageIcon :: Text, scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
     | MsgNumFactionMembersVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
-    | MsgAddResource {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
-    | MsgAddResourceVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessageWhere :: Text}
     | MsgAddPowerBalanceValue { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmt :: Double }
     | MsgAddPowerBalanceValueSide { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageSide :: Text, scriptMessageAmt :: Double }
     | MsgAddPowerBalanceValueVar { scriptMessageLoc :: Text, scriptMessageKey :: Text, scriptMessageAmtText :: Text }
@@ -478,11 +470,6 @@ data ScriptMessage
     | MsgDamageBuilding {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_where :: Text, scriptMessageRepair :: Text}
     | MsgDamageBuildingVar {scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmtText :: Text, scriptMessage_where :: Text, scriptMessageRepair :: Text}
     | MsgDivisionTemplate {scriptMessageWhat :: Text}
-    | MsgDeleteUnit {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessageWhere :: Text}
-    | MsgDeleteUnitTemplateAndUnits {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessage_where :: Text}
-    | MsgDeleteUnits {scriptMessageYn :: Bool, scriptMessageWhat :: Text, scriptMessage_where :: Text}
-    | MsgDeleteUnitById {scriptMessageYn :: Bool, scriptMessageWhat :: Text}
-    | MsgReleaseAutonomy {scriptMessageWho :: Text, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessage_war :: Text}
     | MsgSetAutonomy {scriptMessageWho :: Text, scriptMessageIcon :: Text, scriptMessageWhat :: Text, scriptMessageAmt :: Double, scriptMessageWar :: Text}
     | MsgSetPolitics {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageMonths :: Double}
     | MsgSetPoliticsVar {scriptMessageIcon :: Text, scriptMessageWho :: Text, scriptMessageAmtText :: Text}
@@ -533,7 +520,6 @@ data ScriptMessage
     | MsgAddToTempArray {scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
     | MsgCreateDynamicCountry {scriptMessageWhom :: Text}
     | MsgAddToArray {scriptMessageVar1 :: Text, scriptMessageVar2 :: Text}
-    | MsgCreateShip {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageName :: Text, scriptMessageWho :: Text}
     | MsgAddEquipmentSubsidy {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentSubsidyVar {scriptMessageAmtText :: Text, scriptMessageWhat :: Text, scriptMessageWho :: Text, scriptMessageWhy :: Text}
     | MsgAddEquipmentProduction {scriptMessageAmt :: Double, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageWho :: Text, scriptMessageName :: Text, scriptMessageAmt2 :: Double, scriptMessageBonus :: Double}
@@ -558,7 +544,6 @@ data ScriptMessage
     | MsgRandomListModifierVar {scriptMessageAmtText :: Text}
     | MsgForLoop {scriptMessageVar :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageAmtText :: Text}
     | MsgHasResourcesInCollection {scriptMessageWhat :: Text, scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageIcon :: Text, scriptMessageWhat2 :: Text}
-    | MsgHasResourcesRights {scriptMessageWhom :: Text, scriptMessageWhere :: Text, scriptMessageWhat :: Text}
     | MsgDamageUnits {scriptMessageWhat :: Text, scriptMessageWhere :: Text, scriptMessageAmtText :: Text}
     | MsgNumDivisionsInStates {scriptMessageCompare :: Text, scriptMessageAmt :: Double, scriptMessageWhere :: Text}
     | MsgSetVariableToRandom {scriptMessageVar :: Text, scriptMessageWhat :: Text, scriptMessageWhat2 :: Text, scriptMessageYn :: Bool}
@@ -576,7 +561,6 @@ data ScriptMessage
     | MsgAllOf {scriptMessageWhat :: Text}
     | MsgForEachLoop {scriptMessageWhat :: Text}
     | MsgRandomChanceVar {scriptMessageAmtText :: Text}
-    | MsgCreateRailwayGun {scriptMessageWhat :: Text, scriptMessageWhere :: Text}
     | MsgGenerateScientistCharacter {scriptMessageWhat :: Text}
     | MsgScientistSkill {scriptMessageWhat :: Text, scriptMessageAmt :: Double}
     | MsgLongestWarLengthVar {scriptMessageAmtText :: Text, scriptMessageCompare :: Text}
@@ -1583,16 +1567,6 @@ instance RenderMessage Script ScriptMessage where
                 , _who
                 , "''' losing the effect"
                 ]
-        MsgHasResourcesInCountry {scriptMessageWhat = _what, scriptMessageComp = _comp, scriptMessageAmt = _amt, scriptMessageIcon = _icon}
-            -> mconcat
-                [ "Has "
-                , _what
-                , _comp
-                , " "
-                , toMessage (bold (plainNumMin _amt))
-                , " "
-                , _icon
-                ]
         -- What script calls a taken idea is what the player calls an advisor, a
         -- theorist or the like: they occupy an idea slot, and this counts them.
         MsgAddTradeOpinion {scriptMessageModid = _modid, scriptMessageWhat = _what, scriptMessageWhom = _whom}
@@ -2393,20 +2367,6 @@ instance RenderMessage Script ScriptMessage where
                 , " equal to "
                 , toMessage (plainNumMin _amt)
                 ]
-        MsgActivateTargetedDecision { scriptMessageWho = _who, scriptMessageLoc = _loc, scriptMessageAtomKey = _key }
-            -> mconcat
-                [ "Activate Decision "
-                , toMessage (iquotes _loc)
-                , " on "
-                , _who
-                ]
-        MsgRemoveTargetedDecision { scriptMessageWho = _who, scriptMessageLoc = _loc, scriptMessageAtomKey = _key }
-            -> mconcat
-                [ "Remove Decision "
-                , toMessage (iquotes _loc)
-                , " on "
-                , _who
-                ]
         MsgCreateIntelligenceAgency {scriptMessageWhat = _what}
             -> mconcat
                 [ "Create Intelligence Agency ("
@@ -2420,19 +2380,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " Intelligence Agency upgrades"
-                ]
-        MsgLoadFocusTree { scriptMessageWhat = _what }
-            -> mconcat
-                [ "Changes the national focus tree to "
-                , typewriterText _what
-                ]
-        MsgLoadFocusTreeKeep { scriptMessageWhat = _what, scriptMessageYesNo = _yesno }
-            -> mconcat
-                [ "Changes the national focus tree to "
-                , ifThenElseT (_what /= "National Focus") _what "the Generic National Focus"
-                , " and"
-                , if _yesno == "yes" then "" else " ''don't''"
-                , " keep completed focuses"
                 ]
         MsgCoreComplianceVar {scriptMessageWho = _who, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
             -> mconcat
@@ -2451,16 +2398,6 @@ instance RenderMessage Script ScriptMessage where
                 , typewriterText _amtT
                 , " in "
                 , _who
-                ]
-        MsgPowerBalanceValue {scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmt = _amt}
-            -> mconcat
-                ["The "
-                , _what
-                , " is "
-                , bopMoreLess _comp _amt
-                , " "
-                , bopicon _amt
-                , toMessage (bold (reducedNum plainPc _amt))
                 ]
         MsgPowerBalanceValueVar {scriptMessageWhat = _what, scriptMessageCompare = _comp, scriptMessageAmtText = _amtT}
             -> mconcat
@@ -2578,25 +2515,6 @@ instance RenderMessage Script ScriptMessage where
                 , " "
                 , typewriterText _amtT
                 , " members"
-                ]
-        MsgAddResource {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt, scriptMessageWhere = _where}
-            -> mconcat
-                [ addOrRemove _amt
-                , " production of "
-                , toMessage $ bold (plainNum _amt)
-                , " "
-                , _icon
-                , ifThenElseT (T.null _where) "" " to "
-                , _where
-                ]
-        MsgAddResourceVar {scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmtText = _amtT, scriptMessageWhere = _where}
-            -> mconcat
-                [ "Add or Remove production based pn value of "
-                , typewriterText _amtT
-                , " "
-                , _icon
-                , ifThenElseT (T.null _where) "" " to "
-                , _where
                 ]
         MsgAddPowerBalanceValue { scriptMessageLoc = _loc, scriptMessageKey = _key, scriptMessageAmt = _amt }
             -> mconcat
@@ -2737,47 +2655,11 @@ instance RenderMessage Script ScriptMessage where
                 , ifThenElseT (T.null _where) "" (" in " <> _where)
                 , _repair
                 ]
-        MsgDeleteUnit {scriptMessageYn = _yn, scriptMessageWhat = _what, scriptMessageWhere = _where}
-            -> mconcat
-                [ ifThenElseT _yn "Disband" "Delete"
-                , " all units"
-                , ifThenElseT (T.null _what) "" (" created from template " <> toMessage (iquotes _what))
-                , ifThenElseT (T.null _where) "" (" in " <> _where)
-                ]
-        MsgDeleteUnitTemplateAndUnits {scriptMessageYn = _yn, scriptMessageWhat = _what}
-            -> mconcat
-                [ "Delete template "
-                , toMessage (iquotes _what)
-                , " and "
-                , ifThenElseT _yn "disband" "delete"
-                , " all units created from this template"
-                ]
-        MsgDeleteUnits {scriptMessageYn = _yn, scriptMessageWhat = _what}
-            -> mconcat
-                [ ifThenElseT _yn "Disband" "Delete"
-                , " all units created from template "
-                , toMessage (iquotes _what)
-                ]
-        MsgDeleteUnitById {scriptMessageYn = _yn, scriptMessageWhat = _what}
-            -> mconcat
-                [ ifThenElseT _yn "Disband" "Delete"
-                , " the division whose id is held in "
-                , _what
-                ]
         MsgDivisionTemplate {scriptMessageWhat = _what}
             -> mconcat
                 [ "Create "
                 , toMessage (iquotes _what)
                 , " division template<!--see game script for more info-->"
-                ]
-        MsgReleaseAutonomy {scriptMessageWho = _who, scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt}
-            -> mconcat
-                [ "Release "
-                , _who
-                , " as "
-                , _icon
-                , if _amt > 0 then " at {{icon|autonomy|1}} " else ""
-                , if _amt > 0 then toMessage (reducedNum plainPcMin _amt) else ""
                 ]
         MsgSetAutonomy {scriptMessageWho = _who, scriptMessageIcon = _icon, scriptMessageWhat = _what, scriptMessageAmt = _amt, scriptMessageWar = _war}
             -> mconcat
@@ -3106,17 +2988,6 @@ instance RenderMessage Script ScriptMessage where
                 , " to the array "
                 , typewriterText _var1
                 ]
-        MsgCreateShip {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWhat2 = _what2, scriptMessageName = _name, scriptMessageWho = _who}
-            -> mconcat
-                [ "Add "
-                , toMessage (bold (plainNumMin _amt))
-                , " "
-                , _what
-                , ifThenElseT (T.null _what2) "" (" (" <> italicText _what2 <> ")")
-                , " to the reserve fleet"
-                , ifThenElseT (T.null _name) "" (", named " <> italicText _name)
-                , ifThenElseT (T.null _who) "" (", built to a design of " <> _who)
-                ]
         MsgAddEquipmentSubsidy {scriptMessageAmt = _amt, scriptMessageWhat = _what, scriptMessageWho = _who, scriptMessageWhy = _why}
             -> mconcat
                 [ "Set aside "
@@ -3273,13 +3144,6 @@ instance RenderMessage Script ScriptMessage where
                 , " across "
                 , _what2
                 ]
-        MsgHasResourcesRights {scriptMessageWhom = _whom, scriptMessageWhere = _where, scriptMessageWhat = _what}
-            -> mconcat
-                [ ifThenElseT (T.null _whom) "Someone has " (_whom <> " has ")
-                , _what
-                , "resource rights in "
-                , _where
-                ]
         MsgDamageUnits {scriptMessageWhat = _what, scriptMessageWhere = _where, scriptMessageAmtText = _amtT}
             -> mconcat
                 [ "Damage the "
@@ -3401,12 +3265,6 @@ instance RenderMessage Script ScriptMessage where
                 [ "With a probability held in "
                 , typewriterText _amtT
                 , ":"
-                ]
-        MsgCreateRailwayGun {scriptMessageWhat = _what, scriptMessageWhere = _where}
-            -> mconcat
-                [ "Create a railway gun with "
-                , toMessage (italic (Doc.strictText _what))
-                , ifThenElseT (T.null _where) "" (" in " <> _where)
                 ]
         MsgGenerateScientistCharacter {scriptMessageWhat = _what}
             -> mconcat
@@ -3815,13 +3673,6 @@ bopicon i
     | i > 0 = "{{icon|bop right}}"
     | i < 0 = "{{icon|bop left}}"
     | otherwise = ""
-
--- | More than less than is switched when negative
-bopMoreLess :: Text -> Double -> Text
-bopMoreLess comp i
-    | i < 0 && comp == "more than" = "less than"
-    | i < 0 && comp == "less than" = "more than"
-    | otherwise = comp
 
 -- | Convert a single message to Doc.
 message :: Monad m => ScriptMessage -> PPT m Doc

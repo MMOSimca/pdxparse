@@ -285,6 +285,8 @@ fieldValue look (Field name kind) stmt = fmap (\value -> [(SlotField name, value
     (FieldProvince, [pdx| %_ = !provid |]) -> Just . LocWiki <$> getProvinceLoc provid
     (FieldBuilding, [pdx| %_ = ?key |]) -> Just . LocWiki <$> buildingIcon key
     (FieldResource, [pdx| %_ = ?key |]) -> return (Just (LocWiki (iconText key)))
+    (FieldIcon, [pdx| %_ = ?key |]) -> return (Just (LocWiki (iconText key)))
+    (FieldNameIcon, [pdx| %_ = ?key |]) -> Just . LocWiki . iconText <$> getGameL10n key
     (FieldNames, [pdx| %_ = @items |]) -> do
         names <- mapM getGameL10n [ key | StatementBare (GenericLhs key []) <- items ]
         return (Just (LocText (T.intercalate ", " names)))

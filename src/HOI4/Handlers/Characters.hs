@@ -253,7 +253,7 @@ promoteCharacter stmt@[pdx| %_ = $txt |]
     -- already, so the line says only what becomes of them.
     | txt == "yes" = do
         mparty <- scopeParty
-        msgToPP $ maybe (MsgPromoteCharacter "") (MsgAddCountryLeaderRolePromoted "") mparty
+        maybe (ownOr stmt (facts []) (MsgPromoteCharacter "")) (msgToPP . MsgAddCountryLeaderRolePromoted "") mparty
     | otherwise = do
         chas <- getCharacters
         subideos <- getIdeology
@@ -283,16 +283,16 @@ promomessage what atom stmt = do
                     concatMapM ppHt trts
                 _-> return []
             basemsg <- if T.null party
-                then msgToPP $ MsgPromoteCharacter nameloc
+                then ownOr stmt (facts [(SlotName, LocText nameloc)]) (MsgPromoteCharacter nameloc)
                 else msgToPP $ MsgAddCountryLeaderRolePromoted nameloc party
             return $ underLast basemsg traitmsg
         -- The character may be named through an event target or a variable,
         -- where there is no entry to look their name up in; the name the script
         -- itself uses is then all there is to call them by.
         _-> let nameloc = if T.null what then "" else typewriterText what
-            in msgToPP $ if T.null party
-                then MsgPromoteCharacter nameloc
-                else MsgAddCountryLeaderRolePromoted nameloc party
+            in if T.null party
+                then ownOr stmt (facts [ (SlotName, LocWiki nameloc) | not (T.null nameloc) ]) (MsgPromoteCharacter nameloc)
+                else msgToPP $ MsgAddCountryLeaderRolePromoted nameloc party
 
 ppHt :: Monad m => Text -> PPT m Lines
 ppHt trait = do

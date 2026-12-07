@@ -8,14 +8,11 @@ templates, ships, aces, and what moves or damages units.
 module HOI4.Handlers.Military (
         damageUnits
     ,   numDivisionsInStates
-    ,   createRailwayGun
     ,   numPlanesStationedInRegions
     ,   divisionTemplate
     ,   createUnit
-    ,   deleteUnits
     ,   teleportArmies
     ,   navalStrengthComparison
-    ,   createShip
     ,   addUnitsToDivisionTemplate
     ,   transferUnitsFraction
     ) where
@@ -31,7 +28,7 @@ import Control.Monad (foldM)
 
 import Abstract -- everything
 import qualified Doc -- everything
-import MessageTools (boldText, typewriterText, plainNum, plainPc, reducedNum)
+import MessageTools (boldText, plainNum, plainPc, reducedNum)
 import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (LocArg (..))
@@ -112,26 +109,6 @@ numDivisionsInStates stmt@[pdx| %_ = @scr |] = do
         bareState st = warn (UnknownSection "num_divisions_in_states array" st) Nothing
 numDivisionsInStates stmt = preStatement stmt
 
-------------------------------------
--- handler for create_railway_gun --
-------------------------------------
-
-createRailwayGun :: forall m. Monad m => StatementHandler m
-createRailwayGun stmt@[pdx| %_ = @scr |] = do
-    let (mequip, rest) = extractStmt (matchLhsText "equipment") scr
-        (mloc, _) = extractStmt (matchLhsText "location") rest
-    case mequip of
-        Just [pdx| %_ = ?equip |] -> do
-            equiploc <- getGameL10n equip
-            -- With nowhere named the gun is created in the country's capital,
-            -- which the line need not spell out.
-            whereloc <- case mloc of
-                Just [pdx| %_ = !prov |] ->
-                    return $ "province " <> T.pack (show (prov :: Int))
-                _ -> return ""
-            msgToPP $ MsgCreateRailwayGun equiploc whereloc
-        _ -> preStatement stmt
-createRailwayGun stmt = preStatement stmt
 
 --------------------------------------------------
 -- handler for num_planes_stationed_in_regions   --
@@ -190,46 +167,6 @@ createUnit stmt@[pdx| %_ = @scr |] = do
     findString search str = findIndex (T.isPrefixOf search) (T.tails str)
 createUnit stmt = preStatement stmt
 
--------------------------------------------------------
--- handler for delete_units and delete_unit_template --
--------------------------------------------------------
-
-data DeleteUnits = DeleteUnits
-        {   du_division_template :: Maybe Text
-        ,   du_disband :: Bool
-        ,   du_state :: Maybe Text
-        ,   du_id :: Maybe Text
-        }
-
-newDU :: DeleteUnits
-newDU = DeleteUnits Nothing False Nothing Nothing
-
-deleteUnits :: forall m. Monad m =>
-    (Bool -> Text -> Text -> ScriptMessage) -> StatementHandler m
-deleteUnits msg stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< ppDU =<< foldM addLine newDU scr
-    where
-        addLine :: DeleteUnits -> GenericStatement -> PPT m DeleteUnits
-        addLine du [pdx| division_template = ?txt |] = return du { du_division_template = Just txt }
-        addLine du [pdx| disband = %rhs |]
-            | GenericRhs "yes" [] <- rhs = return du { du_disband = True }
-            | otherwise = return du
-        addLine du [pdx| state = !num |] = do
-            stateloc <- getStateLoc num
-            return du { du_state = Just stateloc }
-        -- The state may also be a pronoun or a variable naming one.
-        addLine du [pdx| state = $txt |] = do
-            stateloc <- eGetStateText (Left txt)
-            return du { du_state = Just stateloc }
-        -- A single division picked out by id, which script keeps in a
-        -- variable (the game gives ids out at run time).
-        addLine du [pdx| id = $var |] = return du { du_id = Just var }
-        addLine du stmt = warn (UnknownSection "deleteUnits" stmt) $ return du
-        ppDU :: DeleteUnits -> PPT m ScriptMessage
-        ppDU du = case du_id du of
-            Just divid -> return $ MsgDeleteUnitById (du_disband du) (typewriterText divid)
-            _ -> return $ msg (du_disband du) (fromMaybe "" (du_division_template du)) (fromMaybe "" (du_state du))
-deleteUnits _ stmt = preStatement stmt
 
 -------------------------------------
 -- handler for teleport_armies     --
@@ -310,46 +247,6 @@ navalStrengthComparison stmt@[pdx| %_ = @scr |] = do
             return (otherflag, weighttext)
 navalStrengthComparison stmt = preStatement stmt
 
-----------------------------
--- Handler for create_ship --
-----------------------------
-data CreateShip = CreateShip
-        {   cs_type :: Maybe Text
-        ,   cs_variant :: Maybe Text
-        ,   cs_name :: Maybe Text
-        ,   cs_creator :: Maybe (Either Text (Text, Text))
-        ,   cs_amount :: Double
-        }
-
-newCS :: CreateShip
-newCS = CreateShip Nothing Nothing Nothing Nothing 1
-
--- | Handler for @create_ship@, which puts a ship straight into the reserve
--- fleet. @creator@ names whose design it is built to, which is what decides
--- what the ship can do; left out, it is the country's own.
-createShip :: forall m. Monad m => StatementHandler m
-createShip stmt@[pdx| %_ = @scr |] = case cs_type cs of
-        Just shiptype -> do
-            shiploc <- T.strip <$> getGameL10n shiptype
-            creator <- case cs_creator cs of
-                Just who -> fromMaybe "" <$> eflag (Just HOI4Country) who
-                Nothing -> return ""
-            msgToPP $ MsgCreateShip (cs_amount cs) shiploc
-                        (fromMaybe "" (cs_variant cs)) (fromMaybe "" (cs_name cs)) creator
-        Nothing -> preStatement stmt
-    where
-        cs = foldl' addLine newCS scr
-        addLine c [pdx| type = $t |] = c { cs_type = Just t }
-        addLine c [pdx| equipment_variant = ?v |] = c { cs_variant = Just v }
-        addLine c [pdx| name = ?n |] = c { cs_name = Just n }
-        addLine c [pdx| amount = !n |] = c { cs_amount = n }
-        addLine c [pdx| creator = $vartag:$var |] = c { cs_creator = Just (Right (vartag, var)) }
-        addLine c [pdx| creator = ?t |] = c { cs_creator = Just (Left t) }
-        -- Whether a ship already in for a refit may be picked. Says nothing
-        -- about what is created.
-        addLine c [pdx| exclude_refitting = %_ |] = c
-        addLine c stmt = warn (UnknownSection "create_ship" stmt) c
-createShip stmt = preStatement stmt
 
 ----------------------------------------------
 -- Handler for add_units_to_division_template --

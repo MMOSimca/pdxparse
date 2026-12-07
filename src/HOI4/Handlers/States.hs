@@ -312,18 +312,21 @@ canBuildRailway stmt = preStatement stmt
 -- two are written with the same fields.
 hasRailwayConnection :: forall m. Monad m => StatementHandler m
 hasRailwayConnection stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_hrc =<< parseRailway "has_railway_connection" scr
+    = pp_hrc =<< parseRailway "has_railway_connection" scr
     where
+        -- Between two states or two provinces the game has words for; along
+        -- a path it has none.
         pp_hrc hrc = case rail_path hrc of
-            Just path -> MsgHasRailwayConnectionPath <$> railwayPathText path
+            Just path -> msgToPP . MsgHasRailwayConnectionPath =<< railwayPathText path
             _ -> case (rail_start_state hrc, rail_target_state hrc,
                        rail_start_province hrc, rail_target_province hrc) of
-                    (Just start, Just end, _,_) -> return $ MsgHasRailwayConnection start end
-                    (_,_, Just start, Just end) ->
-                        MsgHasRailwayConnectionProv
-                            <$> getProvinceLoc (round start)
-                            <*> getProvinceLoc (round end)
-                    _ -> return $ preMessage stmt
+                    (Just start, Just end, _,_) -> between start end (MsgHasRailwayConnection start end)
+                    (_,_, Just start, Just end) -> do
+                        startloc <- getProvinceLoc (round start)
+                        endloc <- getProvinceLoc (round end)
+                        between startloc endloc (MsgHasRailwayConnectionProv startloc endloc)
+                    _ -> preStatement stmt
+        between start end = ownOr stmt (facts [(SlotFrom, LocWiki start), (SlotTo, LocWiki end)])
 hasRailwayConnection stmt = preStatement stmt
 
 -----------------------------------------------

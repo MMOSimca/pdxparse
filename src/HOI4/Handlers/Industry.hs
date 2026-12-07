@@ -7,13 +7,10 @@ rights, and the military industrial organizations.
 -}
 module HOI4.Handlers.Industry (
         stateResource
-    ,   hasResourcesInCountry
     ,   hasResourcesInCollection
     ,   createEquipmentVariant
     ,   sendEquipment
-    ,   addResource
     ,   addEquipment
-    ,   hasResourcesRights
     ,   hasResourcesAmount
     ,   addEquipmentSubsidy
     ,   addEquipmentProduction
@@ -45,7 +42,7 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 
 import HOI4.Handlers.GameText (Comparison (..), Facts (..), facts, ownOr)
-import HOI4.Handlers.Core (bareAtom, joinClauses, msgToPP, plainLine, preMessage, preStatement, statedFrom, underLast)
+import HOI4.Handlers.Core (joinClauses, msgToPP, plainLine, preStatement, underLast)
 import HOI4.Handlers.Generic (numericCompare)
 import HOI4.Handlers.GameText (ownOrScript)
 
@@ -55,14 +52,10 @@ stateResource :: Monad m => Text -> StatementHandler m
 stateResource res = numericCompare "more than" "less than"
     (MsgStateResource (iconText res)) (MsgStateResourceVar (iconText res))
 
--- | Handler for @has_resources_in_country@, which asks how much of a resource a
--- country has to hand.
---
--- Resources come in whole units, so a test for more than forty-nine of something
--- is a test for fifty, and reads better written that way.
--- | How much of a resource is asked for, and of what kind of stock. The same
--- fields are written whether the question is put to one country or to a
--- collection of them.
+-- | How much of a resource is asked for, and of what kind of stock, in a
+-- collection of countries. Resources come in whole units, so a test for more
+-- than forty-nine of something is a test for fifty, and reads better written
+-- that way.
 data ResourceCheck = ResourceCheck
         {   rc_resource :: Maybe Text
         ,   rc_amount :: Maybe (Text, Double)
@@ -88,15 +81,7 @@ parseResourceCheck what = foldl' addLine (ResourceCheck Nothing Nothing "" Nothi
         addLine rc [pdx| collection = ?coll |] = rc { rc_collection = Just coll }
         addLine rc stmt = warn (UnknownSection (T.pack what) stmt) rc
 
-hasResourcesInCountry :: forall m. Monad m => StatementHandler m
-hasResourcesInCountry stmt@[pdx| %_ = @scr |] =
-    case parseResourceCheck "has_resources_in_country" scr of
-        ResourceCheck (Just res) (Just (comp, amt)) qualifier _ ->
-            msgToPP $ MsgHasResourcesInCountry qualifier comp amt (iconText res)
-        _ -> preStatement stmt
-hasResourcesInCountry stmt = preStatement stmt
-
--- | As 'hasResourcesInCountry', over every country a named collection gathers
+-- | As @has_resources_in_country@, over every country a named collection gathers
 -- rather than the one in scope. Script writes the collection as @collection:@
 -- and its name, which is localized under that name in capitals.
 hasResourcesInCollection :: forall m. Monad m => StatementHandler m
@@ -212,45 +197,6 @@ sendEquipment stmt = preStatement stmt
 -- handler for has_license  --
 ------------------------------
 
-------------------------------
--- Handler for add_resource --
-------------------------------
-data AddResource = AddResource
-        {   ar_type :: Text
-        ,   ar_amount :: Maybe Double
-        ,   ar_amountvar :: Maybe Text
-        ,   ar_state :: Maybe Double
-        ,   ar_statepron :: Maybe Text
-        }
-
-newAR :: AddResource
-newAR = AddResource undefined Nothing Nothing Nothing Nothing
-
-addResource  :: forall m. Monad m => StatementHandler m
-addResource stmt@[pdx| %_ = @scr |]
-    = msgToPP =<< pp_ar =<< foldM addLine newAR scr
-    where
-        addLine :: AddResource -> GenericStatement -> PPT m AddResource
-        addLine ar [pdx| type = $txt |] = return ar { ar_type = txt }
-        addLine ar [pdx| amount = !num |] = return ar { ar_amount = Just num }
-        addLine ar [pdx| amount = $txt |] = return ar { ar_amountvar = Just txt }
-        addLine ar [pdx| state = !num |] = return ar { ar_state = Just num }
-        -- The state may also be a pronoun for the state in scope.
-        addLine ar [pdx| state = $txt |] = return ar { ar_statepron = Just txt }
-        addLine ar [pdx| show_state_in_tooltip = %_ |] = return ar
-        addLine ar stmt = warn (UnknownSection "add_resource" stmt) $ return ar
-        pp_ar ar = do
-            let buildicon = iconText $ ar_type ar
-            stateloc <- case (ar_state ar, ar_statepron ar) of
-                (Just num, _) -> getStateLoc (round num)
-                (_, Just pron) -> eGetStateText (Left pron)
-                _ -> return ""
-            buildloc <- getGameL10n $ "PRODUCTION_MATERIALS_" <> T.toUpper (ar_type ar)
-            case (ar_amount ar, ar_amountvar ar) of
-                    (Just amount, _) -> return $ MsgAddResource buildicon buildloc amount stateloc
-                    (_, Just amountvar) -> return $ MsgAddResourceVar buildicon buildloc amountvar stateloc
-                    _ -> return $ preMessage stmt
-addResource stmt = preStatement stmt
 
 ------------------------------
 -- Handler for add_equipment_to_stockpile --
@@ -306,27 +252,6 @@ variantNamed equiploc variant
     | T.null variant = equiploc
     | otherwise = equiploc <> " (" <> italicText variant <> ")"
 
--- | Whether anyone holds the rights to a state's resources. The receiver and
--- the state may each be left out where the scope already names one of them.
-hasResourcesRights :: forall m. Monad m => StatementHandler m
-hasResourcesRights stmt@[pdx| %_ = @scr |] = do
-    let (mreceiver, s1) = extractStmt (matchLhsText "receiver") scr
-        (mstate, s2) = extractStmt (matchLhsText "state") s1
-        (mresources, _) = extractStmt (matchLhsText "resources") s2
-    whoflag <- case mreceiver of
-        Just [pdx| %_ = ?who |] -> flagText (Just HOI4Country) who
-        _ -> return ""
-    -- With no state named the trigger asks about the state in scope.
-    whereloc <- case mstate of
-        Just st -> statedFrom (Just st)
-        _ -> return "the state"
-    resloc <- case mresources of
-        Just [pdx| %_ = @ress |] -> do
-            locs <- traverse getGameL10n (mapMaybe bareAtom ress)
-            return $ if null locs then "" else T.intercalate ", " locs <> " "
-        _ -> return ""
-    msgToPP $ MsgHasResourcesRights whoflag whereloc resloc
-hasResourcesRights stmt = preStatement stmt
 
 -------------------------------------
 -- Handler for has_resources_amount --

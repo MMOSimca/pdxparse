@@ -9,7 +9,6 @@ module HOI4.Handlers.Events (
         triggerEvent
     ,   focusPrerequisite
     ,   tabledFocus
-    ,   loadFocusTree
     ,   locandid
     ,   tabledLocAndId
     ,   decisionName
@@ -31,7 +30,6 @@ import ParseWarnings (ParseWarning (..), warn)
 import QQ -- everything
 import SettingsTypes (concatMapM, LocArg (..))
 import HOI4.GameL10n (getGameInterface, getGameInterfaceIfPresent)
-import StatementUtils -- everything
 
 import HOI4.GameTextTable (Slot (..))
 import HOI4.Localization
@@ -39,9 +37,8 @@ import HOI4.Messages -- everything
 import HOI4.Types -- everything
 import HOI4.WikiTables (focusAnchor)
 
-import HOI4.Handlers.Core (getbaretraits, msgToPP, noloc, preMessage, preStatement)
+import HOI4.Handlers.Core (getbaretraits, msgToPP, preMessage, preStatement)
 import HOI4.Handlers.GameText (facts, ownOrScript)
-import HOI4.Handlers.Generic (textAtom, withNonlocAtom)
 
 -- Events
 
@@ -236,18 +233,6 @@ focusPrerequisite stmt@[pdx| %_ = $nf |] = do
             msgToPP (MsgFocus shown)
 focusPrerequisite stmt = preStatement stmt
 
----------------------------------
--- Handler for load_focus_tree --
----------------------------------
-
-loadFocusTree :: forall m. Monad m => StatementHandler m
-loadFocusTree stmt@[pdx| %_ = $txt |] = withNonlocAtom MsgLoadFocusTree stmt
-loadFocusTree stmt@[pdx| %_ = @scr |] = case extractStmt (matchLhsText "keep_completed") scr of
-    (Just keep,_)-> textAtom "tree" "keep_completed" MsgLoadFocusTreeKeep noloc stmt
-    _-> case extractStmt (matchLhsText "tree") scr of
-        (Just tree,_) -> withNonlocAtom MsgLoadFocusTree tree
-        _-> preStatement stmt
-loadFocusTree stmt = preStatement stmt
 
 locandid :: Monad m =>
     (Text -> Text -> ScriptMessage) -> StatementHandler m
@@ -260,10 +245,14 @@ locandid _ stmt = preStatement stmt
 -- into the game's wording as a link to the decision.
 tabledLocAndId :: Monad m => StatementHandler m
 tabledLocAndId stmt@[pdx| %_ = ?key |] = do
-    loc <- decisionLink key =<< decisionName key
-    let shown = Doc.doc2text (iquotes loc)
+    shown <- decisionShown key
     ownOrScript stmt (facts [(SlotName, LocWiki shown)]) Nothing
 tabledLocAndId stmt = preStatement stmt
+
+-- | A decision as the game-text table's wording names it: its name in quotes,
+-- linked to the decision.
+decisionShown :: Monad m => Text -> PPT m Text
+decisionShown key = Doc.doc2text . iquotes <$> (decisionLink key =<< decisionName key)
 
 -- | The name of a decision or mission another piece of script names. The name
 -- is that decision's own: its FROM is that decision's target, and it is drawn

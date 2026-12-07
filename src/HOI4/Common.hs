@@ -53,8 +53,8 @@ import SettingsTypes -- everything
 import HOI4.Handlers -- everything
 import HOI4.GameTextTable (GameTextEntry (..), Reader (..), Slot (..), TraitSort (..), Wording (Compare, Counted), deniable, gameTextTable, readsOwnWay)
 import HOI4.Localization (buildingIcon, flagText, iconText, isTag, getStateLoc, eGetState
-                         , tryLoc, tryLocAndIcon, tryLocMaybe, flagMaybeText
-                         , advisorName, mioName, getEventTitle, eventLink, decisionLink)
+                         , tryLoc, tryLocAndIcon, tryLocMaybe
+                         , advisorName, mioName, getEventTitle, eventLink, decisionLink, getGameL10n)
 import HOI4.Types -- everything
 
 -- no particular order from here... TODO: organize this!
@@ -623,7 +623,7 @@ handlersTextValue = Tr.fromList
         [("add_power_balance_value"     , addPowerBalanceValue)
         ,("core_compliance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreComplianceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
         ,("core_resistance"             , tabledTextValueCompare "occupied_country_tag" "value" "more than" "less than" MsgCoreResistanceVar flagNoIcon SlotCountry (flagText (Just HOI4Country)))
-        ,("power_balance_value"         , textValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValue MsgPowerBalanceValueVar tryLocMaybe)
+        ,("power_balance_value"         , tabledTextValueCompare "id" "value" "more than" "less than" MsgPowerBalanceValueVar tryLocMaybe SlotName getGameL10n)
         ,("modify_character_flag"       , withNonlocTextValue "flag" "value" MsgCharacterFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_country_flag"         , withNonlocTextValue "flag" "value" MsgCountryFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
         ,("modify_global_flag"          , withNonlocTextValue "flag" "value" MsgGlobalFlag MsgModifyFlag MsgModifyFlagVar) -- Localization/icon ignored
@@ -663,9 +663,7 @@ handlersSpecialComplex = Tr.fromList
         ,("remove_relation_modifier"     , relationModifier False)
         ,("has_relation_modifier"        , relationModifier False)
         ,("amount_taken_ideas"           , amountTakenIdeas)
-        ,("has_resources_in_country"     , hasResourcesInCountry)
         ,("has_resources_in_collection"  , hasResourcesInCollection)
-        ,("has_resources_rights"         , hasResourcesRights)
         ,("damage_units"                 , damageUnits)
         ,("num_divisions_in_states"      , numDivisionsInStates)
         ,("set_variable_to_random"       , setVariableToRandom)
@@ -688,9 +686,7 @@ handlersSpecialComplex = Tr.fromList
         ,("has_country_leader"           , hasCountryLeader)
         ,("is_power_balance_in_range"    , powerBalanceRange)
         ,("add_opinion_modifier"         , opinion MsgAddOpinion (\modid what who _years -> MsgAddOpinion modid what who) MsgAddTradeOpinion)
-        ,("load_focus_tree"              , loadFocusTree)
         ,("naval_strength_comparison"    , navalStrengthComparison)
-        ,("release_autonomy"             , setAutonomy MsgReleaseAutonomy)
         ,("remove_opinion_modifier"      , opinion MsgRemoveOpinionMod (\modid what who _years -> MsgRemoveOpinionMod modid what who) MsgRemoveTradeOpinion)
         ,("set_autonomy"                 , setAutonomy MsgSetAutonomy)
         ,("set_building_level"           , setBuildingLevel)
@@ -702,8 +698,6 @@ handlersSpecialComplex = Tr.fromList
         ,("has_resources_amount"         , hasResourcesAmount)
         ,("any_province_building_level"  , anyProvinceBuildingLevel)
         ,("compare_autonomy_state"       , compareAutonomyState)
-        ,("create_ship"                  , createShip)
-        ,("create_railway_gun"           , createRailwayGun)
         ,("complete_special_project"     , tabledProjectInBlock)
         ,("collection_size"              , collectionSize)
         ,("generate_scientist_character" , generateScientistCharacter)
@@ -772,8 +766,6 @@ handlersSpecialComplex = Tr.fromList
         ,("activate_mission"             , tabledLocAndId)
         ,("remove_mission"               , tabledLocAndId)
         ,("has_active_mission"           , tabledLocAndId)
-        ,("activate_targeted_decision"   , textAtomKey "target" "decision" MsgActivateTargetedDecision flagMaybeText)
-        ,("remove_targeted_decision"     , textAtomKey "target" "decision" MsgRemoveTargetedDecision flagMaybeText)
 
         -- Tooltips
         ,("show_unit_leaders_tooltip"    , showUnitLeader)
@@ -815,13 +807,9 @@ handlersMisc = Tr.fromList
         ,("create_operative_leader"     , createOperativeLeader)
         ,("promote_character"           , promoteCharacter)
         ,("damage_building"             , damageBuilding)
-        ,("delete_unit"                 , deleteUnits MsgDeleteUnit)
-        ,("delete_unit_template_and_units" , deleteUnits MsgDeleteUnitTemplateAndUnits)
-        ,("delete_units"                , deleteUnits MsgDeleteUnits)
         ,("division_template"           , divisionTemplate)
         ,("swap_ruler_traits"           , swapLeaderTrait)
         ,("swap_country_leader_traits"  , swapLeaderTrait)
-        ,("add_resource"                , addResource)
         ,("date"                        , handleDate "After" "Before")
         ,("has_start_date"              , tabledStartDate)
         ,("random"                      , random)

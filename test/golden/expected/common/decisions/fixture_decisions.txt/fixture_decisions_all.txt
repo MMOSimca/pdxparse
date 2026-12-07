@@ -56,7 +56,8 @@ The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option '
 | available = 
 * {{state|3}}: Controlled by our country<!-- ROOT -->
 | activated_by = 
-The event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' option ''“So be it.”''
+* The event ''“{{EventLink|Fixture|fixture.2|A Reply Arrives}}”'' option ''“So be it.”''
+* The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option ''“Send the engineers.”''
 | select_effect = 
 * Modify the Dynamic Modifier by:
 {{effectbox|Marsh Drainage <!-- fixture_dynamic -->|file=idea_generic_production_bonus|

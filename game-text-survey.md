@@ -114,6 +114,8 @@ Numbers in brackets are uses in vanilla script.
 
 ### 2b. Good candidates: a game key exists and an existing reader would do
 
+**Switched to the game's keys on 2026-12-06**, all 24, checked against the text of version 1.20.1. What the game's line leaves out is kept in words of ours after the game's (`Corrected`) or on lines under it: the target of a targeted decision, whether completed focuses are kept, a ship's count, variant and name, the starting autonomy of a released country, units disbanded rather than removed (and units in one state, or one division by id), a stock that is only extracted or only imported, and the state of resource rights. Where the line names the country or character the statement stands in, it is the game's line without the name where that is unknown (the character flag's prefix, the resource stock's country, the railway gun's owner, the promoted character, the contested state's other side). A resource, a level of autonomy and a building go in as icons, not in bold. Kept on their own messages: a railway connection along a path, a character promoted to lead a named party, and an operative created with a gender, nationality or recruitment. Not settled: what the game puts in `$VARIANT$` of `EFFECT_CREATE_SHIP` (the ship type is used) and `$OWNER$` of `EFFECT_CREATE_RAILWAY_GUN` (left out); `power_balance_value` says "right side" or "left side" in place of the side's name, which only the balance's definition gives.
+
 | Statement | Key | Reader |
 |---|---|---|
 | `has_active_mission` (326) | `TRIGGER_HAS_ACTIVE_MISSION` / NOT | decision name, as `has_decision` |
