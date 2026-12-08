@@ -24,6 +24,7 @@ module HOI4.EventSources (
     ,   findTriggeredEventsInScriptedEffects
     ,   findTriggeredEventsInBops
     ,   findTriggeredEventsInGenericScripts
+    ,   eventIdentsTable
     -- * Finding decisions activated by game content
     ,   findActivatedDecisionsInEvents
     ,   findActivatedDecisionsInDecisions
@@ -79,10 +80,8 @@ ppSource (HOI4SrcOption eventId optionId) = do
     eventLoc <- ppEventLoc eventId
     -- The option's words are the event's own: its FROM is whoever fires that
     -- event, and whatever the pronouns mean on the page quoting it has no say.
-    mfirer <- eventFirerTag eventId
     optLoc <- wikifyLocColours <$>
-        (withRootIdent Nothing $ withFromIdent (ScopeValTag <$> mfirer) $
-            getGameL10n optionId)
+        (withThisIdent Nothing $ withEventIdents eventId $ getGameL10n optionId)
     return $ Doc.strictText $ mconcat [ "The event "
         , eventLoc
         , " option "
@@ -415,6 +414,152 @@ evtFindInStmt [pdx| random_events = @scr |] =
         extractRandomEvent stmt = warn (UnknownSection "random_events block" stmt) Nothing
 evtFindInStmt [pdx| %lhs = @scr |] = concatMap evtFindInStmt scr
 evtFindInStmt _ = []
+
+-------------------------------------------
+-- Who an event is for and who sends it  --
+-------------------------------------------
+
+-- What is known of who a pronoun stands for, as the places that settle it are
+-- gone through: nothing yet, one country, or more than one answer.
+data Known = NoneYet | One Text | Many
+    deriving (Eq)
+
+instance Semigroup Known where
+    NoneYet <> k = k
+    k <> NoneYet = k
+    One a <> One b | a == b = One a
+    _ <> _ = Many
+
+-- The scope an effect firing an event stands in, in terms of the script it is
+-- written in.
+data SiteScope = AtRoot | AtFrom | AtTag Text | AtUnknown
+
+-- Whose script a firing stands in: an event's, whose own pronouns are being
+-- worked out alongside, or one whose ROOT and FROM are known outright.
+data SiteSource = InEvent Text | InFixed Known Known
+
+-- | Who gets each event and who sends it, where that comes to one country:
+-- what ROOT and FROM mean in its text and script.
+--
+-- An event's own trigger may name the one country it is for. Otherwise the
+-- answer is in the places that fire it. Whoever gets the event is the scope
+-- the effect firing it stands in, and whoever sends it is the ROOT of the
+-- script that effect is written in: a focus's country, a decision's taker,
+-- or -- for an event fired by another event -- whoever gets that one, which is
+-- worked out the same way. So the answers are found together, going round
+-- until nothing changes, and an event has one only where every place that
+-- fires it agrees.
+--
+-- What cannot be followed is taken to mean anyone: an event the game fires by
+-- itself, one fired from an on_action, a scripted effect or anything else
+-- that belongs to no country, and a firing inside a scope that is not a tag
+-- or a pronoun of the script it stands in. Only a country event has a country
+-- that gets it; a news event is shown to everyone.
+eventIdentsTable ::
+    (Text -> Bool) -- ^ Whether a word of script is a country's tag
+    -> HashMap Text HOI4Decisioncat
+    -> HashMap Text HOI4Event
+    -> HashMap Text HOI4Decision
+    -> HashMap Text HOI4NationalFocus
+    -> HOI4EventTriggers
+    -> HashMap Text HOI4EventIdents
+eventIdentsTable isTag cats events decisions focuses triggers =
+    HM.mapWithKey idents (settle start)
+    where
+        idents eid (recipient, firer) = HOI4EventIdents
+            { evi_recipient = case HM.lookup eid said of
+                Just tag -> Just tag
+                Nothing -> one recipient
+            , evi_recipient_said = HM.member eid said
+            , evi_firer = one firer }
+        one (One tag) = Just tag
+        one _ = Nothing
+
+        -- The events whose own trigger says who they are for.
+        said = HM.mapMaybe (allowedSoleTag . hoi4evt_trigger) events
+
+        -- What is known before any firing is looked at.
+        start = HM.mapWithKey (\eid evt ->
+            let open = hoi4evt_is_triggered_only evt /= Just True || eid `HM.member` strays
+                base = if open then Many else NoneYet
+            in (if hoi4evt_scope evt == HOI4Country then base else Many, base)) events
+
+        -- Events fired from somewhere whose pronouns we cannot follow.
+        strays = HM.filter (any (not . followed)) triggers
+        followed src = case src of
+            HOI4SrcImmediate{} -> True
+            HOI4SrcAfter{} -> True
+            HOI4SrcOption{} -> True
+            HOI4SrcDecComplete{} -> True
+            HOI4SrcDecRemove{} -> True
+            HOI4SrcDecCancel{} -> True
+            HOI4SrcDecTimeout{} -> True
+            HOI4SrcNFComplete{} -> True
+            HOI4SrcNFSelect{} -> True
+            _ -> False
+
+        -- Every firing we can follow: the effect used, the event fired, the
+        -- scope it is fired in and whose script that is.
+        sites :: [(Text, Text, SiteScope, SiteSource)]
+        sites =
+            [ (eff, fired, at, InEvent eid)
+            | evt@HOI4Event{hoi4evt_id = Just eid} <- HM.elems events
+            , scr <- concatMap (maybe [] (:[]))
+                (hoi4evt_immediate evt : hoi4evt_after evt
+                    : maybe [] (map hoi4opt_effects) (hoi4evt_options evt))
+            , (eff, fired, at) <- fireSites scr ] ++
+            [ (eff, fired, at, InFixed (maybe Many One (decTakerTag cats dec)) (target dec))
+            | dec <- HM.elems decisions
+            , Just scr <- [dec_complete_effect dec, dec_remove_effect dec
+                          ,dec_cancel_effect dec, dec_timeout_effect dec]
+            , (eff, fired, at) <- fireSites scr ] ++
+            [ (eff, fired, at, InFixed (maybe Many One (nf_country nf)) Many)
+            | nf <- HM.elems focuses
+            , Just scr <- [nf_completion_reward nf, nf_select_effect nf]
+            , (eff, fired, at) <- fireSites scr ]
+        target dec = case decTargetIdent dec of
+            Just (ScopeValTag tag) -> One tag
+            _ -> Many
+
+        settle tbl = let tbl' = foldl' fire tbl sites
+                     in if tbl' == tbl then tbl else settle tbl'
+        fire tbl (eff, fired, at, src) = HM.adjust
+            (\(recipient, firer) -> (recipient <> gets, firer <> root)) fired tbl
+            where
+                (root, from) = case src of
+                    InFixed r f -> (r, f)
+                    InEvent eid -> case HM.lookup eid tbl of
+                        Just (r, f) -> (maybe r One (HM.lookup eid said), f)
+                        Nothing -> (Many, Many)
+                gets | eff /= "country_event" = Many
+                     | otherwise = case at of
+                        AtRoot -> root
+                        AtFrom -> from
+                        AtTag tag -> One tag
+                        AtUnknown -> Many
+
+        -- The firings in a script, each with the scope it stands in. Script
+        -- that only decides whether or how often what is under it happens
+        -- leaves the scope as it was; a tag or a pronoun moves it somewhere
+        -- we can name; anything else moves it somewhere we cannot.
+        fireSites :: GenericScript -> [(Text, Text, SiteScope)]
+        fireSites = concatMap (go AtRoot)
+        go at stmt@[pdx| $lhs = %rhs |]
+            | lhs `elem` eventEffects = [ (lhs, fired, at) | (_, fired) <- evtFindInStmt stmt ]
+            | CompoundRhs scr <- rhs = case T.toLower lhs of
+                -- Under a random_list each number is the weight of what is
+                -- under it, not a state to move to.
+                "random_list" -> concat [ concatMap (go at) body | [pdx| %_ = @body |] <- scr ]
+                word | word `elem` keeps -> concatMap (go at) scr
+                "this" -> concatMap (go at) scr
+                "root" -> concatMap (go AtRoot) scr
+                "from" -> concatMap (go AtFrom) scr
+                _ | isTag lhs -> concatMap (go (AtTag lhs)) scr
+                  | otherwise -> concatMap (go AtUnknown) scr
+        go _ [pdx| %_ = @scr |] = concatMap (go AtUnknown) scr
+        go _ _ = []
+        keeps = ["if", "else_if", "else", "hidden_effect", "random", "effect_tooltip"
+                ,"for_loop_effect", "while_loop_effect"]
 
 -- | The effects that fire an event.
 eventEffects :: [Text]

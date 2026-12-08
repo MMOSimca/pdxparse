@@ -88,7 +88,8 @@ ppEventsPage countries srcPath cfs =
         shown -> do
             intro <- ppPageIntro countries "events" srcPath
             sections <- mapM ppEventSection (groupEvents shown)
-            return . Just . mconcat $ intersperse PP.line (intro : sections)
+            return . Just . mconcat $ intersperse PP.line
+                (intro : sections ++ ["[[Category:Events]]" <> PP.line])
 
 -- | Present one section of an events page: its heading, then the events under
 -- it wrapped so their boxes flow together.
@@ -425,20 +426,12 @@ ppTriggeredBy eventId trig = do
 
 -- | Pretty-print an event. If some essential parts are missing from the data,
 -- throw an exception.
--- | Run an action knowing what the pronouns mean inside the given event:
--- FROM is whoever fired it, known by name where everything that fires it
--- belongs to a single country. ROOT is the recipient, whom nothing outside
--- the game can name.
-withEventIdents :: Monad m => Text -> PPT m a -> PPT m a
-withEventIdents eid action = do
-    mfirer <- eventFirerTag eid
-    withFromIdent (ScopeValTag <$> mfirer) action
 
 ppEvent :: forall m. MonadError Text m =>
     HOI4Event -> PPT m Doc
 ppEvent evt = maybe
     (throwError "hoi4evt_id missing")
-    (\eid -> setCurrentFile (hoi4evt_path evt) $ withEventIdents eid $ do
+    (\eid -> setCurrentFile (hoi4evt_path evt) $ withEventIdents eid $ withHoverFills True $ do
         -- Valid event
         version <- gets (gameVersion . getSettings)
         (conditional, options_pp'd) <- case hoi4evt_options evt of

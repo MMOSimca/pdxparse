@@ -81,7 +81,7 @@ import qualified SettingsTypes as S (formatOwnNumber)
 import qualified HOI4.GameL10n as S
 import Doc (Doc)
 import qualified Doc
-import MessageTools (boldText, ifThenElseT, plainNum, template, typewriterText)
+import MessageTools (boldText, ifThenElseT, plainNum, stripHovers, template, typewriterText)
 import HOI4.CountryNames (casualName)
 import HOI4.Messages (message, messageText, isLandmark, ScriptMessage (..))
 import HOI4.Types -- everything
@@ -183,7 +183,7 @@ wikiLink :: Text -> FilePath -> Text -> Text -> Text
 wikiLink tpl path ident shown = mconcat
     [ "{{", tpl, "|", T.pack (takeBaseName path), "|", ident, "|", escaped, "}}" ]
     where
-        escaped = T.concatMap escape shown
+        escaped = T.concatMap escape (stripHovers shown)
         escape '|' = "{{!}}"
         escape '=' = "{{=}}"
         escape '[' = "&#91;"
@@ -335,6 +335,16 @@ scopeName mroot depth inner = case T.stripPrefix "." cmdrest of
                     _ -> return Nothing
                 case mval of
                     Just (ScopeValTag tag) -> countryLoc tag cmd
+                    -- A name we have only worked out is given, but so that
+                    -- whoever wonders can see what the text itself asks for.
+                    -- The brackets are spelt out so that text filled in twice
+                    -- does not find the same reference again.
+                    Just (ScopeValGuess tag) -> do
+                        hover <- getHoverFills
+                        fmap (\name -> if hover && not (T.null name)
+                                then "{{hover|&#91;" <> inner <> "&#93;|" <> name <> "}}"
+                                else name)
+                            <$> countryLoc tag cmd
                     Just (ScopeValState n)
                         | T.toLower cmd `elem` ["getname", "getnamecap", "getnamedef", "getnamedefcap"]
                         -> S.getGameL10nIfPresent ("STATE_" <> T.pack (show n))
@@ -666,6 +676,7 @@ flag expectscope = allowPronoun expectscope $ \name ->
 -- kin know it: the named country or state, or the wording for its role.
 scopeValText :: Monad m => HOI4ScopeVal -> PPT m Text
 scopeValText (ScopeValTag tag) = flagText (Just HOI4Country) tag
+scopeValText (ScopeValGuess tag) = flagText (Just HOI4Country) tag
 scopeValText (ScopeValState n) = getStateLoc n
 scopeValText (ScopeValRole _ txt) = return txt
 

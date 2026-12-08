@@ -89,7 +89,7 @@ eventOptionTooltip stmt@[pdx| %_ = ?key |] = do
             -- Its ROOT -- the recipient -- is not known here.
             mfirer <- getRootIdent >>= \case
                 Just val -> return (Just val)
-                Nothing -> fmap ScopeValTag <$> eventFirerTag eid
+                Nothing -> fmap ScopeValGuess <$> eventFirerTag eid
             -- Where script writes a line before this tooltip, the effects are
             -- listed under that line ('HOI4.Handlers.Chunks.chunkOptionTooltips').
             withRootIdent Nothing $ withFromIdent mfirer $ withThisIdent Nothing $

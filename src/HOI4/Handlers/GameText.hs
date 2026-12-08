@@ -252,6 +252,9 @@ withScopeCountry fc = do
     mident <- getThisIdent
     mproject <- getCurrentProject
     standsIn <- case mident of
+        -- Only a country the script itself names: one we have worked out is
+        -- good enough to put for a pronoun, which says where it came from,
+        -- but not to write into a line that never mentioned it.
         Just (ScopeValTag tag) -> (\name -> [(SlotScopeCountry, LocText name)]) <$> getCountryName tag
         Just (ScopeValState n) -> (\name -> [(SlotScopeState, LocWiki name)]) <$> getStateLoc n
         _ -> return []

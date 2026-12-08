@@ -432,7 +432,8 @@ ppDecisionsPage countries srcPath cfs = do
                     M.map (sortBy (\a b -> naturalOrder (cfId a) (cfId b))) $
                     M.fromListWith (++) [(T.pack (takeFileName (cfDir cf)), [cf]) | cf <- shown]
             sections <- mapM ppCategorySection byCategory
-            return . Just . mconcat $ intersperse PP.line (intro : sections)
+            return . Just . mconcat $ intersperse PP.line
+                (intro : sections ++ ["[[Category:Decisions]]" <> PP.line])
 
 -- | The decisions and decision categories by the names the game shows them
 -- under, with where the wiki lists each: a decision under its id on the page of
@@ -477,7 +478,7 @@ ppCategorySection (catId, cfs) = do
 
 -- | Present a parsed decision.
 ppdecision :: forall m. MonadError Text m => HOI4Decision -> PPT m Doc
-ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ do
+ppdecision dec = setCurrentFile (dec_path dec) $ withDecisionIdents dec $ withHoverFills True $ do
     version <- gets (gameVersion . getSettings)
     -- The description was localized at parse time, before what the pronouns
     -- mean here was known, so what they name is filled in now -- and only

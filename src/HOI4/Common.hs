@@ -1129,8 +1129,7 @@ iquotes't = Doc.doc2text . iquotes
 -- recipient -- is not known here.
 ppEventLoc :: Monad m => Text -> PPT m Text
 ppEventLoc id = do
-    mfirer <- eventFirerTag id
-    loc <- withRootIdent Nothing $ withFromIdent (ScopeValTag <$> mfirer) $
+    loc <- withThisIdent Nothing $ withEventIdents id $ withHoverFills False $
         getEventTitle id -- Note: Hidden events often have empty titles, see e.g. fetishist_flavor.400
     case loc of
         (Just t) | T.length (T.strip t) /= 0 -> iquotes't <$> eventLink id t

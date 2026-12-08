@@ -45,7 +45,7 @@ module MessageTools (
     ,   iquotes, quotes, bold, boldText, italic, italicText, typewriterText
     ,   softBreakToken
     -- * Wiki colour markup
-    ,   wikifyLocColours, stripLocColours, splitTemplate
+    ,   wikifyLocColours, stripLocColours, stripHovers, splitTemplate
     -- * How a line reads
     ,   ClauseShape (..)
     -- * The 'ppNumSep' number formatting method
@@ -502,12 +502,23 @@ wikifyLocColours = go
 -- its text holds, and on the wiki a title is a heading, which the table of
 -- contents lists markup and all.
 stripLocColours :: Text -> Text
-stripLocColours t = case T.breakOn "{{color|" t of
-    (before, rest)
-        | T.null rest -> before
-        | otherwise -> case splitTemplate (T.drop 8 rest) of
-            Nothing -> before <> rest
-            Just (_, body, after) -> before <> stripLocColours body <> stripLocColours after
+stripLocColours = stripTemplate "{{color|"
+
+-- | Take the hover templates that mark a name as filled in by us off, leaving
+-- the name: the words of a link or a heading are no place for one.
+stripHovers :: Text -> Text
+stripHovers = stripTemplate "{{hover|"
+
+-- Take every call of a template of two arguments off, leaving its second.
+stripTemplate :: Text -> Text -> Text
+stripTemplate open = go
+    where
+        go t = case T.breakOn open t of
+            (before, rest)
+                | T.null rest -> before
+                | otherwise -> case splitTemplate (T.drop (T.length open) rest) of
+                    Nothing -> before <> rest
+                    Just (_, body, after) -> before <> go body <> go after
 
 -- | Split the innards of a template, given the text just after its @{{name|@,
 -- into its first argument, the rest of it, and whatever follows the template.

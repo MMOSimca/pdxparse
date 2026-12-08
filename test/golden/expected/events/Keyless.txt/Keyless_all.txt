@@ -226,3 +226,5 @@ This is a list of [[events]] (from {{path|events/Keyless.txt}}).
 }}
 <section end=keyless.1/>
 {{End box wrapper}}
+
+[[Category:Events]]

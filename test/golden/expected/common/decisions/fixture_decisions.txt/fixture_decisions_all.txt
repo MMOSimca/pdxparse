@@ -93,3 +93,5 @@ The event ''“{{EventLink|Fixture|fixture.1|The Border Question}}”'' option '
 }}
 <section end=fixture_dredge_mission/>
 {{End box wrapper}}
+
+[[Category:Decisions]]

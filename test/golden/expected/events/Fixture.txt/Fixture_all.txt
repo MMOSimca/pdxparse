@@ -25,15 +25,15 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * {{state|2}}:
 :* Is demilitarized
 :* Is not in border conflict
-* Is AI controlled
-* Has annex war goal against {{flag|France}}<!-- FRA -->
+* '''German Reich''' is AI controlled
+* '''German Reich''' has annex war goal against {{flag|France}}<!-- FRA -->
 * Any owned state: Is not demilitarized
 * Owns {{state|1}}
 * Is not a puppet
 * Opinion of {{flag|France}} at least '''25'''
 * Historical Focus is '''on'''
 * Game is not in debug mode
-* Does not have a border war with {{flag|France}}<!-- FRA -->
+* '''German Reich''' does not have a border war with {{flag|France}}<!-- FRA -->
 * Current Occupation Law is '''Fixture Rule'''
 * Has a {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
 * Does not have a '''annex_everything''' {{icon|war goal|1}} against {{flag|France}}<!-- FRA -->
@@ -110,9 +110,9 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”'' is not active
 * Character flag <tt>fixture_<wbr>flag</tt> is set
 * Not: Character flag <tt>fixture_<wbr>flag</tt> is set
-* More than '''9''' {{icon|oil|1}}
-* At least '''5''' extracted {{icon|steel|1}}
-* Exactly '''3''' imported {{icon|steel|1}}
+* More than '''9''' {{icon|oil|1}} in '''German Reich'''
+* At least '''5''' extracted {{icon|steel|1}} in '''German Reich'''
+* Exactly '''3''' imported {{icon|steel|1}} in '''German Reich'''
 * {{flag|France}}<!-- FRA -->: More than '''9''' {{icon|oil|1}} in '''France'''
 * {{flag|France}}<!-- FRA --> has all the rights to '''oil'''
 * {{flag|France}}<!-- FRA --> does not have all the rights to the resources in {{state|1}}
@@ -135,7 +135,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * {{icon|Political Power|1}}: {{red|−25}}
 * Gain Base {{icon|Stability|1}}: {{green|+5.00%}}
 * Gain {{green|1}} Research Slot
-* {{flag|France}}<!-- FRA --> joins faction
+* {{flag|France}}<!-- FRA --> joins German Reich's faction
 * Activate decision: ''“{{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}}”''
 * Faction gets '''2''' initiative points
 * Remove cosmetic tag
@@ -187,10 +187,10 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * {{state|1}}: Remove {{red|1}} {{icon|building slot|1}}
 * Gain '''3''' experience
 * Disband the faction
-* Leaves faction
+* '''German Reich''' leaves faction
 * Unlock '''Faction Military Operations''' for your Faction
 * Lock '''Faction Research''' for your Faction
-* Retire '''Fixture Rule'''
+* Retire '''Fixture Rule''' from '''German Reich'''
 * Add {{green|+5%}} '''Faction Influence''' for our country in our faction
 * Special project '''Fixture Rule''': Add '''10.00%''' progress to special project '''Fixture Rule'''
 * Add '''25.00%''' progress to the special project
@@ -216,9 +216,9 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Cancels the border war between {{state|1}} and {{state|2}}
 * {{state|2}} wins the border war against {{state|1}}
 * Cancels the border war between {{state|1}} and {{state|2}}
-* {{flag|France}}<!-- FRA --> becomes a puppet
-* {{flag|France}}<!-- FRA --> becomes a puppet, ending its wars
-* {{flag|France}}<!-- FRA --> becomes a puppet
+* {{flag|France}}<!-- FRA --> becomes a puppet of '''German Reich'''
+* {{flag|France}}<!-- FRA --> becomes a puppet of '''German Reich''', ending its wars
+* {{flag|France}}<!-- FRA --> becomes a puppet of '''German Reich'''
 * Truce with {{flag|France}}<!-- FRA --> for '''1 year and 35 days'''
 * End the truce with {{flag|France}}<!-- FRA -->
 * Set nationality of ''“Fixture Rule”'' to {{flag|France}}<!-- FRA -->
@@ -231,11 +231,11 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* From the template <tt>fixture_<wbr>template</tt>
 * Create the faction from the template <tt>fixture_<wbr>template</tt>
 * Clear variable <tt>fixture_<wbr>counter</tt>
-* Joins '''fixture_group_name''' research sharing group
-* Removes puppet from {{flag|France}}<!-- FRA -->
-* Will lose default major status in the world
-* Will be known as <tt>GER_<wbr>fixture_<wbr>empire</tt>
-* Remove all Fixture Rule ideas
+* '''German Reich''' joins '''fixture_group_name''' research sharing group
+* '''German Reich''' removes puppet from {{flag|France}}<!-- FRA -->
+* German Reich will lose default major status in the world
+* '''German Reich''' will be known as <tt>GER_<wbr>fixture_<wbr>empire</tt>
+* Remove all Fixture Rule ideas from German Reich
 * The leader of the ''Fascist'' party is killed, and the next in line takes their place
 * Activates Mission: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
 * Activate {{DecisionLink|fixture_decisions|fixture_build_bridge|Build the Bridge}} on {{flag|France}}<!-- FRA -->
@@ -245,7 +245,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Create a '''Fixture Rule''' ship from {{flag|France}}<!-- FRA -->
 :* Variant: ''Fixture Class''
 :* Named ''Fixture Queen''
-* Create a '''Fixture Rule''' ship
+* Create a '''Fixture Rule''' ship from '''German Reich'''
 :* Number of ships: '''2'''
 * Release {{flag|France}}<!-- FRA --> as {{icon|Fixture Rule|1}} with '''50%''' {{icon|autonomy|1}} autonomy
 * Release {{flag|France}}<!-- FRA --> as {{icon|Fixture Rule|1}}
@@ -262,7 +262,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * Create a Railway Gun ('''Fixture Rule''') in province (12)
 :* Named ''Fixture Thunder''
 * Create a Railway Gun ('''Fixture Rule''')
-* {{state|2}} becomes a contested state
+* {{state|2}} becomes a contested state of German Reich
 * {{state|2}}: Becomes a contested state of {{flag|France}}<!-- FRA -->
 * Modify {{icon|infrastructure|1}} resource output by: {{green|+2}} {{icon|oil|1}}
 * Modify {{icon|infrastructure|1}} resource output by: {{red|−1}} {{icon|steel|1}}
@@ -288,7 +288,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 :* Leaves '''fixture_group_name''' research sharing group
 ::* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 ::* One random owned state: Local Population: {{green|+1000}}
-::* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
+::* {{flag|German Reich}}: {{icon|Political Power|1}}: {{green|+10}}
 ::* Activate decision: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
 :* Gains {{opinion|fixture_opinion|0}} ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
 :* Gains {{opinion|fixture_opinion|0}} for 2 years ({{icon|Opinion|1}} of {{flag|German Reich}} {{opinion|fixture_opinion|1}}.)
@@ -415,7 +415,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 * {{flag|France}}<!-- FRA -->:
 :* Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 :* One random owned state: Local Population: {{green|+1000}}
-:* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
+:* {{flag|German Reich}}: {{icon|Political Power|1}}: {{green|+10}}
 :* Activate decision: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
 * One of the following at random:
 :* 60% (60) chance of: Gets the National Spirit [[File:idea_fixture_spirit_two.png|28px]] <!-- fixture_spirit_two -->''“Flood Damage”''
@@ -453,7 +453,7 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 | effect =
 * Every owned state that is coastal and has fewer than '''3''' {{icon|infrastructure|1}}: Add {{green|1}} {{icon|building slot|1}}
 * One random owned state: Local Population: {{green|+1000}}
-* FROM<!-- check game script for where it points to -->: {{icon|Political Power|1}}: {{green|+10}}
+* {{flag|German Reich}}: {{icon|Political Power|1}}: {{green|+10}}
 * Activate decision: ''“{{DecisionLink|fixture_decisions|fixture_drain_marsh|Drain the Marsh}}”''
 }}
 | collapse = no
@@ -490,3 +490,5 @@ This is a list of [[events]] (from {{path|events/Fixture.txt}}).
 }}
 <section end=fixture.3/>
 {{End box wrapper}}
+
+[[Category:Events]]

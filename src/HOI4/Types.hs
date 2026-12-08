@@ -23,6 +23,8 @@ module HOI4.Types (
     ,   getEventScripts, getEvents, getIdeaScripts, getIdeas
     ,   getOpinionModifierScripts, getOpinionModifiers, getDecisioncatScripts, getDecisionScripts
     ,   getDecisioncats, getDecisions, getEventTriggers, getDecisionTriggers
+    ,   getEventIdents, HOI4EventIdents (..), eventIdentVals, withEventIdents
+    ,   getHoverFills, withHoverFills
     ,   getNamedLinks, getCurrentFile
     ,   getOnActionsScripts, getDynamicModifierScripts, getDynamicModifiers, getModifierScripts
     ,   getModifiers, getNationalFocusScripts, getNationalFocus, getCountryHistoryScripts
@@ -65,7 +67,7 @@ module HOI4.Types (
     ,   scopeValType, scopeValTag
     ,   allowedSoleTag, decTakerTag, catTakerTag, decTargetIdent
     ,   withDecisionIdents, withCategoryIdents, withFocusIdents
-    ,   eventFirerTag, sourceFirerTag
+    ,   eventFirerTag
     ,   AIWillDo (..)
     ,   AIModifier (..)
     ,   aiWillDo
@@ -102,6 +104,7 @@ data HOI4Data = HOI4Data {
     ,   hoi4ideas :: HashMap Text HOI4Idea
     ,   hoi4opmods :: HashMap Text HOI4OpinionModifier
     ,   hoi4eventTriggers :: HOI4EventTriggers
+    ,   hoi4eventIdents :: HashMap Text HOI4EventIdents -- ^ event id -> who gets it and who sends it
     ,   hoi4decisionTriggers :: HOI4DecisionTriggers
     ,   hoi4namedLinks :: HashMap Text [NamedLink] -- ^ name as the game shows it -> what goes by that name
     ,   hoi4dynamicmodifiers :: HashMap Text HOI4DynamicModifier
@@ -182,6 +185,11 @@ data HOI4State = HOI4State {
     ,   hoi4rootIdent :: Maybe HOI4ScopeVal
     -- | What @FROM@ stands for in the script being written out, where known.
     ,   hoi4fromIdent :: Maybe HOI4ScopeVal
+    -- | Whether a name filled into text on the strength of a guess
+    -- ('ScopeValGuess') is to say so to whoever hovers over it. Only text
+    -- that stands on a page as itself can: a heading or the words of a link
+    -- has no room for it.
+    ,   hoi4hoverFills :: Bool
     -- | What each scope on 'hoi4scopeStack' stands for, aligned with it:
     -- pushing a scope pushes 'Nothing' here, and the handlers that scope to
     -- something they can name fill the top in.
@@ -355,6 +363,14 @@ getFromIdent = asks hoi4fromIdent
 withFromIdent :: Monad m => Maybe HOI4ScopeVal -> PPT m a -> PPT m a
 withFromIdent mv = local $ \st -> st { hoi4fromIdent = mv }
 
+-- | Whether a guessed name is to be marked as one. See 'hoi4hoverFills'.
+getHoverFills :: Monad m => PPT m Bool
+getHoverFills = asks hoi4hoverFills
+
+-- | Mark guessed names as such, or not, for the length of the given action.
+withHoverFills :: Monad m => Bool -> PPT m a -> PPT m a
+withHoverFills b = local $ \st -> st { hoi4hoverFills = b }
+
 -- | What the current scope (@THIS@) stands for, where known.
 getThisIdent :: Monad m => PPT m (Maybe HOI4ScopeVal)
 getThisIdent = asks $ join . listToMaybe . hoi4identStack
@@ -485,6 +501,10 @@ getDecisions = hoi4decisions <$> getHOI4Data
 -- | Get the (known) event triggers
 getEventTriggers :: Monad m => PPT m HOI4EventTriggers
 getEventTriggers = hoi4eventTriggers <$> getHOI4Data
+
+-- | Who gets and who sends each event, where that is one country.
+getEventIdents :: Monad m => PPT m (HashMap Text HOI4EventIdents)
+getEventIdents = hoi4eventIdents <$> getHOI4Data
 
 -- | Get the (known) event triggers
 -- | The decisions, decision categories and events that go by each name, for
@@ -1144,6 +1164,10 @@ data HOI4Scope
 -- scripts the pronouns can be given as what they mean.
 data HOI4ScopeVal
     = ScopeValTag Text -- ^ One country in particular, by tag
+    | ScopeValGuess Text -- ^ One country by tag, worked out from everything
+                         --   known to lead here rather than said by the
+                         --   script in hand: right as far as we can see, but
+                         --   the game may know of a way round it
     | ScopeValState Int -- ^ One state in particular, by id
     | ScopeValRole HOI4Scope Text -- ^ Known only by role, e.g. \"Target Country\"
     deriving (Show)
@@ -1151,12 +1175,14 @@ data HOI4ScopeVal
 -- | The scope type of what the pronoun stands for.
 scopeValType :: HOI4ScopeVal -> HOI4Scope
 scopeValType (ScopeValTag _) = HOI4Country
+scopeValType (ScopeValGuess _) = HOI4Country
 scopeValType (ScopeValState _) = HOI4ScopeState
 scopeValType (ScopeValRole s _) = s
 
 -- | The country tag the pronoun stands for, when it stands for one country.
 scopeValTag :: HOI4ScopeVal -> Maybe Text
 scopeValTag (ScopeValTag tag) = Just tag
+scopeValTag (ScopeValGuess tag) = Just tag
 scopeValTag _ = Nothing
 
 -- | The key a character is held under in the table of them. The game reads the
@@ -1172,17 +1198,31 @@ lookupCharacter :: Text -> HashMap Text HOI4Character -> Maybe HOI4Character
 lookupCharacter = HM.lookup . characterKey
 
 -- | The one country an @allowed@-style trigger block confines a feature to,
--- where it does. Only a lone tag among the block's own statements counts:
--- anything under an @OR@ leaves a choice open, and no feature demands two
--- different tags at once.
+-- where it does. A tag among the block's own statements does, and so does an
+-- @OR@ every branch of which comes to the same one country -- script written
+-- to be added to has an @OR@ of one branch, with the tag beside the expansion
+-- that branch needs. An @OR@ with a branch that names no country, or two that
+-- name different ones, leaves the choice open.
 allowedSoleTag :: Maybe GenericScript -> Maybe Text
-allowedSoleTag mscr = case mapMaybe tagOf (concat mscr) of
+allowedSoleTag mscr = case allOf (concat mscr) of
     [tag] -> Just tag
     _ -> Nothing
     where
-        tagOf [pdx| tag = $tag |] = Just tag
-        tagOf [pdx| original_tag = $tag |] = Just tag
-        tagOf _ = Nothing
+        -- The countries a list all of whose conditions must hold names. No
+        -- feature demands two different tags at once, so more than one is
+        -- a tag beside its original tag, which settles nothing.
+        allOf = nub' . concatMap tagsOf
+        tagsOf [pdx| tag = $tag |] = [tag]
+        tagsOf [pdx| original_tag = $tag |] = [tag]
+        tagsOf [pdx| $lhs = @scr |] = case T.toLower lhs of
+            "and" -> allOf scr
+            "or" -> case map (allOf . (:[])) scr of
+                branches@([tag] : _) | all (== [tag]) branches -> [tag]
+                _ -> []
+            _ -> []
+        tagsOf _ = []
+        nub' (x:xs) = x : nub' (filter (/= x) xs)
+        nub' [] = []
 
 -- | The one country a decision category can appear for, where its gates
 -- confine it to one.
@@ -1260,36 +1300,36 @@ withFocusIdents nf action =
 -- source belonging to no one country in particular -- an on_action, another
 -- event's option -- keeps the sender unknown.
 eventFirerTag :: Monad m => Text -> PPT m (Maybe Text)
-eventFirerTag eid = do
-    eventTriggers <- getEventTriggers
-    case HM.lookupDefault [] eid eventTriggers of
-        [] -> return Nothing
-        srcs -> do
-            mtags <- traverse sourceFirerTag srcs
-            return $ case mtags of
-                (mtag@(Just _) : rest) | all (== mtag) rest -> mtag
-                _ -> Nothing
+eventFirerTag eid = (evi_firer =<<) . HM.lookup eid <$> getEventIdents
 
--- | The country whose script a source stands in, where the source pins it
--- down to one: a decision only one country may take, or a focus in one
--- country's tree.
-sourceFirerTag :: Monad m => HOI4Source -> PPT m (Maybe Text)
-sourceFirerTag src = case src of
-    HOI4SrcDecComplete did _ -> decFirer did
-    HOI4SrcDecRemove did _ -> decFirer did
-    HOI4SrcDecCancel did _ -> decFirer did
-    HOI4SrcDecTimeout did _ -> decFirer did
-    HOI4SrcNFComplete fid _ _ -> nfFirer fid
-    HOI4SrcNFSelect fid _ _ -> nfFirer fid
-    _ -> return Nothing
-    where
-        decFirer did = do
-            decs <- getDecisions
-            cats <- getDecisioncats
-            return $ decTakerTag cats =<< HM.lookup did decs
-        nfFirer fid = do
-            nfs <- getNationalFocus
-            return $ nf_country =<< HM.lookup fid nfs
+-- | What ROOT and FROM stand for inside the given event, where
+-- 'HOI4.EventSources.eventIdentsTable' could pin them down: the one country
+-- that gets it and the one that sends it. A recipient the event's own
+-- trigger names is said by the script; anything else is a guess.
+eventIdentVals :: Monad m => Text -> PPT m (Maybe HOI4ScopeVal, Maybe HOI4ScopeVal)
+eventIdentVals eid = do
+    midents <- HM.lookup eid <$> getEventIdents
+    return $ case midents of
+        Nothing -> (Nothing, Nothing)
+        Just idents ->
+            ( (if evi_recipient_said idents then ScopeValTag else ScopeValGuess)
+                <$> evi_recipient idents
+            , ScopeValGuess <$> evi_firer idents )
+
+-- | Run an action knowing what the pronouns mean inside the given event:
+-- ROOT, and THIS at the top, are whoever gets it and FROM whoever fired it,
+-- each where known. See 'eventIdentVals'.
+withEventIdents :: Monad m => Text -> PPT m a -> PPT m a
+withEventIdents eid action = do
+    (mroot, mfrom) <- eventIdentVals eid
+    withRootIdent mroot $ withThisIdent mroot $ withFromIdent mfrom action
+
+-- | Who the pronouns of an event stand for, where there is one answer.
+data HOI4EventIdents = HOI4EventIdents
+    {   evi_recipient :: Maybe Text -- ^ The one country that can get the event (its ROOT)
+    ,   evi_recipient_said :: Bool -- ^ Whether the event's own trigger names that country
+    ,   evi_firer :: Maybe Text -- ^ The one country everything firing it belongs to (its FROM)
+    } deriving (Show)
 
 -- | AI decision factors.
 data AIWillDo = AIWillDo
